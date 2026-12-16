@@ -15,11 +15,13 @@
     "test:e2e": "tsc --noEmit -p tests/e2e/tsconfig.json && playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "docs:screenshots": "node docs/scripts/generate-screenshots.ts"
+    "docs:screenshots": "node docs/scripts/generate-screenshots.ts",
+    "docs:cujs": "node docs/scripts/capture-cujs.ts",
+    "docs:cujs:render": "node docs/scripts/render-cuj-docs.ts"
   },
   "dependencies": {
     "lit": "^3.3.3",
-    "stagebus": "git+https://github.com/mkruisselbrink/stagebus.git#02a697cde6a9fcdf51565cca8e6526d73d7e6cec"
+    "stagebus": "git+https://github.com/mkruisselbrink/stagebus.git#96ed5a6ae4650bed672a30897fa20ce17c38c6fa"
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",

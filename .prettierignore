@@ -8,3 +8,4 @@ package-lock.json
 apps/*/public/
 apps/*/docs/images/
 docs/tutorials/images/
+docs/cujs/

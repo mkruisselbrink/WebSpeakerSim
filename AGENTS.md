@@ -13,6 +13,18 @@ Operational rules and architectural invariants for coding agents modifying the s
 - **Production build:** `npm run build`
 - **Playwright E2E tests (port `5174`):** `npm run test:e2e`
 - **Regenerate Retina documentation screenshots:** `npm run docs:screenshots`
+- **Run full Critical User Journey (CUJ) suite & capture screenshots:** `npm run build && npm run docs:cujs`
+- **Re-render CUJ Markdown guides without Playwright:** `npm run docs:cujs:render`
+
+## Critical User Journeys (CUJ) & Visual Review
+
+- **Domain-Grouped CUJ Runners (`docs/scripts/cuj-*.ts` → `docs/cujs/*.md`):**
+  - Name CUJ runner scripts and generated Markdown guides strictly by functional domain (e.g. `cuj-venue-and-coverage.ts`, `cuj-subwoofer-arrays.ts`, `cuj-dsp-and-alignment.ts`, `cuj-library-and-persistence.ts`) — **never** by milestone, phase, or ticket labels.
+  - Keep each runner's co-located `CUJ_SUITE_DOC` (`CujDomainSuiteDoc`) registered in `docs/scripts/cuj-registry.ts`. Tracked `docs/cujs/*.md` guides are generated from `CUJ_SUITE_DOC`; local Retina screenshots in `docs/cujs/images/` are gitignored.
+- **Required Verification & Visual/Ergonomics Review on Every User-Facing Change:**
+  - Whenever adding or modifying user-facing workflows, inspectors, modals, viewports, or charts, update the relevant domain CUJ runner(s), run `npm run build && npm run docs:cujs` (or `npm run docs:cujs:render` for doc-only updates), and run the shared **CUJ Visual, Ergonomics & Workflow Review Protocol** at `node_modules/stagebus/skills/cuj-visual-review/SKILL.md` (or `../stagebus/skills/cuj-visual-review/SKILL.md` in the SoundTools workspace) before committing.
+  - The fresh-context review loop must evaluate both **pixel-level visual craft** (clipping, alignment, contrast, overlapping pills/labels, canvas rendering) **and higher-level user ergonomics / workflow coherence** (clear affordances, progressive disclosure, feedback/guards, responsive ergonomics), and must surface any remaining **MINOR** findings to the user rather than silently dismissing them.
+  - Ensure `npm test` (including `tests/docs-integrity.test.ts` validating `docs/cujs/*.md` images with zero orphans locally) passes before concluding.
 
 ## Coordinate System & Acoustic Physics Invariants
 
