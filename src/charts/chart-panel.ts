@@ -21,6 +21,7 @@ import type { ProjectStore } from '../model/project-store.js';
 import type { DspGroup } from '../model/project-types.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import {
+  EQ_OVERLAY_ACCENT_COLOR,
   buildWssChartScene,
   buildWssCursorReadoutModel,
   type SimPlotType,
@@ -336,7 +337,11 @@ export class WssChartPanel extends SbusChartPanelBase {
           ? html`
               <span class="legend-sep" aria-hidden="true">|</span>
               <span class="legend-item">
-                <span class="dot" aria-hidden="true" style="background:#10b981"></span>
+                <span
+                  class="dot"
+                  aria-hidden="true"
+                  style="background:${EQ_OVERLAY_ACCENT_COLOR}"
+                ></span>
                 ${activeDsp.name} EQ (0 dB ref)
               </span>
             `

@@ -31,6 +31,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
   const subSpeakers = store.getAllSpeakers().filter((s) => s.category === 'subwoofer');
   const allSpeakers = subSpeakers.length > 0 ? subSpeakers : store.getAllSpeakers();
   const expanded = expandSubwooferArray(sa, speedOfSound);
+  const usesQuarterWaveTuning = sa.mode === 'cardioid-csa' || sa.mode === 'end-fire';
   const quarterWaveM = computeQuarterWaveSpacingM(sa.tuningFrequencyHz, speedOfSound);
   const speakerOptionsKey = allSpeakers.map((s) => s.id).join(',');
   const groupOptionsKey = scene.dspGroups.map((g) => g.id).join(',');
@@ -162,50 +163,62 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                 )}
             />
           </label>
-          <label class="sbus-mini-field">
-            <span>Tune Freq (Hz)</span>
-            <input
-              type="number"
-              name="sa-tuning-hz"
-              min="25"
-              max="160"
-              step="1"
-              data-testid="sa-tuning-hz"
-              .value=${String(sa.tuningFrequencyHz)}
-              @input=${(ev: Event) =>
-                store.updateSubArray(
-                  sa.id,
-                  {
-                    tuningFrequencyHz: Math.max(
-                      25,
-                      Math.min(160, numVal(ev, sa.tuningFrequencyHz)),
-                    ),
-                  },
-                  `sa-tune-${sa.id}`,
-                )}
-            />
-          </label>
+          ${
+            usesQuarterWaveTuning
+              ? html`
+                  <label class="sbus-mini-field">
+                    <span>Tune Freq (Hz)</span>
+                    <input
+                      type="number"
+                      name="sa-tuning-hz"
+                      min="25"
+                      max="160"
+                      step="1"
+                      data-testid="sa-tuning-hz"
+                      .value=${String(sa.tuningFrequencyHz)}
+                      @input=${(ev: Event) =>
+                        store.updateSubArray(
+                          sa.id,
+                          {
+                            tuningFrequencyHz: Math.max(
+                              25,
+                              Math.min(160, numVal(ev, sa.tuningFrequencyHz)),
+                            ),
+                          },
+                          `sa-tune-${sa.id}`,
+                        )}
+                    />
+                  </label>
+                `
+              : nothing
+          }
         </div>
       </div>
 
       <div class="sbus-form-section">
         <div class="sbus-form-section-title">
           <span>Geometry & Spacing</span>
-          <button
-            class="sbus-btn sbus-btn-xs"
-            data-testid="btn-sa-quarter-wave"
-            title="Set spacing to quarter-wavelength at Tune Freq (${quarterWaveM.toFixed(2)} m)"
-            @click=${() =>
-              store.updateSubArray(sa.id, {
-                spacingM: Number(quarterWaveM.toFixed(2)),
-                cardioidDepthOffsetM:
-                  sa.mode === 'cardioid-csa'
-                    ? Number(quarterWaveM.toFixed(2))
-                    : sa.cardioidDepthOffsetM,
-              })}
-          >
-            Set λ/4 (${quarterWaveM.toFixed(2)}m)
-          </button>
+          ${
+            usesQuarterWaveTuning
+              ? html`
+                  <button
+                    class="sbus-btn sbus-btn-xs"
+                    data-testid="btn-sa-quarter-wave"
+                    title="Set spacing to quarter-wavelength at Tune Freq (${quarterWaveM.toFixed(2)} m)"
+                    @click=${() =>
+                      store.updateSubArray(sa.id, {
+                        spacingM: Number(quarterWaveM.toFixed(2)),
+                        cardioidDepthOffsetM:
+                          sa.mode === 'cardioid-csa'
+                            ? Number(quarterWaveM.toFixed(2))
+                            : sa.cardioidDepthOffsetM,
+                      })}
+                  >
+                    Set λ/4 (${quarterWaveM.toFixed(2)}m)
+                  </button>
+                `
+              : nothing
+          }
         </div>
 
         <div class="sbus-xyz-grid" style="margin-bottom:6px">

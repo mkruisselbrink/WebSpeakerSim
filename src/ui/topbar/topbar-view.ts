@@ -50,6 +50,7 @@ export interface TopbarRenderCallbacks {
   readonly isSceneModified?: boolean;
   readonly activeFileName?: string;
   readonly hasUnsavedFileChanges?: boolean;
+  readonly isOffline?: boolean;
   readonly popoverRoot?: PopoverParentRootLike;
   readonly onSelectPreset: (presetId: string) => void;
   readonly onOpenProjectsModal: () => void;
@@ -136,6 +137,7 @@ export function renderTopbar(
             isSceneModified: cb.isSceneModified,
             activeFileName: cb.activeFileName,
             hasUnsavedFileChanges: cb.hasUnsavedFileChanges,
+            isOffline: cb.isOffline,
             popoverRoot: cb.popoverRoot,
             onSelectPreset: cb.onSelectPreset,
             onOpenProjectsModal: cb.onOpenProjectsModal,

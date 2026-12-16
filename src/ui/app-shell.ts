@@ -76,6 +76,7 @@ export class WebSpeakerSimApp extends LitElement {
   @state() private savedProjects: SavedProjectRecord[] = [];
   @state() private activeFileHandle: ProjectFileHandleLike | null = null;
   @state() private hasUnsavedFileChanges = false;
+  @state() private isOffline = typeof navigator !== 'undefined' ? !navigator.onLine : false;
   @state() private toastMessage = '';
   @state() private toastVariant: SbusToastVariant = 'info';
   @state() private toastSeq = 0;
@@ -153,8 +154,18 @@ export class WebSpeakerSimApp extends LitElement {
     this.simController = new SimulationController(this.store);
   }
 
+  private readonly handleConnectivityChange = (): void => {
+    this.isOffline = typeof navigator !== 'undefined' ? !navigator.onLine : false;
+  };
+
   public connectedCallback(): void {
     super.connectedCallback();
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', this.handleConnectivityChange);
+      window.addEventListener('offline', this.handleConnectivityChange);
+      this.handleConnectivityChange();
+    }
 
     this.unsubStore = this.store.subscribe((changeKind) => {
       this.storeRevision++;
@@ -182,6 +193,10 @@ export class WebSpeakerSimApp extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', this.handleConnectivityChange);
+      window.removeEventListener('offline', this.handleConnectivityChange);
+    }
     this.unsubStore?.();
     this.unsubSim?.();
     this.autosave.cancel();
@@ -398,6 +413,7 @@ export class WebSpeakerSimApp extends LitElement {
         .isSceneModified=${this.isSceneModified}
         .activeFileName=${this.activeFileHandle?.name ?? ''}
         .hasUnsavedFileChanges=${this.hasUnsavedFileChanges}
+        .isOffline=${this.isOffline}
         .onSelectPreset=${(id: string) => this.handleSelectPreset(id)}
         .onOpenProjectsModal=${() => {
           this.toastMessage = '';

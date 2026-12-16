@@ -6,7 +6,7 @@ Verifies point-source aiming and coverage diagnosis, ground-plane reflection tog
 
 - **Back to index:** [CUJ Index](README.md)
 - **Executable spec:** [`docs/scripts/cuj-venue-and-coverage.ts`](../../docs/scripts/cuj-venue-and-coverage.ts)
-- **Coverage:** 2 journeys · 10 Retina screenshots
+- **Coverage:** 2 journeys · 11 Retina screenshots
 
 ---
 
@@ -24,6 +24,8 @@ Verifies point-source aiming and coverage diagnosis, ground-plane reflection tog
 ![Ground Bounce disabled showing clean free-field decay delta](images/cuj01-ground-bounce-off-vs-on.png)
 
 ![Heatmap popover open with Thermal (inferno) palette and contour controls](images/cuj01-colormap-inferno-popover.png)
+
+![Heatmap popover open in Manual mode exposing Min/Max SPL (dB) clamp inputs](images/cuj01-heatmap-popover-manual.png)
 
 ![Manual SPL window clamping (manual min/max dB) repainted on WebGL canvas](images/cuj01-colormap-manual-window.png)
 

@@ -6,7 +6,7 @@ Verifies the Loudspeaker Catalog acoustics preview, Datasheet Spec Builder, mult
 
 - **Back to index:** [CUJ Index](README.md)
 - **Executable spec:** [`docs/scripts/cuj-library-and-persistence.ts`](../../docs/scripts/cuj-library-and-persistence.ts)
-- **Coverage:** 3 journeys · 13 Retina screenshots
+- **Coverage:** 3 journeys · 14 Retina screenshots
 
 ---
 
@@ -40,6 +40,8 @@ Verifies the Loudspeaker Catalog acoustics preview, Datasheet Spec Builder, mult
 ![Topbar Scene popover with presets, Save Snapshot, Export/Import, and Projects actions](images/cuj08-scene-popover-open.png)
 
 ![Saved Browser Projects (IndexedDB) modal with snapshots and Reset Local Autosave](images/cuj08-projects-modal-snapshots.png)
+
+![Saved Browser Projects modal showing inline two-step Confirm Reset / Cancel guard](images/cuj08-projects-confirm-reset.png)
 
 ![Restored .wss-project.json bundle with toast confirmation](images/cuj08-project-roundtrip-restored.png)
 

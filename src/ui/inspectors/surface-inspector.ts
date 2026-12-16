@@ -61,7 +61,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
         <div class="sbus-form-section-title">Plan & Section Geometry (m)</div>
         <div class="sbus-xy-grid" style="margin-bottom:6px">
           <label class="sbus-mini-field">
-            <span>X Start (m)</span>
+            <span>X Start</span>
             <input
               type="number"
               name="surf-x-start"
@@ -76,7 +76,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
             />
           </label>
           <label class="sbus-mini-field">
-            <span>X End (m)</span>
+            <span>X End</span>
             <input
               type="number"
               name="surf-x-end"

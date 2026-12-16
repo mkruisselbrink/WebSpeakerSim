@@ -87,7 +87,15 @@ export function serializeProjectBundle(
 
 /** Parses and validates a `.wss-project.json` string into a `ProjectFileBundle`. */
 export function deserializeProjectBundle(jsonText: string): ProjectFileBundle {
-  const raw = JSON.parse(jsonText) as Record<string, unknown>;
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(jsonText) as Record<string, unknown>;
+  } catch (err) {
+    if (err instanceof SyntaxError) {
+      throw new Error('File is not valid JSON.');
+    }
+    throw err;
+  }
   const validation = validateWssProjectV1(raw);
   if (!validation.valid) {
     const first = validation.issues[0];

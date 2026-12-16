@@ -28,6 +28,9 @@ import type { VirtualMicResponse } from '../physics/virtual-mic-solver.js';
 
 export { formatFrequencyLabel, normXToValue, valueToNormX, valueToNormY, type MagnitudeSpanMode };
 
+/** Accent color for interactive EQ handles & legend dot (distinct from Mic #2 green). */
+export const EQ_OVERLAY_ACCENT_COLOR = '#f59e0b';
+
 /** Plot view identifiers supported by the WebSpeakerSim acoustic chart panel. */
 export type SimPlotType = 'magnitude' | 'phase' | 'group-delay' | 'arrivals' | 'histogram';
 
@@ -152,6 +155,50 @@ export function computeAudienceSplHistogram(
   return out;
 }
 
+/**
+ * Computes a tight 30 dB Magnitude zoom window (`auto-30`) that anchors near the
+ * 90th-percentile passband level when narrow subwoofer peaks tower above the mids/highs,
+ * and caps top headroom to ~2–3 dB on balanced rigs instead of wasting ~9 dB at the top.
+ */
+function computeZoom30MagnitudeBounds(
+  responses: readonly VirtualMicResponse[],
+  xMin: number,
+  xMax: number,
+  fallbackPeakDb = 105,
+): ComputedPlotBounds {
+  const samples: number[] = [];
+  let peakDb = Number.NEGATIVE_INFINITY;
+  for (const r of responses) {
+    for (let i = 0; i < r.magnitudeDbSpl.length; i++) {
+      const v = r.magnitudeDbSpl[i];
+      if (Number.isFinite(v) && v > -110) {
+        samples.push(v);
+        if (v > peakDb) peakDb = v;
+      }
+    }
+  }
+  if (samples.length === 0 || !Number.isFinite(peakDb)) {
+    const yMax = Math.ceil((fallbackPeakDb + 2) / 5) * 5;
+    return { xMin, xMax, yMin: yMax - 30, yMax, yStep: 5 };
+  }
+
+  samples.sort((a, b) => a - b);
+  const p90Db = samples[Math.min(samples.length - 1, Math.floor((samples.length - 1) * 0.9))];
+  const anchorTopDb = Math.min(peakDb + 2, p90Db + 6);
+  const snapped = Math.round(anchorTopDb / 5) * 5;
+  const minCeiling = Math.ceil((p90Db + 2) / 5) * 5;
+  const peakCeiling = Math.ceil((peakDb + 2) / 5) * 5;
+  const yMax = Math.max(snapped, Math.min(minCeiling, peakCeiling));
+
+  return {
+    xMin,
+    xMax,
+    yMin: yMax - 30,
+    yMax,
+    yStep: 5,
+  };
+}
+
 /** Computes adaptive X/Y axis bounds for `plotType` from current virtual mic responses and audience grid data. */
 export function computeAdaptivePlotBounds(
   plotType: SimPlotType,
@@ -172,6 +219,9 @@ export function computeAdaptivePlotBounds(
   }
 
   if (plotType === 'magnitude') {
+    if (magSpanMode === 'auto-30') {
+      return computeZoom30MagnitudeBounds(responses, meta.defaultXMin, meta.defaultXMax, 105);
+    }
     return computeAdaptiveMagnitudeBounds(
       responses.map((r) => r.magnitudeDbSpl),
       magSpanMode,
@@ -333,6 +383,7 @@ export function buildWssChartScene(input: WssChartSceneInput): ChartScene {
       ? {
           bands: activeDspGroup.dsp.eqBands,
           referenceZeroDbY: computeEqReferenceSplDb(responses, bounds),
+          accentColor: EQ_OVERLAY_ACCENT_COLOR,
         }
       : undefined;
 

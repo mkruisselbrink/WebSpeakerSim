@@ -219,4 +219,10 @@ describe('Loudspeaker Importers (.gll, .clf, .frd, .json)', () => {
       specSpeaker.balloon.attenuationDb.length,
     );
   });
+
+  it('throws a plain-language error on corrupt JSON speaker import', () => {
+    expect(() => deserializeSpeakerFromJson('{ not valid json', false)).toThrow(
+      'File is not valid JSON.',
+    );
+  });
 });

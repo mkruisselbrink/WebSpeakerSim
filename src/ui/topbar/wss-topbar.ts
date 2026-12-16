@@ -122,6 +122,39 @@ export class WssTopbar extends LitElement {
         color: var(--_sbus-text-muted, #94a3b8);
       }
 
+      .wss-session-line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+
+      .wss-offline-pill {
+        font-family: var(--_sbus-font-sans, system-ui, sans-serif);
+        font-size: 9.5px;
+        font-weight: 600;
+        color: var(--_sbus-warning, #fbbf24);
+        background: rgba(245, 158, 11, 0.14);
+        border: 1px solid rgba(245, 158, 11, 0.38);
+        border-radius: 3px;
+        padding: 0 5px;
+        line-height: 1.45;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .sbus-tb-pill.sbus-tb-primary {
+        background: rgba(208, 140, 84, 0.22);
+        border-color: var(--_sbus-accent-bright, #d08c54);
+        color: var(--_sbus-text-on-accent, #f2d3b6);
+      }
+
+      @media (hover: hover) {
+        .sbus-tb-pill.sbus-tb-primary:hover:not(:disabled) {
+          background: rgba(208, 140, 84, 0.34);
+        }
+      }
+
       @container topbar (max-width: 1379px) {
         .wss-scene-pill {
           max-inline-size: 144px;
@@ -177,6 +210,7 @@ export class WssTopbar extends LitElement {
   @property({ type: Boolean }) public isSceneModified = false;
   @property({ type: String }) public activeFileName = '';
   @property({ type: Boolean }) public hasUnsavedFileChanges = false;
+  @property({ type: Boolean }) public isOffline = false;
 
   @property({ attribute: false }) public onSelectPreset: (presetId: string) => void = () => {};
   @property({ attribute: false }) public onOpenProjectsModal: () => void = () => {};
@@ -225,6 +259,7 @@ export class WssTopbar extends LitElement {
         isSceneModified: this.isSceneModified,
         activeFileName: this.activeFileName || undefined,
         hasUnsavedFileChanges: this.hasUnsavedFileChanges,
+        isOffline: this.isOffline,
         popoverRoot: this.renderRoot,
         onSelectPreset: this.onSelectPreset,
         onOpenProjectsModal: this.onOpenProjectsModal,

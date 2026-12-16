@@ -20,6 +20,7 @@ export interface ScenePopoverProps {
   readonly isSceneModified?: boolean;
   readonly activeFileName?: string;
   readonly hasUnsavedFileChanges?: boolean;
+  readonly isOffline?: boolean;
   readonly popoverRoot?: PopoverParentRootLike;
   readonly onSelectPreset: (presetId: string) => void;
   readonly onOpenProjectsModal: () => void;
@@ -36,6 +37,7 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
     isSceneModified,
     activeFileName,
     hasUnsavedFileChanges,
+    isOffline,
     popoverRoot,
     onSelectPreset,
     onOpenProjectsModal,
@@ -76,15 +78,27 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
           </select>
         </div>
 
-        <div class="wss-sim-time">
+        <div class="wss-sim-time wss-session-line">
+          <span>
+            ${
+              activeFileName
+                ? html`File: <strong>${activeFileName}</strong>${
+                      hasUnsavedFileChanges ? ' (unsaved edits)' : ' (saved)'
+                    }`
+                : isSceneModified
+                  ? 'Session: Modified (autosaved locally)'
+                  : 'Session: Clean preset'
+            }
+          </span>
           ${
-            activeFileName
-              ? html`File: <strong>${activeFileName}</strong>${
-                    hasUnsavedFileChanges ? ' (unsaved edits)' : ' (saved)'
-                  }`
-              : isSceneModified
-                ? 'Session: Modified (autosaved locally)'
-                : 'Session: Clean preset'
+            isOffline
+              ? html`<span
+                  class="wss-offline-pill"
+                  data-testid="scene-offline-pill"
+                  title="Browser is offline — simulation and local storage continue working"
+                  >Offline</span
+                >`
+              : nothing
           }
         </div>
 

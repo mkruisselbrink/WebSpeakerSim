@@ -48,6 +48,10 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
           caption: 'Heatmap popover open with Thermal (inferno) palette and contour controls',
         },
         {
+          shot: 'cuj01-heatmap-popover-manual',
+          caption: 'Heatmap popover open in Manual mode exposing Min/Max SPL (dB) clamp inputs',
+        },
+        {
           shot: 'cuj01-colormap-manual-window',
           caption: 'Manual SPL window clamping (manual min/max dB) repainted on WebGL canvas',
         },
@@ -166,6 +170,7 @@ export async function runVenueAndCoverageJourneys(session: CujSession): Promise<
   await wss.waitForUiSettled();
   const afterManualCanvas = await readPlanGlCanvasDataUrl(session);
   expect(afterManualCanvas).not.toBe(beforeManualCanvas);
+  await session.snap('cuj01-heatmap-popover-manual');
 
   // Close popover to show clean repainted WebGL2 canvas
   await wss.byTestId('btn-heatmap-popover').click();

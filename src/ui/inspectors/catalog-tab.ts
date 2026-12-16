@@ -147,6 +147,7 @@ export function renderCatalogTab(params: {
                     <div class="spk-acoustics-preview">
                       <sbus-speaker-acoustics-card
                         .summary=${buildAcousticProfileSummary(toWssSpeakerJson(spk))}
+                        .compact=${true}
                       ></sbus-speaker-acoustics-card>
                     </div>
                   `

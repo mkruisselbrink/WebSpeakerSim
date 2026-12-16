@@ -127,7 +127,15 @@ export function deserializeSpeakerFromJson(
   jsonText: string,
   preserveOrigin: boolean = false,
 ): SpeakerDefinition {
-  const raw = JSON.parse(jsonText) as Record<string, unknown>;
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(jsonText) as Record<string, unknown>;
+  } catch (err) {
+    if (err instanceof SyntaxError) {
+      throw new Error('File is not valid JSON.');
+    }
+    throw err;
+  }
   if (!raw || typeof raw !== 'object' || typeof raw.name !== 'string' || !raw.balloon) {
     throw new Error('Invalid .json speaker definition.');
   }

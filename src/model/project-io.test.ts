@@ -152,4 +152,12 @@ describe('project-io helpers', () => {
     expect(openRes.kind).toBe('opened');
     expect(reopenedStore.scene.name).toBe('Touring Theater Rig v2');
   });
+
+  it('throws a plain-language error on corrupt JSON project bundle import', async () => {
+    const store = new ProjectStore();
+    const repo = createMemoryRepo();
+    await expect(importProjectBundleText('{ broken-json', store, repo)).rejects.toThrow(
+      'File is not valid JSON.',
+    );
+  });
 });

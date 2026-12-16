@@ -122,6 +122,11 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
             'Saved Browser Projects (IndexedDB) modal with snapshots and Reset Local Autosave',
         },
         {
+          shot: 'cuj08-projects-confirm-reset',
+          caption:
+            'Saved Browser Projects modal showing inline two-step Confirm Reset / Cancel guard',
+        },
+        {
           shot: 'cuj08-project-roundtrip-restored',
           caption: 'Restored .wss-project.json bundle with toast confirmation',
         },
@@ -235,7 +240,9 @@ export async function runLibraryAndPersistenceJourneys(session: CujSession): Pro
     mimeType: 'application/json',
     buffer: Buffer.from('{ not valid json', 'utf8'),
   });
-  await expect(page.locator('wss-speaker-library-modal .status')).toContainText('Import error');
+  await expect(page.locator('wss-speaker-library-modal .status')).toContainText(
+    'File is not valid JSON.',
+  );
   await wss.waitForUiSettled();
   await session.snap('cuj07-library-import-error');
 
@@ -306,6 +313,15 @@ export async function runLibraryAndPersistenceJourneys(session: CujSession): Pro
   await wss.waitForUiSettled();
   await session.snap('cuj08-projects-modal-snapshots');
 
+  // Verify inline two-step destructive confirmation (Confirm Reset / Cancel) without resetting
+  const projectsModal = page.locator('wss-projects-modal');
+  await projectsModal.getByRole('button', { name: 'Reset to Default Scene' }).click();
+  await expect(projectsModal.getByRole('button', { name: 'Confirm Reset' })).toBeVisible();
+  await wss.waitForUiSettled();
+  await session.snap('cuj08-projects-confirm-reset');
+  await projectsModal.getByRole('button', { name: 'Cancel' }).click();
+  await expect(projectsModal.getByRole('button', { name: 'Reset to Default Scene' })).toBeVisible();
+
   // Close modal, switch preset, then restore saved Club snapshot from IndexedDB
   await page.keyboard.press('Escape');
   await wss.selectVenuePreset('theater-raked-balcony');
@@ -348,7 +364,7 @@ export async function runLibraryAndPersistenceJourneys(session: CujSession): Pro
       mimeType: 'application/json',
       buffer: Buffer.from('{ broken-json', 'utf8'),
     });
-    await expect(wss.byTestId('toast-banner')).toContainText('Project import failed');
+    await expect(wss.byTestId('toast-banner')).toContainText('File is not valid JSON.');
     await expect(wss.byTestId('scene-sidebar')).toContainText('CUJ Outfill Top');
     await wss.waitForUiSettled();
     await session.snap('cuj08-corrupt-project-toast');
@@ -387,6 +403,7 @@ export async function runLibraryAndPersistenceJourneys(session: CujSession): Pro
       targetGroupId: 'grp-balcony-fills',
     });
     await wss.byTestId('btn-scene-popover').click();
+    await expect(wss.byTestId('scene-offline-pill')).toBeVisible();
     await wss.byTestId('btn-save-snapshot').click();
     await expect(wss.byTestId('toast-banner')).toBeVisible();
     await wss.waitForUiSettled();

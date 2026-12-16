@@ -7,6 +7,7 @@ import { DEMO_VENUE_PRESETS } from '../library/demo-presets.js';
 import { evaluatePlanGrid } from '../physics/summation-solver.js';
 import { evaluateVirtualMic } from '../physics/virtual-mic-solver.js';
 import {
+  EQ_OVERLAY_ACCENT_COLOR,
   buildWssChartScene,
   buildWssCursorReadoutModel,
   computeAdaptivePlotBounds,
@@ -93,6 +94,7 @@ describe('wss-chart-adapter & SPL histogram', () => {
     expect(chartScene.traces?.length).toBe(1);
     expect(chartScene.eqOverlay).toBeDefined();
     expect(chartScene.eqOverlay?.referenceZeroDbY).toBeGreaterThan(60);
+    expect(chartScene.eqOverlay?.accentColor).toBe(EQ_OVERLAY_ACCENT_COLOR);
 
     const cursor = buildWssCursorReadoutModel(
       'magnitude',
@@ -104,5 +106,33 @@ describe('wss-chart-adapter & SPL histogram', () => {
     );
     expect(cursor.headerText).toContain('1.00 kHz');
     expect(cursor.rows.length).toBe(1);
+  });
+
+  it('anchors auto-30 zoom around the passband on sub-heavy rigs so mids/highs stay visible', () => {
+    const speakerMap = getBuiltinSpeakerMap();
+    const clubScene = DEMO_VENUE_PRESETS[0].createScene();
+    const responses = clubScene.virtualMics.map((m) =>
+      evaluateVirtualMic(m, clubScene, speakerMap),
+    );
+    const peakSubDb = Math.max(...responses.flatMap((r) => Array.from(r.magnitudeDbSpl)));
+    const midHighSamples: number[] = [];
+    for (const r of responses) {
+      for (let i = 0; i < r.frequenciesHz.length; i++) {
+        if (r.frequenciesHz[i] >= 250 && r.frequenciesHz[i] <= 12000) {
+          midHighSamples.push(r.magnitudeDbSpl[i]);
+        }
+      }
+    }
+    midHighSamples.sort((a, b) => a - b);
+    const midHighMedian = midHighSamples[Math.floor(midHighSamples.length * 0.5)];
+
+    const zoomBounds = computeAdaptivePlotBounds('magnitude', responses, null, 'auto-30');
+    expect(zoomBounds.yMax - zoomBounds.yMin).toBe(30);
+    expect(zoomBounds.yStep).toBe(5);
+    // Must not waste ~9 dB of dead space above an extreme near-field sub peak
+    expect(zoomBounds.yMax).toBeLessThan(peakSubDb);
+    // Mid/high passband median must stay clearly visible above the zoom floor
+    expect(midHighMedian).toBeGreaterThan(zoomBounds.yMin + 5);
+    expect(midHighMedian).toBeLessThan(zoomBounds.yMax - 5);
   });
 });
