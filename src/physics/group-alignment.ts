@@ -16,12 +16,16 @@ import {
 } from './sub-array-designer.js';
 import type { Vec3 } from './transform3d.js';
 
+/** Status explaining whether inter-group alignment can be computed. */
+export type GroupAlignmentStatus = 'ok' | 'same-group' | 'ref-inactive' | 'target-inactive';
+
 /** Resolved reference/target DSP groups and computed arrival/phase alignment recommendation. */
 export interface GroupAlignmentPreview {
   readonly refGroup: DspGroup | undefined;
   readonly targetGroup: DspGroup | undefined;
   readonly refGroupId: string;
   readonly targetGroupId: string;
+  readonly status: GroupAlignmentStatus;
   readonly recommendation: TimeAlignmentRecommendation | null;
 }
 
@@ -36,10 +40,8 @@ export function computeGroupAlignmentPreview(
 ): GroupAlignmentPreview {
   const groups = scene.dspGroups;
   const refGroupId = groups.find((g) => g.id === requestedRefGroupId)?.id ?? groups[0]?.id ?? '';
-  const targetGroupId =
-    groups.find((g) => g.id === requestedTargetGroupId && g.id !== refGroupId)?.id ??
-    groups.find((g) => g.id !== refGroupId)?.id ??
-    refGroupId;
+  const explicitTarget = groups.find((g) => g.id === requestedTargetGroupId)?.id;
+  const targetGroupId = explicitTarget ?? groups.find((g) => g.id !== refGroupId)?.id ?? refGroupId;
 
   const radiators = expandSceneRadiators(scene, speakerMap);
   const c = computeSpeedOfSoundMpS(scene.atmosphere);
@@ -70,16 +72,26 @@ export function computeGroupAlignmentPreview(
     phaseDiffRad = Math.atan2(hRef.im, hRef.re) - Math.atan2(hTgt.im, hTgt.re);
   }
 
-  const canAlign = refGroupId !== targetGroupId && refSources.length > 0 && tgtSources.length > 0;
-  const recommendation = canAlign
-    ? computeTimeAlignmentAtPoint(refSources, tgtSources, micPosition, c, phaseDiffRad)
-    : null;
+  let status: GroupAlignmentStatus = 'ok';
+  if (refGroupId === targetGroupId) {
+    status = 'same-group';
+  } else if (refSources.length === 0) {
+    status = 'ref-inactive';
+  } else if (tgtSources.length === 0) {
+    status = 'target-inactive';
+  }
+
+  const recommendation =
+    status === 'ok'
+      ? computeTimeAlignmentAtPoint(refSources, tgtSources, micPosition, c, phaseDiffRad)
+      : null;
 
   return {
     refGroup,
     targetGroup,
     refGroupId,
     targetGroupId,
+    status,
     recommendation,
   };
 }

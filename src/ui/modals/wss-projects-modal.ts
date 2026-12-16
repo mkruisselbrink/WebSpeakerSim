@@ -7,12 +7,12 @@
  */
 
 import { sbusControlsCss, sbusTokensCss } from 'stagebus/ui';
-import { LitElement, css, html } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { LitElement, css, html, type PropertyValues } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
 import type { SavedProjectRecord } from '../../model/session-storage.js';
 
 @customElement('wss-projects-modal')
-/** Modal dialog for managing saved IndexedDB projects and workspace session resets. */
+/** Modal dialog for managing saved local projects and workspace session resets. */
 export class WssProjectsModal extends LitElement {
   static styles = [
     sbusTokensCss,
@@ -24,11 +24,22 @@ export class WssProjectsModal extends LitElement {
         box-sizing: border-box;
       }
 
-      .actions-row {
+      .save-row {
         display: flex;
+        align-items: center;
         gap: 8px;
         margin-bottom: 12px;
-        flex-wrap: wrap;
+      }
+
+      .save-name-input {
+        flex: 1;
+        min-width: 0;
+        background-color: var(--_sbus-bg-input);
+        color: var(--_sbus-text-primary);
+        border: 1px solid var(--_sbus-border-strong);
+        border-radius: var(--_sbus-radius-sm, 4px);
+        padding: 5px 8px;
+        font-size: 12px;
       }
 
       .empty-note {
@@ -64,19 +75,47 @@ export class WssProjectsModal extends LitElement {
         gap: 6px;
         flex-shrink: 0;
       }
+
+      .danger-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 14px;
+        padding-top: 10px;
+        border-top: 1px solid var(--_sbus-border-subtle, #1e293b);
+        font-size: 11px;
+        color: var(--_sbus-text-muted, #94a3b8);
+      }
     `,
   ];
 
   @property({ type: Boolean }) public open = false;
   @property({ type: String }) public sceneName = '';
   @property({ attribute: false }) public savedProjects: readonly SavedProjectRecord[] = [];
-  @property({ attribute: false }) public onSaveCurrent: () => void = () => {};
+  @property({ attribute: false }) public onSaveCurrent: (name?: string) => void = () => {};
   @property({ attribute: false }) public onResetAutosave: () => void = () => {};
   @property({ attribute: false }) public onLoadProject: (proj: SavedProjectRecord) => void =
     () => {};
   @property({ attribute: false }) public onDeleteProject: (projectId: string) => void = () => {};
 
+  @state() private draftName = '';
+  @state() private confirmingReset = false;
+  @state() private pendingDeleteProjectId: string | null = null;
+
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has('open') && this.open) {
+      this.draftName = this.sceneName;
+      this.confirmingReset = false;
+      this.pendingDeleteProjectId = null;
+    } else if (changed.has('sceneName') && !this.open) {
+      this.draftName = this.sceneName;
+    }
+  }
+
   private close(): void {
+    this.confirmingReset = false;
+    this.pendingDeleteProjectId = null;
     this.dispatchEvent(new CustomEvent('close-modal', { bubbles: true, composed: true }));
   }
 
@@ -84,33 +123,43 @@ export class WssProjectsModal extends LitElement {
     return html`
       <sbus-modal
         .open=${this.open}
-        modalTitle="Saved Browser Projects (IndexedDB)"
-        maxWidth="560px"
+        modalTitle="Saved Local Projects"
+        maxWidth="580px"
         docRegion="projects-modal"
         dialogTestId="projects-modal"
         @close-modal=${() => this.close()}
       >
-        <div class="actions-row">
+        <div class="save-row">
+          <input
+            type="text"
+            id="project-snapshot-name"
+            name="project-snapshot-name"
+            class="save-name-input"
+            aria-label="Snapshot name"
+            placeholder="Snapshot name…"
+            .value=${this.draftName}
+            @input=${(ev: Event) => {
+              this.draftName = (ev.target as HTMLInputElement).value;
+            }}
+          />
           <button
             type="button"
             class="sbus-btn sbus-btn-primary"
             data-testid="btn-save-project-db"
-            @click=${this.onSaveCurrent}
+            @click=${() => this.onSaveCurrent(this.draftName)}
           >
-            Save Current Scene ("${this.sceneName}")
-          </button>
-          <button type="button" class="sbus-btn sbus-btn-danger" @click=${this.onResetAutosave}>
-            Reset Local Autosave
+            Save Snapshot
           </button>
         </div>
 
         ${
           this.savedProjects.length === 0
-            ? html`<div class="empty-note">No projects saved in IndexedDB yet.</div>`
+            ? html`<div class="empty-note">No local snapshots saved yet.</div>`
             : html`
                 <div class="proj-list">
-                  ${this.savedProjects.map(
-                    (proj) => html`
+                  ${this.savedProjects.map((proj) => {
+                    const isConfirming = this.pendingDeleteProjectId === proj.id;
+                    return html`
                       <div class="proj-card">
                         <div>
                           <strong>${proj.name}</strong>
@@ -127,20 +176,89 @@ export class WssProjectsModal extends LitElement {
                           >
                             Load
                           </button>
-                          <button
-                            type="button"
-                            class="sbus-btn sbus-btn-danger"
-                            @click=${() => this.onDeleteProject(proj.id)}
-                          >
-                            Delete
-                          </button>
+                          ${
+                            isConfirming
+                              ? html`
+                                  <button
+                                    type="button"
+                                    class="sbus-btn sbus-btn-danger"
+                                    @click=${() => {
+                                      this.pendingDeleteProjectId = null;
+                                      this.onDeleteProject(proj.id);
+                                    }}
+                                  >
+                                    Confirm
+                                  </button>
+                                  <button
+                                    type="button"
+                                    class="sbus-btn"
+                                    @click=${() => {
+                                      this.pendingDeleteProjectId = null;
+                                    }}
+                                  >
+                                    Cancel
+                                  </button>
+                                `
+                              : html`
+                                  <button
+                                    type="button"
+                                    class="sbus-btn sbus-btn-danger"
+                                    @click=${() => {
+                                      this.pendingDeleteProjectId = proj.id;
+                                    }}
+                                  >
+                                    Delete
+                                  </button>
+                                `
+                          }
                         </div>
                       </div>
-                    `,
-                  )}
+                    `;
+                  })}
                 </div>
               `
         }
+
+        <div class="danger-footer">
+          <span>Workspace autosave is stored locally in this browser.</span>
+          <div class="proj-btns">
+            ${
+              this.confirmingReset
+                ? html`
+                    <button
+                      type="button"
+                      class="sbus-btn sbus-btn-danger"
+                      @click=${() => {
+                        this.confirmingReset = false;
+                        this.onResetAutosave();
+                      }}
+                    >
+                      Confirm Reset
+                    </button>
+                    <button
+                      type="button"
+                      class="sbus-btn"
+                      @click=${() => {
+                        this.confirmingReset = false;
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  `
+                : html`
+                    <button
+                      type="button"
+                      class="sbus-btn sbus-btn-danger"
+                      @click=${() => {
+                        this.confirmingReset = true;
+                      }}
+                    >
+                      Reset to Default Scene
+                    </button>
+                  `
+            }
+          </div>
+        </div>
       </sbus-modal>
     `;
   }

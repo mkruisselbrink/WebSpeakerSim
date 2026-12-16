@@ -9,6 +9,7 @@ import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { ColormapConfig, SelectedEntity } from '../model/project-store.js';
 import type { ProjectScene } from '../model/project-types.js';
+import { expandSubwooferArray } from '../physics/sub-array-designer.js';
 import type { VirtualMicResponse } from '../physics/virtual-mic-solver.js';
 import {
   drawPointSources,
@@ -20,13 +21,14 @@ import {
   drawColormapLegendBar,
   drawDatumOrSliceLine,
   drawMetricGrid,
+  drawMetricGridTicks,
   drawRulerOverlay,
   type OccupiedPillRect,
   type RulerOverlayState,
   type ViewportMode,
 } from './cad-grid-ruler.js';
 import { drawSurfaces } from './cad-zone-painter.js';
-import type { ViewportCamera2D } from './viewport-coords.js';
+import { worldToScreen, type ViewportCamera2D } from './viewport-coords.js';
 
 export { getAimHandleWorldPoint, type RulerOverlayState, type ViewportMode };
 
@@ -77,6 +79,59 @@ export function paintViewportCadOverlay(
     });
   }
   drawDatumOrSliceLine(ctx, scene, camera, cssWidth, cssHeight, mode, occupiedPills);
+  drawMetricGridTicks(ctx, camera, cssWidth, cssHeight, mode, occupiedPills);
+
+  const c = computeSpeedOfSoundMpS(scene.atmosphere);
+  // Pre-reserve entity glyph anchor circles, aim handles, and sub-array footprints so surface/entity labels never overlap them.
+  for (const sa of scene.subArrays) {
+    const p = worldToScreen(
+      camera,
+      cssWidth,
+      cssHeight,
+      sa.origin.x,
+      mode === 'plan' ? sa.origin.y : sa.origin.z,
+    );
+    occupiedPills.push({ x: p.px - 12, y: p.py - 12, w: 24, h: 24 });
+    const cabs = expandSubwooferArray(sa, c);
+    for (const cab of cabs) {
+      const cp = worldToScreen(
+        camera,
+        cssWidth,
+        cssHeight,
+        cab.position.x,
+        mode === 'plan' ? cab.position.y : cab.position.z,
+      );
+      occupiedPills.push({ x: cp.px - 7, y: cp.py - 7, w: 14, h: 14 });
+    }
+  }
+  for (const ps of scene.pointSources) {
+    const p = worldToScreen(
+      camera,
+      cssWidth,
+      cssHeight,
+      ps.position.x,
+      mode === 'plan' ? ps.position.y : ps.position.z,
+    );
+    occupiedPills.push({ x: p.px - 12, y: p.py - 12, w: 24, h: 24 });
+    const aimWorld = getAimHandleWorldPoint(mode, ps.position, ps.orientation);
+    const ap = worldToScreen(camera, cssWidth, cssHeight, aimWorld.u, aimWorld.v);
+    occupiedPills.push({ x: ap.px - 8, y: ap.py - 8, w: 16, h: 16 });
+    if (ps.mirrorLeftRight && Math.abs(ps.position.y) > 1e-3 && mode === 'plan') {
+      const pm = worldToScreen(camera, cssWidth, cssHeight, ps.position.x, -ps.position.y);
+      occupiedPills.push({ x: pm.px - 12, y: pm.py - 12, w: 24, h: 24 });
+    }
+  }
+  for (const mic of scene.virtualMics) {
+    if (!mic.enabled) continue;
+    const p = worldToScreen(
+      camera,
+      cssWidth,
+      cssHeight,
+      mic.position.x,
+      mode === 'plan' ? mic.position.y : mic.position.z,
+    );
+    occupiedPills.push({ x: p.px - 12, y: p.py - 12, w: 24, h: 24 });
+  }
 
   drawSurfaces(ctx, {
     mode,
@@ -88,7 +143,6 @@ export function paintViewportCadOverlay(
     occupiedPills,
   });
 
-  const c = computeSpeedOfSoundMpS(scene.atmosphere);
   drawSubArrays(ctx, {
     mode,
     scene,
@@ -126,7 +180,7 @@ export function paintViewportCadOverlay(
   });
 
   if (opts.ruler) {
-    drawRulerOverlay(ctx, opts.ruler, camera, cssWidth, cssHeight, c);
+    drawRulerOverlay(ctx, opts.ruler, camera, cssWidth, cssHeight, c, occupiedPills);
   }
 
   if (opts.colormap && opts.effectiveSplRange) {

@@ -151,7 +151,7 @@ export async function runSubwooferArrayJourneys(session: CujSession): Promise<vo
   await wss.setColormapRange('auto-21');
   await wss.setViewportLayout('plan');
   await wss.waitForUiSettled();
-  await wss.dragAcousticRulerOnPlan({ x: 0.34, y: 0.38 }, { x: 0.62, y: 0.38 });
+  await wss.dragAcousticRulerOnPlan({ x: 0.196, y: 0.374 }, { x: 0.524, y: 0.327 });
   await wss.waitForUiSettled();
   await session.snap('cuj04-acoustic-ruler-26m');
   await wss.releaseAcousticRuler();

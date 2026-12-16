@@ -7,7 +7,11 @@
 
 import type { SelectedEntity } from '../model/project-store.js';
 import type { ProjectScene } from '../model/project-types.js';
-import type { OccupiedPillRect, ViewportMode } from './cad-grid-ruler.js';
+import {
+  chooseBestRectPlacement,
+  type OccupiedPillRect,
+  type ViewportMode,
+} from './cad-grid-ruler.js';
 import { worldToScreen, type ViewportCamera2D } from './viewport-coords.js';
 
 /** Draws enabled audience listening planes and stage rejection zones in Plan or Section view. */
@@ -58,17 +62,31 @@ export function drawSurfaces(
 
       ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
       const tw = ctx.measureText(surf.name).width;
-      const lx = Math.max(6, Math.min(cssWidth - tw - 6, c0.px + 6));
-      const ly = Math.max(6, Math.min(cssHeight - 16, c0.py + 5));
+      const th = 13;
+      const clampPx = (x: number) => Math.max(44, Math.min(cssWidth - tw - 6, x));
+      const clampPy = (y: number) => Math.max(6, Math.min(cssHeight - th - 6, y));
+      const planCandidates = [
+        { x: clampPx(c0.px + 6), y: clampPy(c0.py + 5) },
+        { x: clampPx(c3.px + 6), y: clampPy(c3.py - th - 5), penalty: 2 },
+        { x: clampPx(c1.px - tw - 6), y: clampPy(c1.py + 5), penalty: 4 },
+        { x: clampPx(c2.px - tw - 6), y: clampPy(c2.py - th - 5), penalty: 6 },
+        { x: clampPx(c0.px + 6), y: clampPy(c0.py - th - 4), penalty: 8 },
+        { x: clampPx(c3.px + 6), y: clampPy(c3.py + 4), penalty: 8 },
+        { x: clampPx(c0.px + 6), y: clampPy(c0.py - th - 22), penalty: 14 },
+        { x: clampPx(c3.px + 6), y: clampPy(c3.py + 22), penalty: 14 },
+        { x: clampPx(c0.px + 6), y: clampPy(c0.py - th - 42), penalty: 18 },
+        { x: clampPx(c3.px + 6), y: clampPy(c3.py + 42), penalty: 18 },
+      ];
+      const chosenPlan = chooseBestRectPlacement(planCandidates, tw, th, occupiedPills ?? []);
       ctx.strokeStyle = 'rgba(6, 9, 17, 0.85)';
       ctx.lineWidth = 2.5;
       ctx.lineJoin = 'round';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.strokeText(surf.name, lx, ly);
+      ctx.strokeText(surf.name, chosenPlan.x, chosenPlan.y);
       ctx.fillStyle = isStage ? '#fcd34d' : '#e2e8f0';
-      ctx.fillText(surf.name, lx, ly);
-      occupiedPills?.push({ x: lx - 2, y: ly - 1, w: tw + 4, h: 13 });
+      ctx.fillText(surf.name, chosenPlan.x, chosenPlan.y);
+      occupiedPills?.push({ x: chosenPlan.x - 2, y: chosenPlan.y - 1, w: tw + 4, h: th + 2 });
       ctx.restore();
     } else {
       const sliceOffset = Math.abs(scene.sectionBounds.sliceYM - surf.yCenter);
@@ -108,17 +126,38 @@ export function drawSurfaces(
       const secLabel = `${surf.name} (+${surf.earHeightM.toFixed(2)}m)`;
       ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
       const tw = ctx.measureText(secLabel).width;
-      const lx = Math.max(6, Math.min(cssWidth - tw - 6, e0.px + 4));
-      const ly = Math.max(15, Math.min(cssHeight - 6, e0.py - 3));
+      const th = 13;
+      const clampLx = (x: number) => Math.max(44, Math.min(cssWidth - tw - 6, x));
+      const clampLy = (y: number) => Math.max(4, Math.min(cssHeight - th - 4, y));
+      const midEx = 0.5 * (e0.px + e1.px);
+      const midEy = 0.5 * (e0.py + e1.py);
+      const candidates = [
+        { x: clampLx(e0.px + 4), y: clampLy(e0.py - th - 3) },
+        { x: clampLx(e0.px + 4), y: clampLy(d0.py + 4), penalty: 4 },
+        { x: clampLx(midEx - tw * 0.5), y: clampLy(midEy - th - 4), penalty: 6 },
+        { x: clampLx(e1.px - tw - 4), y: clampLy(e1.py - th - 3), penalty: 8 },
+        { x: clampLx(midEx - tw * 0.5), y: clampLy(midEy + 6), penalty: 10 },
+        { x: clampLx(e0.px + 4), y: clampLy(e0.py - th - 19), penalty: 14 },
+        { x: clampLx(e0.px + 4), y: clampLy(d0.py + 19), penalty: 14 },
+        { x: clampLx(e0.px + 4), y: clampLy(e0.py - th - 34), penalty: 18 },
+        { x: clampLx(e0.px + 4), y: clampLy(d0.py + 34), penalty: 18 },
+        { x: clampLx(e0.px + 4), y: clampLy(e0.py - th - 54), penalty: 22 },
+        { x: clampLx(e0.px + 4), y: clampLy(d0.py + 54), penalty: 22 },
+        { x: clampLx(e0.px + 4), y: clampLy(e0.py - th - 76), penalty: 26 },
+        { x: clampLx(e0.px + 4), y: clampLy(d0.py + 76), penalty: 26 },
+        { x: clampLx(e0.px + 4), y: clampLy(e0.py - th - 96), penalty: 30 },
+        { x: clampLx(e0.px + 4), y: clampLy(d0.py + 96), penalty: 30 },
+      ];
+      const chosen = chooseBestRectPlacement(candidates, tw, th, occupiedPills ?? []);
       ctx.strokeStyle = 'rgba(6, 9, 17, 0.85)';
       ctx.lineWidth = 2.5;
       ctx.lineJoin = 'round';
       ctx.textAlign = 'left';
-      ctx.textBaseline = 'bottom';
-      ctx.strokeText(secLabel, lx, ly);
+      ctx.textBaseline = 'top';
+      ctx.strokeText(secLabel, chosen.x, chosen.y);
       ctx.fillStyle = isStage ? '#fcd34d' : '#bae6fd';
-      ctx.fillText(secLabel, lx, ly);
-      occupiedPills?.push({ x: lx - 2, y: ly - 12, w: tw + 4, h: 13 });
+      ctx.fillText(secLabel, chosen.x, chosen.y);
+      occupiedPills?.push({ x: chosen.x - 8, y: chosen.y - 2, w: tw + 16, h: th + 4 });
       ctx.restore();
     }
   }

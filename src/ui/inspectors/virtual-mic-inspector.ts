@@ -8,6 +8,8 @@
 
 import { downloadTextFile, numVal, slugifyFilename } from 'stagebus/ui';
 import { html, type TemplateResult } from 'lit';
+import { keyed } from 'lit/directives/keyed.js';
+import { live } from 'lit/directives/live.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { VirtualMicInstance } from '../../model/project-types.js';
 import { computeGroupAlignmentPreview } from '../../physics/group-alignment.js';
@@ -47,8 +49,31 @@ export function renderVirtualMicInspector(
     targetGroup: tgtGroup,
     refGroupId,
     targetGroupId,
+    status: alignStatus,
     recommendation: rec,
   } = preview;
+  const groupOptionsKey = groups.map((g) => g.id).join(',');
+
+  const recommendedTargetDelayMs =
+    rec && rec.recommendedDeltaDelayMs >= 0
+      ? Math.round(rec.recommendedDeltaDelayMs * 100) / 100
+      : 0;
+  const currentTargetDelayMs = tgtGroup?.dsp.delayMs ?? 0;
+  const delayAdjustmentMs = recommendedTargetDelayMs - currentTargetDelayMs;
+  const alreadyAligned = Boolean(
+    rec &&
+    tgtGroup &&
+    rec.recommendedDeltaDelayMs >= 0 &&
+    Math.abs(delayAdjustmentMs) < 0.05 &&
+    tgtGroup.dsp.invertPolarity === rec.recommendedInvertPolarity,
+  );
+
+  const guardMessage =
+    alignStatus === 'same-group'
+      ? 'Reference and target groups are identical — select two distinct DSP groups to align.'
+      : alignStatus === 'ref-inactive'
+        ? `"${refGroup?.name ?? 'Reference'}" is muted or has no active speakers — unmute or assign speakers to align.`
+        : `"${tgtGroup?.name ?? 'Target'}" is muted or has no active speakers — unmute or assign speakers to align.`;
 
   const applyAutoAlignment = () => {
     if (!rec || !tgtGroup || !refGroup) return;
@@ -190,36 +215,48 @@ export function renderVirtualMicInspector(
         <div class="sbus-form-section-title">Auto Time-Alignment @ ${mic.name}</div>
         <div class="field-row">
           <label class="field-label" for="align-ref-select">Reference</label>
-          <select
-            id="align-ref-select"
-            name="align-ref-group"
-            data-testid="align-ref-select"
-            .value=${refGroupId}
-            @change=${(ev: Event) =>
-              alignUi.onChange({ refGroupId: (ev.target as HTMLSelectElement).value })}
-          >
-            ${groups.map(
-              (g) =>
-                html`<option value=${g.id} ?selected=${g.id === refGroupId}>${g.name}</option>`,
-            )}
-          </select>
+          ${keyed(
+            groupOptionsKey,
+            html`
+              <select
+                id="align-ref-select"
+                name="align-ref-group"
+                data-testid="align-ref-select"
+                .value=${live(refGroupId)}
+                @change=${(ev: Event) =>
+                  alignUi.onChange({ refGroupId: (ev.target as HTMLSelectElement).value })}
+              >
+                ${groups.map(
+                  (g) =>
+                    html`<option value=${g.id} ?selected=${g.id === refGroupId}>${g.name}</option>`,
+                )}
+              </select>
+            `,
+          )}
         </div>
 
         <div class="field-row">
           <label class="field-label" for="align-target-select">Target</label>
-          <select
-            id="align-target-select"
-            name="align-target-group"
-            data-testid="align-target-select"
-            .value=${targetGroupId}
-            @change=${(ev: Event) =>
-              alignUi.onChange({ targetGroupId: (ev.target as HTMLSelectElement).value })}
-          >
-            ${groups.map(
-              (g) =>
-                html`<option value=${g.id} ?selected=${g.id === targetGroupId}>${g.name}</option>`,
-            )}
-          </select>
+          ${keyed(
+            groupOptionsKey,
+            html`
+              <select
+                id="align-target-select"
+                name="align-target-group"
+                data-testid="align-target-select"
+                .value=${live(targetGroupId)}
+                @change=${(ev: Event) =>
+                  alignUi.onChange({ targetGroupId: (ev.target as HTMLSelectElement).value })}
+              >
+                ${groups.map(
+                  (g) =>
+                    html`<option value=${g.id} ?selected=${g.id === targetGroupId}>
+                      ${g.name}
+                    </option>`,
+                )}
+              </select>
+            `,
+          )}
         </div>
 
         <div class="field-row">
@@ -245,30 +282,45 @@ export function renderVirtualMicInspector(
                 >
                   Ref arrival: ${rec.referenceMeanArrivalMs.toFixed(2)} ms · Target raw:
                   ${rec.targetMeanArrivalMs.toFixed(2)} ms<br />
-                  Recommended Δ:
-                  <strong style="color:var(--_sbus-accent-bright)">
-                    ${rec.recommendedDeltaDelayMs >= 0 ? '+' : ''}${rec.recommendedDeltaDelayMs.toFixed(
-                      2,
-                    )}
-                    ms
-                  </strong>
+                  ${
+                    rec.recommendedDeltaDelayMs >= 0
+                      ? html`
+                          Target Delay:
+                          <strong style="color:var(--_sbus-accent-bright)">
+                            ${recommendedTargetDelayMs.toFixed(2)} ms
+                          </strong>
+                          ${
+                            Math.abs(delayAdjustmentMs) >= 0.05
+                              ? html` (Δ
+                                ${delayAdjustmentMs >= 0 ? '+' : ''}${delayAdjustmentMs.toFixed(2)}
+                                ms)`
+                              : html` <span style="color:var(--_sbus-success,#22c55e)"
+                                  >(Aligned)</span
+                                >`
+                          }
+                        `
+                      : html`
+                          Delay Ref by:
+                          <strong style="color:var(--_sbus-accent-bright)">
+                            +${Math.abs(rec.recommendedDeltaDelayMs).toFixed(2)} ms
+                          </strong>
+                        `
+                  }
                   · Polarity:
                   <strong>${rec.recommendedInvertPolarity ? 'Invert (Ø)' : 'Normal (+)'}</strong>
                 </div>
                 <button
-                  class="sbus-btn sbus-btn-primary"
+                  type="button"
+                  class="sbus-btn ${alreadyAligned ? '' : 'sbus-btn-primary'}"
                   style="width:100%"
                   data-testid="btn-apply-alignment"
+                  ?disabled=${alreadyAligned}
                   @click=${applyAutoAlignment}
                 >
-                  Apply Delay & Polarity
+                  ${alreadyAligned ? 'Aligned (No Change Needed)' : 'Apply Delay & Polarity'}
                 </button>
               `
-            : html`
-                <div class="sbus-insp-subtitle">
-                  Select two distinct active DSP groups to compute time & phase alignment.
-                </div>
-              `
+            : html` <div class="sbus-insp-subtitle">${guardMessage}</div> `
         }
       </div>
     </div>

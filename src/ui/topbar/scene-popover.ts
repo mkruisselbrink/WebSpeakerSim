@@ -17,6 +17,7 @@ import { DEMO_VENUE_PRESETS } from '../../library/demo-presets.js';
 /** Props passed to `renderScenePopover` for venue preset and project file actions. */
 export interface ScenePopoverProps {
   readonly activePresetId: string;
+  readonly isSceneModified?: boolean;
   readonly activeFileName?: string;
   readonly hasUnsavedFileChanges?: boolean;
   readonly popoverRoot?: PopoverParentRootLike;
@@ -32,6 +33,7 @@ export interface ScenePopoverProps {
 export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
   const {
     activePresetId,
+    isSceneModified,
     activeFileName,
     hasUnsavedFileChanges,
     popoverRoot,
@@ -74,47 +76,42 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
           </select>
         </div>
 
-        ${
-          activeFileName
-            ? html`
-                <div class="wss-sim-time">
-                  File: <strong>${activeFileName}</strong>${
+        <div class="wss-sim-time">
+          ${
+            activeFileName
+              ? html`File: <strong>${activeFileName}</strong>${
                     hasUnsavedFileChanges ? ' (unsaved edits)' : ' (saved)'
-                  }
-                </div>
-              `
-            : nothing
-        }
+                  }`
+              : isSceneModified
+                ? 'Session: Modified (autosaved locally)'
+                : 'Session: Clean preset'
+          }
+        </div>
 
+        <div class="wss-popover-section-label">Project File (.wss-project.json)</div>
         <div class="sbus-popover-actions">
-          <button
-            type="button"
-            class="sbus-tb-pill ${activeFileName && hasUnsavedFileChanges ? 'sbus-tb-primary' : ''}"
-            data-testid="btn-save-project-file"
-            title="Save directly to .wss-project.json file (Cmd/Ctrl+S)"
-            @click=${() => {
-              closePopoverById(popoverRoot, 'wss-scene-popover');
-              if (onSaveProjectFile) {
-                onSaveProjectFile();
-              } else {
-                onExportProjectJson();
-              }
-            }}
-          >
-            Save .json
-          </button>
-          <button
-            type="button"
-            class="sbus-tb-pill"
-            data-testid="btn-import-project"
-            title="Open or import a .wss-project.json bundle"
-            @click=${() => {
-              closePopoverById(popoverRoot, 'wss-scene-popover');
-              onTriggerImportProjectJson();
-            }}
-          >
-            Open .json
-          </button>
+          ${
+            activeFileName
+              ? html`
+                  <button
+                    type="button"
+                    class="sbus-tb-pill ${hasUnsavedFileChanges ? 'sbus-tb-primary' : ''}"
+                    data-testid="btn-save-project-file"
+                    title="Save directly to .wss-project.json file (Cmd/Ctrl+S)"
+                    @click=${() => {
+                      closePopoverById(popoverRoot, 'wss-scene-popover');
+                      if (onSaveProjectFile) {
+                        onSaveProjectFile();
+                      } else {
+                        onExportProjectJson();
+                      }
+                    }}
+                  >
+                    Save .json
+                  </button>
+                `
+              : nothing
+          }
           <button
             type="button"
             class="sbus-tb-pill"
@@ -130,14 +127,19 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
           <button
             type="button"
             class="sbus-tb-pill"
-            data-testid="btn-projects"
+            data-testid="btn-import-project"
+            title="Open or import a .wss-project.json bundle"
             @click=${() => {
               closePopoverById(popoverRoot, 'wss-scene-popover');
-              onOpenProjectsModal();
+              onTriggerImportProjectJson();
             }}
           >
-            Saved Projects
+            Open .json
           </button>
+        </div>
+
+        <div class="wss-popover-section-label">Local Snapshots</div>
+        <div class="sbus-popover-actions">
           <button
             type="button"
             class="sbus-tb-pill"
@@ -148,6 +150,17 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
             }}
           >
             Save Snapshot
+          </button>
+          <button
+            type="button"
+            class="sbus-tb-pill"
+            data-testid="btn-projects"
+            @click=${() => {
+              closePopoverById(popoverRoot, 'wss-scene-popover');
+              onOpenProjectsModal();
+            }}
+          >
+            Saved Projects
           </button>
         </div>
       </div>

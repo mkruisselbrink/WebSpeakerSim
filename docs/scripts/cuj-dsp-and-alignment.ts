@@ -152,22 +152,17 @@ export async function runDspAndAlignmentJourneys(session: CujSession): Promise<v
   await wss.selectVirtualMic('mic-balcony');
   await wss.selectChartTab('phase');
 
-  // Alignment guard: muting target group hides btn-apply-alignment and displays guidance
+  // Same-group alignment guard: Reference === Target hides btn-apply-alignment and explains why
   await wss.byTestId('align-ref-select').selectOption('grp-proscenium');
-  const balconyGroupMuteBtn = wss
-    .treeRow('grp', 'grp-balcony-fills')
-    .locator('button.sbus-tree-toggle-btn');
-  await balconyGroupMuteBtn.click();
-  await wss.byTestId('align-target-select').selectOption('grp-balcony-fills');
+  await wss.byTestId('align-target-select').selectOption('grp-proscenium');
   await expect(wss.byTestId('btn-apply-alignment')).toHaveCount(0);
   await expect(wss.byTestId('auto-time-align-panel')).toContainText(
-    'Select two distinct active DSP groups',
+    'Reference and target groups are identical',
   );
   await wss.waitForUiSettled();
   await session.snap('cuj06-align-same-group-guard');
 
-  // Unmute Balcony Fills for Before auto-alignment: Reference = grp-proscenium, Target = grp-balcony-fills
-  await balconyGroupMuteBtn.click();
+  // Before auto-alignment: Reference = grp-proscenium, Target = grp-balcony-fills
   await wss.byTestId('align-target-select').selectOption('grp-balcony-fills');
   await expect(wss.byTestId('btn-apply-alignment')).toBeVisible();
   await wss.waitForUiSettled();

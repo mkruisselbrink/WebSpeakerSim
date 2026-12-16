@@ -68,6 +68,7 @@ export class WssSpeakerLibraryModal extends LitElement {
       .body {
         padding: 12px 14px;
         overflow-y: auto;
+        scrollbar-width: thin;
         flex: 1;
       }
 
@@ -94,6 +95,37 @@ export class WssSpeakerLibraryModal extends LitElement {
         border-radius: var(--_sbus-radius-md, 4px);
       }
 
+      .spk-info {
+        min-width: 0;
+        flex: 1;
+      }
+
+      .spk-title-row {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .spk-title-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .spk-mfr {
+        color: var(--_sbus-text-muted);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .spk-badges {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-top: 3px;
+      }
+
       .spk-acoustics-preview {
         padding: 0 2px 4px;
       }
@@ -101,20 +133,38 @@ export class WssSpeakerLibraryModal extends LitElement {
       .spk-meta {
         font-size: 11px;
         color: var(--_sbus-text-muted);
-        margin-top: 2px;
+        margin-top: 3px;
         font-family: var(--_sbus-font-mono);
       }
 
       .badge {
         display: inline-block;
         font-size: 9.5px;
-        text-transform: uppercase;
+        font-weight: 500;
+        white-space: nowrap;
         padding: 1px 5px;
         border-radius: var(--_sbus-radius-sm, 3px);
         background: var(--_sbus-bg-elevated);
         border: 1px solid var(--_sbus-border-strong);
         color: var(--_sbus-accent-bright);
-        margin-left: 6px;
+      }
+
+      .spk-actions {
+        display: grid;
+        grid-template-columns: 74px 48px 60px;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .spk-actions.confirming {
+        display: flex;
+        align-items: center;
+      }
+
+      .spk-acoustics-btn {
+        min-width: 74px;
+        justify-content: center;
       }
 
       .form-grid {
@@ -165,12 +215,24 @@ export class WssSpeakerLibraryModal extends LitElement {
       }
 
       .status {
-        margin-top: 10px;
+        margin-bottom: 10px;
         padding: 7px 10px;
         border-radius: var(--_sbus-radius-md, 4px);
         background: var(--_sbus-bg-header);
         border: 1px solid var(--_sbus-accent-bright);
         font-size: 11.5px;
+      }
+
+      .status.success {
+        border-color: var(--_sbus-success, #22c55e);
+        background: var(--_sbus-success-bg, rgba(34, 197, 94, 0.12));
+        color: var(--_sbus-success, #4ade80);
+      }
+
+      .status.error {
+        border-color: var(--_sbus-danger, #ef4444);
+        background: var(--_sbus-danger-bg, rgba(239, 68, 68, 0.14));
+        color: var(--_sbus-danger-text, #fca5a5);
       }
     `,
   ];
@@ -192,6 +254,12 @@ export class WssSpeakerLibraryModal extends LitElement {
 
   @state()
   private statusMessage = '';
+
+  @state()
+  private statusTone: 'success' | 'error' = 'success';
+
+  @state()
+  private pendingDeleteSpeakerId: string | null = null;
 
   @state()
   private dragActive = false;
@@ -218,7 +286,14 @@ export class WssSpeakerLibraryModal extends LitElement {
 
   private close(): void {
     this.statusMessage = '';
+    this.pendingDeleteSpeakerId = null;
     this.dispatchEvent(new CustomEvent('close-modal', { bubbles: true, composed: true }));
+  }
+
+  private selectTab(tab: LibraryModalTab): void {
+    this.activeTab = tab;
+    this.statusMessage = '';
+    this.pendingDeleteSpeakerId = null;
   }
 
   private createFromSpecBuilder(): void {
@@ -236,7 +311,9 @@ export class WssSpeakerLibraryModal extends LitElement {
     });
     this.store.upsertCustomSpeaker(spk);
     this.onSaveCustomSpeaker?.(spk);
+    this.statusTone = 'success';
     this.statusMessage = `Added "${spk.name}" to Loudspeaker Library.`;
+    this.expandedSpeakerId = null;
     this.activeTab = 'catalog';
   }
 
@@ -260,6 +337,7 @@ export class WssSpeakerLibraryModal extends LitElement {
           names.push(spk.name);
         }
       } catch (err) {
+        this.statusTone = 'error';
         this.statusMessage = `Import error (${file.name}): ${
           err instanceof Error ? err.message : String(err)
         }`;
@@ -268,7 +346,9 @@ export class WssSpeakerLibraryModal extends LitElement {
     }
 
     if (importedCount > 0) {
+      this.statusTone = 'success';
       this.statusMessage = `Imported ${importedCount} loudspeaker(s): ${names.join(', ')}`;
+      this.expandedSpeakerId = null;
       this.activeTab = 'catalog';
     }
   }
@@ -310,7 +390,7 @@ export class WssSpeakerLibraryModal extends LitElement {
             else if (ev.key === 'End') next = order.length - 1;
             if (next < 0) return;
             ev.preventDefault();
-            this.activeTab = order[next];
+            this.selectTab(order[next]);
             void this.updateComplete.then(() => {
               this.renderRoot.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
             });
@@ -326,7 +406,7 @@ export class WssSpeakerLibraryModal extends LitElement {
             data-active=${String(this.activeTab === 'catalog')}
             ?focusgroupstart=${this.activeTab === 'catalog'}
             tabindex=${this.activeTab === 'catalog' ? '0' : '-1'}
-            @click=${() => (this.activeTab = 'catalog')}
+            @click=${() => this.selectTab('catalog')}
           >
             Catalog (${allSpeakers.length})
           </button>
@@ -340,7 +420,7 @@ export class WssSpeakerLibraryModal extends LitElement {
             data-active=${String(this.activeTab === 'spec-builder')}
             ?focusgroupstart=${this.activeTab === 'spec-builder'}
             tabindex=${this.activeTab === 'spec-builder' ? '0' : '-1'}
-            @click=${() => (this.activeTab = 'spec-builder')}
+            @click=${() => this.selectTab('spec-builder')}
           >
             Datasheet Spec Builder
           </button>
@@ -354,7 +434,7 @@ export class WssSpeakerLibraryModal extends LitElement {
             data-active=${String(this.activeTab === 'import')}
             ?focusgroupstart=${this.activeTab === 'import'}
             tabindex=${this.activeTab === 'import' ? '0' : '-1'}
-            @click=${() => (this.activeTab = 'import')}
+            @click=${() => this.selectTab('import')}
           >
             Import .gll / .clf / .frd / .json
           </button>
@@ -362,16 +442,34 @@ export class WssSpeakerLibraryModal extends LitElement {
 
         <div class="body" role="tabpanel" aria-labelledby="spk-lib-tab-${this.activeTab}">
           ${
+            this.statusMessage
+              ? html`<div
+                  class="status ${this.statusTone}"
+                  role=${this.statusTone === 'error' ? 'alert' : 'status'}
+                >
+                  ${this.statusTone === 'error' ? '⚠ ' : '✓ '}${this.statusMessage}
+                </div>`
+              : ''
+          }
+          ${
             this.activeTab === 'catalog'
               ? renderCatalogTab({
                   allSpeakers,
                   expandedSpeakerId: this.expandedSpeakerId,
+                  pendingDeleteSpeakerId: this.pendingDeleteSpeakerId,
                   onTogglePreview: (speakerId) => {
                     this.expandedSpeakerId =
                       this.expandedSpeakerId === speakerId ? null : speakerId;
                   },
                   onExportJson: (spk) => this.exportSpeakerJson(spk),
+                  onRequestDeleteCustom: (speakerId) => {
+                    this.pendingDeleteSpeakerId = speakerId;
+                  },
+                  onCancelDeleteCustom: () => {
+                    this.pendingDeleteSpeakerId = null;
+                  },
                   onDeleteCustom: (speakerId) => {
+                    this.pendingDeleteSpeakerId = null;
                     this.store.removeCustomSpeaker(speakerId);
                     this.onDeleteCustomSpeaker?.(speakerId);
                   },
@@ -380,6 +478,7 @@ export class WssSpeakerLibraryModal extends LitElement {
                 ? renderSpecBuilderTab({
                     draft: this.specDraft,
                     onPatchDraft: (patch) => {
+                      this.statusMessage = '';
                       this.specDraft = { ...this.specDraft, ...patch };
                     },
                     onCreate: () => this.createFromSpecBuilder(),
@@ -406,7 +505,6 @@ export class WssSpeakerLibraryModal extends LitElement {
                     },
                   })
           }
-          ${this.statusMessage ? html`<div class="status">${this.statusMessage}</div>` : ''}
         </div>
       </sbus-modal>
     `;

@@ -12,28 +12,73 @@ import { buildAcousticProfileSummary } from 'stagebus/contracts';
 import { toWssSpeakerJson } from '../../library/importers/frd-importer.js';
 import type { SpeakerDefinition } from '../../library/speaker-schema.js';
 
+const ORIGIN_LABELS: Record<string, string> = {
+  builtin: 'Built-in',
+  'spec-builder': 'Custom Spec',
+  clf: 'CLF Import',
+  gll: 'GLL Import',
+  frd: 'FRD Import',
+  json: 'JSON Import',
+  'imported-clf': 'CLF Import',
+  'imported-gll': 'GLL Import',
+  'imported-frd': 'FRD Import',
+  'imported-json': 'JSON Import',
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  'point-source': 'Point-Source',
+  subwoofer: 'Subwoofer',
+  'line-array-element': 'Line Array',
+};
+
 /** Renders the built-in and custom loudspeaker catalog tab inside the library modal. */
 export function renderCatalogTab(params: {
   readonly allSpeakers: readonly SpeakerDefinition[];
   readonly expandedSpeakerId?: string | null;
+  readonly pendingDeleteSpeakerId?: string | null;
   readonly onTogglePreview?: (speakerId: string) => void;
   readonly onExportJson: (spk: SpeakerDefinition) => void;
+  readonly onRequestDeleteCustom?: (speakerId: string) => void;
+  readonly onCancelDeleteCustom?: () => void;
   readonly onDeleteCustom: (speakerId: string) => void;
 }): TemplateResult {
-  const { allSpeakers, expandedSpeakerId, onTogglePreview, onExportJson, onDeleteCustom } = params;
+  const {
+    allSpeakers,
+    expandedSpeakerId,
+    pendingDeleteSpeakerId,
+    onTogglePreview,
+    onExportJson,
+    onRequestDeleteCustom,
+    onCancelDeleteCustom,
+    onDeleteCustom,
+  } = params;
+  // List custom/imported loudspeakers first so newly created/imported entries are immediately visible above the fold.
+  const orderedSpeakers = [
+    ...allSpeakers.filter((s) => s.origin !== 'builtin'),
+    ...allSpeakers.filter((s) => s.origin === 'builtin'),
+  ];
   return html`
     <div class="spk-list" data-testid="catalog-speaker-list">
-      ${allSpeakers.map((spk) => {
+      ${orderedSpeakers.map((spk) => {
         const isExpanded = expandedSpeakerId === spk.id;
+        const isConfirmingDelete = pendingDeleteSpeakerId === spk.id;
+        const originLabel = ORIGIN_LABELS[spk.origin] ?? spk.origin;
+        const categoryLabel = CATEGORY_LABELS[spk.category] ?? spk.category;
         return html`
           <div class="spk-card-wrap" data-testid="catalog-item-${spk.id}">
             <div class="spk-card">
-              <div>
-                <div>
-                  <strong>${spk.name}</strong>
-                  <span style="color:#94a3b8"> — ${spk.manufacturer}</span>
-                  <span class="badge">${spk.origin}</span>
-                  <span class="badge">${spk.category}</span>
+              <div class="spk-info">
+                <div class="spk-title-row">
+                  <strong class="spk-title-text" title=${spk.name}>${spk.name}</strong>
+                  ${
+                    spk.origin === 'builtin'
+                      ? nothing
+                      : html`<span class="spk-mfr">— ${spk.manufacturer}</span>`
+                  }
+                </div>
+                <div class="spk-badges">
+                  <span class="badge">${originLabel}</span>
+                  <span class="badge">${categoryLabel}</span>
                 </div>
                 <div class="spk-meta">
                   ${spk.nominalDispersionDeg.horizontal}°×${spk.nominalDispersionDeg.vertical}° ·
@@ -41,37 +86,58 @@ export function renderCatalogTab(params: {
                   ${spk.maxContinuousSpl1mDb} dB SPL
                 </div>
               </div>
-              <div style="display:flex;gap:6px">
+              <div class="spk-actions ${isConfirmingDelete ? 'confirming' : ''}">
                 ${
                   onTogglePreview
                     ? html`
                         <button
                           type="button"
-                          class="sbus-btn"
+                          class="sbus-btn spk-acoustics-btn"
                           aria-expanded=${String(isExpanded)}
                           @click=${() => onTogglePreview(spk.id)}
                         >
                           ${isExpanded ? 'Hide' : 'Acoustics'}
                         </button>
                       `
-                    : nothing
+                    : html`<span></span>`
                 }
                 <button type="button" class="sbus-btn" @click=${() => onExportJson(spk)}>
                   JSON
                 </button>
                 ${
                   spk.origin !== 'builtin'
-                    ? html`
-                        <button
-                          type="button"
-                          class="sbus-btn sbus-btn-danger"
-                          data-testid="btn-delete-speaker-${spk.id}"
-                          @click=${() => onDeleteCustom(spk.id)}
-                        >
-                          Delete
-                        </button>
-                      `
-                    : nothing
+                    ? isConfirmingDelete
+                      ? html`
+                          <button
+                            type="button"
+                            class="sbus-btn sbus-btn-danger"
+                            data-testid="btn-confirm-delete-speaker-${spk.id}"
+                            @click=${() => onDeleteCustom(spk.id)}
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            class="sbus-btn"
+                            @click=${() => onCancelDeleteCustom?.()}
+                          >
+                            Cancel
+                          </button>
+                        `
+                      : html`
+                          <button
+                            type="button"
+                            class="sbus-btn sbus-btn-danger"
+                            data-testid="btn-delete-speaker-${spk.id}"
+                            @click=${() =>
+                              onRequestDeleteCustom
+                                ? onRequestDeleteCustom(spk.id)
+                                : onDeleteCustom(spk.id)}
+                          >
+                            Delete
+                          </button>
+                        `
+                    : html`<span aria-hidden="true"></span>`
                 }
               </div>
             </div>

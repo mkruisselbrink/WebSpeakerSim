@@ -81,7 +81,8 @@ export function renderTopbar(
   const activeBandKey = matchBandOptionKey(scene.bandSelection);
 
   const rangeShort = SHORT_RANGE_LABELS[cmap.rangeMode];
-  const contourShort = cmap.isolineStepDb > 0 ? `${cmap.isolineStepDb}dB` : 'Off';
+  const heatmapPillLabel =
+    cmap.isolineStepDb > 0 ? `${rangeShort} · ${cmap.isolineStepDb}dB` : rangeShort;
 
   const wcoStyle =
     cb.wcoVisible && cb.wcoInsets
@@ -120,9 +121,11 @@ export function renderTopbar(
             ${
               cb.isSceneModified
                 ? html`<span
-                    class="sbus-dirty-dot"
+                    class="wss-edited-badge sbus-hide-below-medium"
                     title="Modified scene (autosaved to local browser session)"
-                  ></span>`
+                    aria-label="Modified scene"
+                    >Edited</span
+                  >`
                 : nothing
             }
             ${renderChevronDownSvg()}
@@ -130,6 +133,7 @@ export function renderTopbar(
 
           ${renderScenePopover({
             activePresetId,
+            isSceneModified: cb.isSceneModified,
             activeFileName: cb.activeFileName,
             hasUnsavedFileChanges: cb.hasUnsavedFileChanges,
             popoverRoot: cb.popoverRoot,
@@ -141,7 +145,7 @@ export function renderTopbar(
             onExportProjectJson: cb.onExportProjectJson,
           })}
 
-          <div class="sbus-segmented sbus-hide-below-wide" role="group" aria-label="Edit History">
+          <div class="sbus-segmented" role="group" aria-label="Edit History">
             <button
               type="button"
               class="sbus-seg-btn"
@@ -229,7 +233,7 @@ export function renderTopbar(
                 style="background:${PALETTE_SWATCH_CSS[cmap.palette]}"
                 aria-hidden="true"
               ></span>
-              <span class="sbus-hide-below-medium">${rangeShort} · ${contourShort}</span>
+              <span class="sbus-hide-below-medium">${heatmapPillLabel}</span>
               ${renderChevronDownSvg()}
             </button>
           </div>
@@ -250,14 +254,14 @@ export function renderTopbar(
               <span class="sbus-lcd-k">Mean</span>
               <span
                 class="sbus-lcd-v"
-                style="inline-size:7.4ch;color:var(--_sbus-accent-bright, #38bdf8)"
+                style="inline-size:8.0ch;color:var(--_sbus-accent-bright, #38bdf8)"
               >
                 ${hasStats && stats ? `${stats.meanAudienceSplDb.toFixed(1)} dB` : '—'}
               </span>
             </span>
             <span class="sbus-lcd-sep sbus-hide-below-narrow" aria-hidden="true"></span>
             <span class="sbus-lcd-kv sbus-hide-below-narrow">
-              <span class="sbus-lcd-k">±3dB</span>
+              <span class="sbus-lcd-k wss-lcd-unit-preserve">±3 dB</span>
               <span
                 class="sbus-lcd-v ${
                   hasStats && stats && stats.homogeneityPlusMinus3DbPercent >= 75 ? 'good' : ''
@@ -270,7 +274,18 @@ export function renderTopbar(
             <span class="sbus-lcd-sep sbus-hide-below-full" aria-hidden="true"></span>
             <span class="sbus-lcd-kv sbus-hide-below-full">
               <span class="sbus-lcd-k">Stage Rej</span>
-              <span class="sbus-lcd-v" style="inline-size:6.6ch">
+              <span
+                class="sbus-lcd-v ${
+                  hasStats && stats && stats.audienceToStageRejectionDb !== null
+                    ? stats.audienceToStageRejectionDb < 0
+                      ? 'warn'
+                      : stats.audienceToStageRejectionDb >= 6
+                        ? 'good'
+                        : ''
+                    : ''
+                }"
+                style="inline-size:8.4ch"
+              >
                 ${
                   hasStats && stats && stats.audienceToStageRejectionDb !== null
                     ? `${stats.audienceToStageRejectionDb.toFixed(1)} dB`

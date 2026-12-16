@@ -11,7 +11,7 @@
 import { observeServiceWorkerUpdate, observeWindowControlsOverlay } from 'stagebus/pwa/client';
 import { DebouncedAutosave } from 'stagebus/state';
 import 'stagebus/ui';
-import { ShellWindowController, hasOpenPopover } from 'stagebus/ui';
+import { ShellWindowController, hasOpenPopover, type SbusToastVariant } from 'stagebus/ui';
 import { LitElement, html } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import '../charts/chart-panel.js';
@@ -77,6 +77,7 @@ export class WebSpeakerSimApp extends LitElement {
   @state() private activeFileHandle: ProjectFileHandleLike | null = null;
   @state() private hasUnsavedFileChanges = false;
   @state() private toastMessage = '';
+  @state() private toastVariant: SbusToastVariant = 'info';
   @state() private toastSeq = 0;
 
   // Alignment UI state for Virtual Mic inspector
@@ -263,8 +264,9 @@ export class WebSpeakerSimApp extends LitElement {
     });
   }
 
-  private showToast(msg: string): void {
+  private showToast(msg: string, variant: SbusToastVariant = 'info'): void {
     this.toastMessage = msg;
+    this.toastVariant = variant;
     this.toastSeq++;
   }
 
@@ -297,11 +299,11 @@ export class WebSpeakerSimApp extends LitElement {
       if (res.ok) {
         this.hasUnsavedFileChanges = false;
         this.flushAutosave();
-        this.showToast(`Saved directly to "${res.fileName}".`);
+        this.showToast(`Saved directly to "${res.fileName}".`, 'success');
         return;
       }
       if (res.reason === 'permission-denied') {
-        this.showToast(res.message);
+        this.showToast(res.message, 'error');
         return;
       }
     }
@@ -316,13 +318,16 @@ export class WebSpeakerSimApp extends LitElement {
         this.activeFileHandle = res.handle;
         this.hasUnsavedFileChanges = false;
         this.flushAutosave();
-        this.showToast(`Saved project to "${res.fileName}".`);
+        this.showToast(`Saved project to "${res.fileName}".`, 'success');
         return;
       }
       this.hasUnsavedFileChanges = false;
-      this.showToast(`Exported "${res.fileName}".`);
+      this.showToast(`Exported "${res.fileName}".`, 'success');
     } catch (err) {
-      this.showToast(`Project save failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.showToast(
+        `Project save failed: ${err instanceof Error ? err.message : String(err)}`,
+        'error',
+      );
     }
   }
 
@@ -335,11 +340,14 @@ export class WebSpeakerSimApp extends LitElement {
         this.isSceneModified = true;
         this.hasUnsavedFileChanges = false;
         this.flushAutosave();
-        this.showToast(`Opened "${res.handle.name}".`);
+        this.showToast(`Opened "${res.handle.name}".`, 'success');
         return;
       }
     } catch (err) {
-      this.showToast(`Project open failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.showToast(
+        `Project open failed: ${err instanceof Error ? err.message : String(err)}`,
+        'error',
+      );
       return;
     }
     const inp = this.renderRoot.querySelector('#project-file-input') as HTMLInputElement | null;
@@ -354,16 +362,24 @@ export class WebSpeakerSimApp extends LitElement {
       this.isSceneModified = true;
       this.hasUnsavedFileChanges = false;
       this.scheduleAutosave();
-      this.showToast(`Imported project "${importedScene.name}".`);
+      this.showToast(`Imported project "${importedScene.name}".`, 'success');
     } catch (err) {
-      this.showToast(`Project import failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.showToast(
+        `Project import failed: ${err instanceof Error ? err.message : String(err)}`,
+        'error',
+      );
     }
   }
 
-  private async saveCurrentProjectToDb(): Promise<void> {
+  private async saveCurrentProjectToDb(customName?: string): Promise<void> {
+    if (customName && customName.trim() && customName.trim() !== this.store.scene.name) {
+      const nextName = customName.trim();
+      this.store.updateScene((s) => ({ ...s, name: nextName }));
+    }
     const { record, projects } = await saveSceneSnapshotToDb(this.store, this.repository);
     this.savedProjects = projects;
-    this.showToast(`Saved "${record.name}" to browser library.`);
+    this.isSceneModified = false;
+    this.showToast(`Saved "${record.name}" to browser library.`, 'success');
   }
 
   protected render() {
@@ -384,6 +400,7 @@ export class WebSpeakerSimApp extends LitElement {
         .hasUnsavedFileChanges=${this.hasUnsavedFileChanges}
         .onSelectPreset=${(id: string) => this.handleSelectPreset(id)}
         .onOpenProjectsModal=${() => {
+          this.toastMessage = '';
           this.projectsModalOpen = true;
         }}
         .onSaveSnapshot=${() => {
@@ -399,6 +416,7 @@ export class WebSpeakerSimApp extends LitElement {
           void this.handleOpenProjectPickerOrFallback();
         }}
         .onOpenSpeakerLibrary=${() => {
+          this.toastMessage = '';
           this.speakerLibraryOpen = true;
         }}
         .onSetLayoutMode=${(m: ViewportLayoutMode) => this.setLayoutMode(m)}
@@ -407,6 +425,7 @@ export class WebSpeakerSimApp extends LitElement {
           this.scheduleAutosave();
         }}
         .onOpenHelp=${() => {
+          this.toastMessage = '';
           this.helpModalOpen = true;
         }}
       ></wss-topbar>
@@ -500,7 +519,7 @@ export class WebSpeakerSimApp extends LitElement {
                   this.alignTargetGroupId = patch.targetGroupId;
                 if (patch.alignFreqHz !== undefined) this.alignFreqHz = patch.alignFreqHz;
               },
-              onNotify: (msg) => this.showToast(msg),
+              onNotify: (msg) => this.showToast(msg, 'success'),
             })}
           </div>
         </aside>
@@ -524,8 +543,8 @@ export class WebSpeakerSimApp extends LitElement {
         .open=${this.projectsModalOpen}
         .sceneName=${this.store.scene.name}
         .savedProjects=${this.savedProjects}
-        .onSaveCurrent=${() => {
-          void this.saveCurrentProjectToDb();
+        .onSaveCurrent=${(name?: string) => {
+          void this.saveCurrentProjectToDb(name);
         }}
         .onResetAutosave=${() => {
           clearWorkspaceSession();
@@ -570,6 +589,7 @@ export class WebSpeakerSimApp extends LitElement {
       <sbus-toast
         data-testid="toast-banner"
         .message=${this.toastMessage}
+        .variant=${this.toastVariant}
         .seq=${this.toastSeq}
         .durationMs=${3200}
         @dismiss-toast=${() => {

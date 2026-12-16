@@ -268,6 +268,7 @@ export async function runLibraryAndPersistenceJourneys(session: CujSession): Pro
   ]);
   expect(spkDownload.suggestedFilename()).toContain('.wss-speaker.json');
   await coaxCard.getByRole('button', { name: 'Delete' }).click();
+  await coaxCard.getByRole('button', { name: 'Confirm' }).click();
   await expect(wss.byTestId('catalog-speaker-list')).not.toContainText('Touring 10-inch Coax');
   await wss.closeSpeakerLibraryModal();
 

@@ -12,50 +12,15 @@ import type { ProjectScene } from '../model/project-types.js';
 import { formatMirroredSourceLabel } from '../physics/radiator-expander.js';
 import { expandSubwooferArray } from '../physics/sub-array-designer.js';
 import { DEG_TO_RAD } from '../physics/transform3d.js';
-import { traceRoundRect, type OccupiedPillRect, type ViewportMode } from './cad-grid-ruler.js';
+import {
+  chooseBestRectPlacement,
+  traceRoundRect,
+  type OccupiedPillRect,
+  type ViewportMode,
+} from './cad-grid-ruler.js';
 import { worldToScreen, type ViewportCamera2D, type WorldPoint2D } from './viewport-coords.js';
 
 const AIM_HANDLE_LENGTH_M = 3.2;
-
-function rectOverlapArea(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  occupied: readonly OccupiedPillRect[],
-): number {
-  let area = 0;
-  for (const r of occupied) {
-    const ox = Math.min(x + w, r.x + r.w) - Math.max(x, r.x);
-    const oy = Math.min(y + h, r.y + r.h) - Math.max(y, r.y);
-    if (ox > 0 && oy > 0) {
-      area += ox * oy;
-    }
-  }
-  return area;
-}
-
-function chooseBestRectPlacement(
-  candidates: ReadonlyArray<{ readonly x: number; readonly y: number; readonly penalty?: number }>,
-  w: number,
-  h: number,
-  occupied: readonly OccupiedPillRect[],
-): { readonly x: number; readonly y: number } {
-  let best = candidates[0];
-  let bestScore = Infinity;
-  for (const c of candidates) {
-    const overlap = rectOverlapArea(c.x, c.y, w, h, occupied);
-    const score = overlap + (c.penalty ?? 0);
-    if (overlap === 0 && (c.penalty ?? 0) === 0) {
-      return { x: c.x, y: c.y };
-    }
-    if (score < bestScore) {
-      bestScore = score;
-      best = c;
-    }
-  }
-  return { x: best.x, y: best.y };
-}
 
 /** Computes the world coordinates of a point-source aim handle in Plan or Section view. */
 export function getAimHandleWorldPoint(
@@ -184,13 +149,22 @@ export function drawSubArrays(
     const saLabel = `${sa.name} [${sa.boxCount}× ${modeTag}]${sa.muted ? ' (M)' : ''}`;
     const saTw = ctx.measureText(saLabel).width;
     const saTh = 13;
-    const clampSaX = (x: number) => Math.max(6, Math.min(cssWidth - saTw - 6, x));
+    const clampSaX = (x: number) => Math.max(44, Math.min(cssWidth - saTw - 6, x));
     const clampSaY = (y: number) => Math.max(4, Math.min(cssHeight - saTh - 4, y));
     const saCandidates = [
       { x: clampSaX(originScr.px + 10), y: clampSaY(originScr.py - 18) },
       { x: clampSaX(originScr.px + 10), y: clampSaY(originScr.py + 8) },
       { x: clampSaX(originScr.px - saTw - 10), y: clampSaY(originScr.py - 18), penalty: 6 },
       { x: clampSaX(originScr.px - saTw * 0.5), y: clampSaY(originScr.py + 16), penalty: 8 },
+      { x: clampSaX(originScr.px - saTw * 0.5), y: clampSaY(originScr.py - 34), penalty: 12 },
+      { x: clampSaX(originScr.px + 10), y: clampSaY(originScr.py + 28), penalty: 14 },
+      { x: clampSaX(originScr.px + 10), y: clampSaY(originScr.py - 36), penalty: 14 },
+      { x: clampSaX(originScr.px + 10), y: clampSaY(originScr.py + 52), penalty: 18 },
+      { x: clampSaX(originScr.px + 10), y: clampSaY(originScr.py - 56), penalty: 18 },
+      { x: clampSaX(originScr.px + 10), y: clampSaY(originScr.py + 74), penalty: 22 },
+      { x: clampSaX(originScr.px + 10), y: clampSaY(originScr.py - 78), penalty: 22 },
+      { x: clampSaX(originScr.px + 10), y: clampSaY(originScr.py + 96), penalty: 26 },
+      { x: clampSaX(originScr.px + 10), y: clampSaY(originScr.py - 100), penalty: 26 },
     ];
     const saPos = chooseBestRectPlacement(saCandidates, saTw, saTh, occupiedPills ?? []);
     ctx.textAlign = 'left';
@@ -344,7 +318,8 @@ export function drawVirtualMics(
     ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
     const bw = ctx.measureText(badge).width + 10;
     const bh = 19;
-    const clampX = (x: number) => Math.max(6, Math.min(cssWidth - bw - 6, x));
+    const minLeftX = Math.min(mode === 'section' ? 46 : 38, Math.max(6, cssWidth - bw - 6));
+    const clampX = (x: number) => Math.max(minLeftX, Math.min(cssWidth - bw - 6, x));
     const clampY = (y: number) => Math.max(6, Math.min(cssHeight - bh - 6, y));
     const candidates = [
       { x: clampX(p.px + 11), y: clampY(p.py - bh * 0.5) },
@@ -355,8 +330,20 @@ export function drawVirtualMics(
       { x: clampX(p.px + 10), y: clampY(p.py + 10), penalty: 6 },
       { x: clampX(p.px - bw - 10), y: clampY(p.py - bh - 10), penalty: 8 },
       { x: clampX(p.px - bw - 10), y: clampY(p.py + 10), penalty: 8 },
-      { x: clampX(p.px - bw * 0.5), y: clampY(p.py - bh - 32), penalty: 12 },
-      { x: clampX(p.px - bw * 0.5), y: clampY(p.py + 32), penalty: 12 },
+      { x: clampX(p.px - bw * 0.5), y: clampY(p.py - bh - 34), penalty: 12 },
+      { x: clampX(p.px - bw * 0.5), y: clampY(p.py + 34), penalty: 12 },
+      { x: clampX(p.px - bw * 0.5), y: clampY(p.py - bh - 56), penalty: 16 },
+      { x: clampX(p.px - bw * 0.5), y: clampY(p.py + 56), penalty: 16 },
+      { x: clampX(p.px + 16), y: clampY(p.py - bh - 34), penalty: 18 },
+      { x: clampX(p.px + 16), y: clampY(p.py + 34), penalty: 18 },
+      { x: clampX(p.px - bw * 0.5), y: clampY(p.py - bh - 76), penalty: 20 },
+      { x: clampX(p.px - bw * 0.5), y: clampY(p.py + 76), penalty: 20 },
+      { x: clampX(p.px - bw * 0.5), y: clampY(p.py - bh - 98), penalty: 24 },
+      { x: clampX(p.px - bw * 0.5), y: clampY(p.py + 98), penalty: 24 },
+      { x: clampX(p.px - bw * 0.5), y: clampY(p.py - bh - 122), penalty: 28 },
+      { x: clampX(p.px - bw * 0.5), y: clampY(p.py + 122), penalty: 28 },
+      { x: clampX(p.px - bw * 0.5), y: clampY(p.py - bh - 148), penalty: 32 },
+      { x: clampX(p.px - bw * 0.5), y: clampY(p.py + 148), penalty: 32 },
     ];
     const chosen = chooseBestRectPlacement(candidates, bw, bh, occupiedPills);
     const bx = chosen.x;
@@ -515,23 +502,31 @@ function drawSinglePointSourceGlyph(
   const psLabel = `${params.label}${params.muted ? ' (M)' : ''}`;
   const psTw = ctx.measureText(psLabel).width;
   const psTh = 13;
-  const clampPsX = (x: number) => Math.max(6, Math.min(cssWidth - psTw - 6, x));
+  const clampPsX = (x: number) => Math.max(44, Math.min(cssWidth - psTw - 6, x));
   const clampPsY = (y: number) => Math.max(4, Math.min(cssHeight - psTh - 4, y));
   const psCandidates = [
     { x: clampPsX(p.px + 10), y: clampPsY(p.py - 18) },
     { x: clampPsX(p.px + 10), y: clampPsY(p.py + 8) },
     { x: clampPsX(p.px - psTw - 10), y: clampPsY(p.py - 18), penalty: 4 },
-    { x: clampPsX(p.px - psTw * 0.5), y: clampPsY(p.py - 24), penalty: 6 },
-    { x: clampPsX(p.px - psTw * 0.5), y: clampPsY(p.py + 12), penalty: 6 },
+    { x: clampPsX(p.px - psTw - 10), y: clampPsY(p.py + 8), penalty: 5 },
+    { x: clampPsX(p.px - psTw * 0.5), y: clampPsY(p.py - 26), penalty: 6 },
+    { x: clampPsX(p.px - psTw * 0.5), y: clampPsY(p.py + 14), penalty: 6 },
+    { x: clampPsX(p.px + 10), y: clampPsY(p.py - 34), penalty: 10 },
+    { x: clampPsX(p.px + 10), y: clampPsY(p.py + 24), penalty: 10 },
+    { x: clampPsX(p.px - psTw * 0.5), y: clampPsY(p.py - 44), penalty: 14 },
+    { x: clampPsX(p.px - psTw * 0.5), y: clampPsY(p.py + 34), penalty: 14 },
+    { x: clampPsX(p.px + 18), y: clampPsY(p.py - 56), penalty: 18 },
+    { x: clampPsX(p.px + 18), y: clampPsY(p.py + 48), penalty: 18 },
   ];
   const psPos = chooseBestRectPlacement(psCandidates, psTw, psTh, occupiedPills ?? []);
+  ctx.globalAlpha = params.muted ? 0.9 : params.isMirroredTwin ? 0.82 : 1.0;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.strokeStyle = 'rgba(6, 9, 17, 0.9)';
+  ctx.strokeStyle = 'rgba(6, 9, 17, 0.92)';
   ctx.lineWidth = 3;
   ctx.lineJoin = 'round';
   ctx.strokeText(psLabel, psPos.x, psPos.y);
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = params.muted ? '#cbd5e1' : '#f8fafc';
   ctx.fillText(psLabel, psPos.x, psPos.y);
   occupiedPills?.push({ x: psPos.x - 2, y: psPos.y - 1, w: psTw + 4, h: psTh + 2 });
 

@@ -30,6 +30,9 @@ export function renderImportTab(params: {
   return html`
     <div
       class="dropzone"
+      role="button"
+      tabindex="0"
+      aria-label="Drop loudspeaker files here or press Enter to browse"
       data-drag=${String(dragActive)}
       @dragover=${(ev: DragEvent) => {
         ev.preventDefault();
@@ -42,11 +45,17 @@ export function renderImportTab(params: {
         onFilesSelected(ev.dataTransfer?.files ?? null);
       }}
       @click=${onBrowseClick}
+      @keydown=${(ev: KeyboardEvent) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          onBrowseClick();
+        }
+      }}
     >
       <div style="font-weight:600;font-size:13px;margin-bottom:4px">
         Drop loudspeaker files here or click to browse
       </div>
-      <div style="color:#94a3b8;font-size:11px">
+      <div style="color:var(--_sbus-text-muted);font-size:11px">
         Supports binary <code>.gll</code> (e.g. manufacturer GLL files), polar text
         <code>.clf</code>, measured curves <code>.frd</code> / <code>.csv</code>, and
         <code>.json</code> speaker definitions.

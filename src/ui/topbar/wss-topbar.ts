@@ -48,22 +48,54 @@ export class WssTopbar extends LitElement {
       .wss-scene-pill {
         flex: 0 1 auto;
         min-inline-size: 76px;
-        max-inline-size: 188px;
+        max-inline-size: 192px;
         overflow: hidden;
+      }
+
+      .wss-edited-badge {
+        font-size: 9.5px;
+        font-weight: 600;
+        color: var(--_sbus-warning, #fbbf24);
+        background: rgba(245, 158, 11, 0.14);
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        border-radius: 3px;
+        padding: 0 4px;
+        line-height: 1.4;
+        flex-shrink: 0;
       }
 
       .wss-band-select {
         flex: 0 1 auto;
         min-inline-size: 84px;
-        inline-size: 164px;
+        inline-size: 156px;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        padding-inline-end: 24px;
       }
 
       .wss-bounce-btn {
-        inline-size: 68px;
+        inline-size: 62px;
       }
 
       .wss-heatmap-btn {
-        inline-size: 112px;
+        inline-size: 102px;
+      }
+
+      .wss-popover-section-label {
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        color: var(--_sbus-text-muted, #94a3b8);
+        margin-top: 2px;
+      }
+
+      .wss-lcd-unit-preserve {
+        text-transform: none;
+      }
+
+      .sbus-lcd-v.warn {
+        color: var(--_sbus-danger-text, #f87171);
       }
 
       .wss-palette-swatch {
@@ -92,10 +124,10 @@ export class WssTopbar extends LitElement {
 
       @container topbar (max-width: 1379px) {
         .wss-scene-pill {
-          max-inline-size: 152px;
+          max-inline-size: 144px;
         }
         .wss-band-select {
-          inline-size: 142px;
+          inline-size: 138px;
         }
       }
 
@@ -110,10 +142,10 @@ export class WssTopbar extends LitElement {
 
       @container topbar (max-width: 1019px) {
         .wss-scene-pill {
-          max-inline-size: 112px;
+          max-inline-size: 118px;
         }
         .wss-band-select {
-          inline-size: 112px;
+          inline-size: 136px;
         }
         .wss-bounce-btn {
           inline-size: 30px;

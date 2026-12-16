@@ -7,6 +7,8 @@
 
 import { numVal } from 'stagebus/ui';
 import { html, type TemplateResult } from 'lit';
+import { keyed } from 'lit/directives/keyed.js';
+import { live } from 'lit/directives/live.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { PointSourceInstance } from '../../model/project-types.js';
 
@@ -18,6 +20,8 @@ export function renderPointSourceInspector(
   const scene = store.scene;
   const speakers = store.getAllSpeakers();
   const activeSpk = store.getSpeakerById(ps.speakerId);
+  const speakerOptionsKey = speakers.map((s) => s.id).join(',');
+  const groupOptionsKey = scene.dspGroups.map((g) => g.id).join(',');
 
   return html`
     <div data-testid="inspector-point-source">
@@ -49,25 +53,33 @@ export function renderPointSourceInspector(
 
         <div class="field-row">
           <label class="field-label" for="ps-speaker-select">Loudspeaker</label>
-          <select
-            id="ps-speaker-select"
-            name="ps-speaker"
-            data-testid="ps-speaker-select"
-            .value=${ps.speakerId}
-            @change=${(ev: Event) =>
-              store.updatePointSource(ps.id, {
-                speakerId: (ev.target as HTMLSelectElement).value,
-              })}
-          >
-            ${speakers.map(
-              (spk) => html`
-                <option value=${spk.id} ?selected=${spk.id === ps.speakerId}>
-                  ${spk.name}
-                  (${spk.nominalDispersionDeg.horizontal}°×${spk.nominalDispersionDeg.vertical}°)
-                </option>
-              `,
-            )}
-          </select>
+          ${keyed(
+            speakerOptionsKey,
+            html`
+              <select
+                id="ps-speaker-select"
+                name="ps-speaker"
+                data-testid="ps-speaker-select"
+                .value=${live(ps.speakerId)}
+                @change=${(ev: Event) =>
+                  store.updatePointSource(ps.id, {
+                    speakerId: (ev.target as HTMLSelectElement).value,
+                  })}
+              >
+                ${speakers.map((spk) => {
+                  const hasDisp = spk.name.includes('°');
+                  const dispSuffix = hasDisp
+                    ? ''
+                    : ` (${spk.nominalDispersionDeg.horizontal}°×${spk.nominalDispersionDeg.vertical}°)`;
+                  return html`
+                    <option value=${spk.id} ?selected=${spk.id === ps.speakerId}>
+                      ${spk.name}${dispSuffix}
+                    </option>
+                  `;
+                })}
+              </select>
+            `,
+          )}
         </div>
 
         ${
@@ -83,22 +95,27 @@ export function renderPointSourceInspector(
 
         <div class="field-row">
           <label class="field-label" for="ps-group-select">DSP Group</label>
-          <select
-            id="ps-group-select"
-            name="ps-dsp-group"
-            data-testid="ps-group-select"
-            .value=${ps.dspGroupId}
-            @change=${(ev: Event) =>
-              store.updatePointSource(ps.id, {
-                dspGroupId: (ev.target as HTMLSelectElement).value,
-              })}
-          >
-            ${scene.dspGroups.map(
-              (g) => html`
-                <option value=${g.id} ?selected=${g.id === ps.dspGroupId}>${g.name}</option>
-              `,
-            )}
-          </select>
+          ${keyed(
+            groupOptionsKey,
+            html`
+              <select
+                id="ps-group-select"
+                name="ps-dsp-group"
+                data-testid="ps-group-select"
+                .value=${live(ps.dspGroupId)}
+                @change=${(ev: Event) =>
+                  store.updatePointSource(ps.id, {
+                    dspGroupId: (ev.target as HTMLSelectElement).value,
+                  })}
+              >
+                ${scene.dspGroups.map(
+                  (g) => html`
+                    <option value=${g.id} ?selected=${g.id === ps.dspGroupId}>${g.name}</option>
+                  `,
+                )}
+              </select>
+            `,
+          )}
         </div>
 
         <div class="sbus-check-row">

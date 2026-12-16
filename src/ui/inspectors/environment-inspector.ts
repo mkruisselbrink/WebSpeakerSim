@@ -8,7 +8,7 @@
 
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import { numVal } from 'stagebus/ui';
-import { html, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
 import type {
   ColormapPaletteId,
   ColormapRangeMode,
@@ -65,7 +65,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
       <div class="sbus-form-section">
         <div class="sbus-form-section-title">
           <span>ISO 9613-1 Atmosphere</span>
-          <span>c = ${speedOfSound.toFixed(1)} m/s</span>
+          <span style="text-transform:none">c = ${speedOfSound.toFixed(1)} m/s</span>
         </div>
         <div class="sbus-xyz-grid">
           <label class="sbus-mini-field">
@@ -127,7 +127,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
       <div class="sbus-form-section">
         <div class="sbus-form-section-title">Ground-Plane Reflection (Z = 0)</div>
         <div class="field-row">
-          <label class="field-label" for="env-ground-reflect">ReflectFactor</label>
+          <label class="field-label" for="env-ground-reflect">Reflection Factor</label>
           <input
             type="number"
             id="env-ground-reflect"
@@ -216,28 +216,36 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
             <option value="0" ?selected=${cmap.isolineStepDb === 0}>Off</option>
           </select>
         </div>
-        <div class="sbus-xy-grid" style="margin-top:6px">
-          <label class="sbus-mini-field">
-            <span>Manual Min (dB)</span>
-            <input
-              type="number"
-              name="env-cmap-min"
-              step="3"
-              .value=${String(cmap.minSplDb)}
-              @input=${(ev: Event) => store.setColormap({ minSplDb: numVal(ev, cmap.minSplDb) })}
-            />
-          </label>
-          <label class="sbus-mini-field">
-            <span>Manual Max (dB)</span>
-            <input
-              type="number"
-              name="env-cmap-max"
-              step="3"
-              .value=${String(cmap.maxSplDb)}
-              @input=${(ev: Event) => store.setColormap({ maxSplDb: numVal(ev, cmap.maxSplDb) })}
-            />
-          </label>
-        </div>
+        ${
+          cmap.rangeMode === 'manual'
+            ? html`
+                <div class="sbus-xy-grid" style="margin-top:6px">
+                  <label class="sbus-mini-field">
+                    <span>Manual Min (dB)</span>
+                    <input
+                      type="number"
+                      name="env-cmap-min"
+                      step="3"
+                      .value=${String(cmap.minSplDb)}
+                      @input=${(ev: Event) =>
+                        store.setColormap({ minSplDb: numVal(ev, cmap.minSplDb) })}
+                    />
+                  </label>
+                  <label class="sbus-mini-field">
+                    <span>Manual Max (dB)</span>
+                    <input
+                      type="number"
+                      name="env-cmap-max"
+                      step="3"
+                      .value=${String(cmap.maxSplDb)}
+                      @input=${(ev: Event) =>
+                        store.setColormap({ maxSplDb: numVal(ev, cmap.maxSplDb) })}
+                    />
+                  </label>
+                </div>
+              `
+            : nothing
+        }
         <div class="sbus-check-row">
           <label class="sbus-check-label">
             <input

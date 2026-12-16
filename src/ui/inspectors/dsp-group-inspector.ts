@@ -8,9 +8,21 @@
 import { renderDspChainEditor } from 'stagebus/audio-ui';
 import type { ParametricEqBand } from 'stagebus/dsp';
 import { createId } from 'stagebus/utils';
-import { html, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { DspGroup } from '../../model/project-types.js';
+
+const DEFAULT_EQ_FREQUENCIES_HZ = [63, 125, 250, 500, 1000, 2000, 4000, 8000] as const;
+
+function pickNextEqFrequencyHz(existingBands: readonly ParametricEqBand[]): number {
+  for (const freq of DEFAULT_EQ_FREQUENCIES_HZ) {
+    const occupied = existingBands.some(
+      (b) => Math.abs(Math.log2(Math.max(20, b.frequencyHz) / freq)) < 0.2,
+    );
+    if (!occupied) return freq;
+  }
+  return DEFAULT_EQ_FREQUENCIES_HZ[existingBands.length % DEFAULT_EQ_FREQUENCIES_HZ.length];
+}
 
 /** Renders the property inspector for a DSP processor group. */
 export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): TemplateResult {
@@ -23,7 +35,7 @@ export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): Tem
       id: createId('eq'),
       enabled: true,
       type: 'peaking',
-      frequencyHz: 250 * Math.pow(2, dsp.eqBands.length % 4),
+      frequencyHz: pickNextEqFrequencyHz(dsp.eqBands),
       gainDb: -3,
       q: 2.0,
     };
@@ -52,13 +64,22 @@ export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): Tem
       <div class="sbus-insp-header">
         <span class="sbus-insp-title">DSP Processor Group</span>
         <button
+          type="button"
           class="sbus-btn sbus-btn-xs sbus-btn-danger"
           ?disabled=${!canDelete}
+          title=${canDelete ? 'Delete DSP group' : 'At least one DSP group is required'}
           @click=${() => store.removeDspGroup(grp.id)}
         >
           Delete
         </button>
       </div>
+      ${
+        !canDelete
+          ? html`<div class="sbus-insp-subtitle" style="margin-top:-4px;margin-bottom:6px">
+              At least one DSP group is required.
+            </div>`
+          : nothing
+      }
 
       <div class="sbus-form-section">
         <div class="sbus-form-section-title">Group Identity</div>

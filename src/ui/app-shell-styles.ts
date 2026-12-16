@@ -29,6 +29,13 @@ export const appShellStyles = [
       --sbus-toast-right: 356px;
     }
 
+    sbus-toast {
+      inset: 88px var(--sbus-toast-right, 356px) auto auto;
+      --sbus-bg-header: #0f172a;
+      --sbus-danger-bg: #2a1215;
+      --sbus-success-bg: #0c261a;
+    }
+
     *,
     *::before,
     *::after {
@@ -97,15 +104,54 @@ export const appShellStyles = [
       min-height: 180px;
       max-height: 46%;
       overflow-y: auto;
+      scrollbar-width: thin;
       border-bottom: 1px solid var(--_sbus-border-subtle);
       padding: 6px 8px;
+    }
+
+    .scene-sidebar .sbus-btn.sbus-tree-toggle-btn {
+      min-inline-size: 64px;
+      justify-content: center;
+    }
+
+    .scene-sidebar .sbus-badge {
+      text-transform: none;
     }
 
     .inspector-pane {
       flex: 1;
       min-height: 0;
       overflow-y: auto;
-      padding: 8px 10px 16px;
+      scrollbar-width: thin;
+      scroll-padding-top: 38px;
+      scroll-padding-bottom: 24px;
+      padding: 8px 10px 24px;
+    }
+
+    .inspector-pane .sbus-insp-header {
+      position: sticky;
+      top: -8px;
+      z-index: 2;
+      background: var(--_sbus-bg-panel);
+      border-bottom: 1px solid var(--_sbus-border-subtle);
+      padding-top: 6px;
+      padding-bottom: 6px;
+      margin-top: -6px;
+    }
+
+    .inspector-pane .sbus-mini-field {
+      gap: 4px;
+    }
+
+    .inspector-pane input[type='number']::-webkit-inner-spin-button,
+    .inspector-pane input[type='number']::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .inspector-pane input[type='number'] {
+      appearance: textfield;
+      -moz-appearance: textfield;
     }
 
     /* --- Compact 2-Column Horizontal Inspector Field Rows & Schedule Table --- */
@@ -127,6 +173,13 @@ export const appShellStyles = [
       width: 100%;
     }
 
+    .inspector-pane select {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      padding-inline-end: 24px;
+    }
+
     .field-label {
       font-size: 11px;
       color: var(--_sbus-text-secondary);
@@ -144,7 +197,22 @@ export const appShellStyles = [
     .cabinet-table td {
       padding: 2px 4px;
       text-align: left;
-      border-bottom: 1px solid #131c2e;
+      border-bottom: 1px solid var(--_sbus-border-subtle);
+    }
+
+    .cabinet-table-scroll {
+      max-height: 220px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      border: 1px solid var(--_sbus-border-subtle);
+      border-radius: 4px;
+    }
+
+    .cabinet-table-scroll thead th {
+      position: sticky;
+      top: 0;
+      background: var(--_sbus-bg-panel);
+      z-index: 1;
     }
 
     .cabinet-table th {

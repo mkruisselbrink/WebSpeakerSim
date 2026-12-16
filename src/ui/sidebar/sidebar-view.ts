@@ -10,6 +10,15 @@ import { renderEntityTreeSection } from 'stagebus/ui';
 import { html, type TemplateResult } from 'lit';
 import type { ProjectStore, SelectedEntity } from '../../model/project-store.js';
 
+import type { SubArrayMode } from '../../model/project-types.js';
+
+const SUB_MODE_BADGE: Record<SubArrayMode, string> = {
+  broadside: 'Broadside',
+  'cardioid-csa': 'CSA',
+  'end-fire': 'End-Fire',
+  'delay-arc': 'Delay Arc',
+};
+
 function isSel(sel: SelectedEntity | null, kind: SelectedEntity['kind'], id?: string): boolean {
   if (!sel || sel.kind !== kind) return false;
   if (sel.kind === 'environment') return true;
@@ -72,7 +81,7 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
           title: sa.name,
           selected: isSel(sel, 'sub-array', sa.id),
           color: groupColor(sa.dspGroupId),
-          badge: `${sa.boxCount}× ${sa.mode}`,
+          badge: `${sa.boxCount}× ${SUB_MODE_BADGE[sa.mode]}`,
           testId: `tree-sa-${sa.id}`,
           toggle: {
             kind: 'button',
@@ -130,7 +139,7 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
           title: sf.name,
           selected: isSel(sel, 'surface', sf.id),
           color: sf.role === 'stage' ? '#f59e0b' : '#22c55e',
-          badge: sf.role,
+          badge: sf.role === 'stage' ? 'Stage' : 'Audience',
           testId: `tree-surf-${sf.id}`,
           toggle: {
             kind: 'button',
@@ -171,6 +180,7 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
         })),
       })}
       ${renderEntityTreeSection({
+        title: 'Environment & Venue',
         items: [
           {
             id: 'environment',

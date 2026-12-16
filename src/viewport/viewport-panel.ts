@@ -36,9 +36,9 @@ export class WssViewportPanel extends LitElement {
         width: 100%;
         height: 100%;
         min-height: 140px;
-        background: var(--sbus-bg-app);
-        border: 1px solid var(--sbus-border-subtle);
-        border-radius: var(--sbus-radius-md);
+        background: var(--_sbus-bg-app);
+        border: 1px solid var(--_sbus-border-subtle);
+        border-radius: var(--_sbus-radius-md);
         overflow: hidden;
         user-select: none;
       }
@@ -49,16 +49,16 @@ export class WssViewportPanel extends LitElement {
         justify-content: space-between;
         gap: 8px;
         padding: 4px 10px;
-        background: var(--sbus-bg-header);
-        border-bottom: 1px solid var(--sbus-border-subtle);
+        background: var(--_sbus-bg-header);
+        border-bottom: 1px solid var(--_sbus-border-subtle);
         font-size: 11px;
-        color: var(--sbus-text-secondary);
+        color: var(--_sbus-text-secondary);
         z-index: 3;
       }
 
       .vp-title {
         font-weight: 600;
-        color: var(--sbus-text-primary);
+        color: var(--_sbus-text-primary);
         display: flex;
         align-items: center;
         gap: 8px;
@@ -71,34 +71,34 @@ export class WssViewportPanel extends LitElement {
       }
 
       .cursor-readout {
-        font-family: var(--sbus-font-mono);
+        font-family: var(--_sbus-font-mono);
         font-size: 10.5px;
-        color: var(--sbus-text-muted);
+        color: var(--_sbus-text-muted);
       }
 
       .cursor-spl {
-        color: var(--sbus-accent-bright);
+        color: var(--_sbus-accent-bright);
         font-weight: 600;
       }
 
       .vp-btn {
         background: var(--_sbus-bg-elevated);
-        color: #e2e8f0;
-        border: 1px solid var(--sbus-border-strong);
-        border-radius: var(--sbus-radius-sm);
+        color: var(--_sbus-text-primary);
+        border: 1px solid var(--_sbus-border-strong);
+        border-radius: var(--_sbus-radius-sm);
         padding: 2px 7px;
         font-size: 10.5px;
         cursor: pointer;
       }
 
       .vp-btn:hover {
-        background: #334155;
+        background: var(--_sbus-bg-panel);
       }
 
       .vp-btn[data-active='true'] {
-        background: var(--sbus-accent);
-        border-color: var(--sbus-accent-bright);
-        color: #ffffff;
+        background: var(--_sbus-accent);
+        border-color: var(--_sbus-accent-bright);
+        color: var(--_sbus-text-on-accent, #ffffff);
       }
 
       .canvas-stage {
@@ -152,7 +152,20 @@ export class WssViewportPanel extends LitElement {
 
   private camera: ViewportCamera2D | null = null;
   private lastFittedSceneId: string | null = null;
+  private lastFittedSize: { readonly w: number; readonly h: number } | null = null;
+  private userAdjustedCamera = false;
   private pointerDownPos: { readonly x: number; readonly y: number } | null = null;
+
+  private readonly handleWindowKeyDown = (ev: KeyboardEvent): void => {
+    if (ev.key === 'Escape' && (this.rulerActive || this.gestures?.rulerOverlay)) {
+      this.rulerActive = false;
+      if (this.gestures) {
+        this.gestures.rulerToolActive = false;
+        this.gestures.clearRuler();
+      }
+      this.requestUpdate();
+    }
+  };
 
   private isInsideLegendBar(px: number, py: number): boolean {
     const { cssWidth, cssHeight } = this.stageController.dimensions;
@@ -168,7 +181,13 @@ export class WssViewportPanel extends LitElement {
   private readonly stageController = new DualCanvasController(this, {
     maxDevicePixelRatio: 2,
     onResize: () => {
-      if (!this.camera && this.store) {
+      if (!this.store) return;
+      const { cssWidth, cssHeight } = this.stageController.dimensions;
+      const sizeShifted =
+        this.lastFittedSize !== null &&
+        (Math.abs(cssWidth - this.lastFittedSize.w) / Math.max(1, this.lastFittedSize.w) > 0.15 ||
+          Math.abs(cssHeight - this.lastFittedSize.h) / Math.max(1, this.lastFittedSize.h) > 0.15);
+      if (!this.camera || (!this.userAdjustedCamera && sizeShifted)) {
         this.fitView();
         this.lastFittedSceneId = this.store.scene.id;
       }
@@ -198,19 +217,25 @@ export class WssViewportPanel extends LitElement {
         this.store,
         (nextCam) => {
           this.camera = nextCam;
+          this.userAdjustedCamera = true;
           this.stageController.requestRepaint();
         },
-        () => this.stageController.requestRepaint(),
+        () => {
+          this.stageController.requestRepaint();
+          this.requestUpdate();
+        },
       );
     }
 
     if (stage && glCanvas && cadCanvas) {
       this.stageController.attach(stage, glCanvas, cadCanvas);
     }
+    window.addEventListener('keydown', this.handleWindowKeyDown);
   }
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    window.removeEventListener('keydown', this.handleWindowKeyDown);
     if (this.unsubscribeStore) {
       this.unsubscribeStore();
       this.unsubscribeStore = null;
@@ -255,6 +280,8 @@ export class WssViewportPanel extends LitElement {
       const b = this.store.scene.sectionBounds;
       this.camera = fitCameraToWorldBox(b.xMin, b.xMax, b.zMin, b.zMax, cssWidth, cssHeight);
     }
+    this.lastFittedSize = { w: cssWidth, h: cssHeight };
+    this.userAdjustedCamera = false;
     this.stageController.requestRepaint();
   }
 
@@ -421,6 +448,7 @@ export class WssViewportPanel extends LitElement {
     const py = ev.clientY - rect.top;
     const factor = Math.exp(-ev.deltaY * 0.0015);
     this.camera = zoomCameraAtScreenPoint(this.camera, cssWidth, cssHeight, px, py, factor);
+    this.userAdjustedCamera = true;
     this.stageController.requestRepaint();
   }
 
@@ -449,14 +477,21 @@ export class WssViewportPanel extends LitElement {
         </div>
         <div class="vp-controls">
           <button
+            type="button"
             class="vp-btn"
-            data-active=${String(this.rulerActive)}
-            title="Measure distance & flight time (or Shift+Drag)"
+            aria-pressed=${String(this.rulerActive || Boolean(this.gestures?.rulerOverlay))}
+            data-active=${String(this.rulerActive || Boolean(this.gestures?.rulerOverlay))}
+            title="Measure distance & flight time (or Shift+Drag; Esc to clear)"
             @click=${this.toggleRuler}
           >
             Ruler
           </button>
-          <button class="vp-btn" title="Reset zoom to venue bounds" @click=${this.fitView}>
+          <button
+            type="button"
+            class="vp-btn"
+            title="Reset zoom to venue bounds"
+            @click=${this.fitView}
+          >
             Fit
           </button>
         </div>

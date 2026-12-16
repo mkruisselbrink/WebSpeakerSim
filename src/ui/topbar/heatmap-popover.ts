@@ -21,7 +21,7 @@ export const SHORT_RANGE_LABELS: Record<ColormapRangeMode, string> = {
   'auto-12': '±6dB',
   'auto-21': '21dB',
   'auto-36': '36dB',
-  manual: 'Man',
+  manual: 'Manual',
 };
 
 /** CSS linear-gradient previews for each SPL colormap palette. */

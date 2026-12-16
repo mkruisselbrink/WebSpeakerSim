@@ -7,7 +7,9 @@
 
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import { numVal } from 'stagebus/ui';
-import { html, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
+import { keyed } from 'lit/directives/keyed.js';
+import { live } from 'lit/directives/live.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { SubArrayInstance, SubArrayMode } from '../../model/project-types.js';
 import {
@@ -30,6 +32,19 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
   const allSpeakers = subSpeakers.length > 0 ? subSpeakers : store.getAllSpeakers();
   const expanded = expandSubwooferArray(sa, speedOfSound);
   const quarterWaveM = computeQuarterWaveSpacingM(sa.tuningFrequencyHz, speedOfSound);
+  const speakerOptionsKey = allSpeakers.map((s) => s.id).join(',');
+  const groupOptionsKey = scene.dspGroups.map((g) => g.id).join(',');
+  const hasElevationVariance = expanded.some(
+    (cab) => Math.abs(cab.position.z - expanded[0].position.z) > 1e-3,
+  );
+  const csaTopologyNote =
+    sa.mode === 'cardioid-csa' && sa.boxCount > 1
+      ? sa.boxCount % 3 === 0
+        ? `${sa.boxCount / 3} stack${sa.boxCount / 3 > 1 ? 's' : ''} × (2 fwd + 1 rev)`
+        : `${Math.floor(sa.boxCount / 2)} pair${Math.floor(sa.boxCount / 2) > 1 ? 's' : ''} × (1 fwd + 1 rev)${
+            sa.boxCount % 2 === 1 ? ' + 1 fwd' : ''
+          }`
+      : '';
 
   return html`
     <div data-testid="inspector-sub-array">
@@ -79,41 +94,53 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
 
         <div class="field-row">
           <label class="field-label" for="sa-speaker-select">Sub Model</label>
-          <select
-            id="sa-speaker-select"
-            name="sa-speaker"
-            data-testid="sa-speaker-select"
-            .value=${sa.speakerId}
-            @change=${(ev: Event) =>
-              store.updateSubArray(sa.id, {
-                speakerId: (ev.target as HTMLSelectElement).value,
-              })}
-          >
-            ${allSpeakers.map(
-              (spk) => html`
-                <option value=${spk.id} ?selected=${spk.id === sa.speakerId}>${spk.name}</option>
-              `,
-            )}
-          </select>
+          ${keyed(
+            speakerOptionsKey,
+            html`
+              <select
+                id="sa-speaker-select"
+                name="sa-speaker"
+                data-testid="sa-speaker-select"
+                .value=${live(sa.speakerId)}
+                @change=${(ev: Event) =>
+                  store.updateSubArray(sa.id, {
+                    speakerId: (ev.target as HTMLSelectElement).value,
+                  })}
+              >
+                ${allSpeakers.map(
+                  (spk) => html`
+                    <option value=${spk.id} ?selected=${spk.id === sa.speakerId}>
+                      ${spk.name}
+                    </option>
+                  `,
+                )}
+              </select>
+            `,
+          )}
         </div>
 
         <div class="field-row">
           <label class="field-label" for="sa-group-select">DSP Group</label>
-          <select
-            id="sa-group-select"
-            name="sa-dsp-group"
-            .value=${sa.dspGroupId}
-            @change=${(ev: Event) =>
-              store.updateSubArray(sa.id, {
-                dspGroupId: (ev.target as HTMLSelectElement).value,
-              })}
-          >
-            ${scene.dspGroups.map(
-              (g) => html`
-                <option value=${g.id} ?selected=${g.id === sa.dspGroupId}>${g.name}</option>
-              `,
-            )}
-          </select>
+          ${keyed(
+            groupOptionsKey,
+            html`
+              <select
+                id="sa-group-select"
+                name="sa-dsp-group"
+                .value=${live(sa.dspGroupId)}
+                @change=${(ev: Event) =>
+                  store.updateSubArray(sa.id, {
+                    dspGroupId: (ev.target as HTMLSelectElement).value,
+                  })}
+              >
+                ${scene.dspGroups.map(
+                  (g) => html`
+                    <option value=${g.id} ?selected=${g.id === sa.dspGroupId}>${g.name}</option>
+                  `,
+                )}
+              </select>
+            `,
+          )}
         </div>
 
         <div class="sbus-xy-grid" style="margin-top:6px">
@@ -312,29 +339,45 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
       </div>
 
       <div class="sbus-form-section">
-        <div class="sbus-form-section-title">Generated Enclosure Schedule (${expanded.length})</div>
-        <table class="cabinet-table">
-          <thead>
-            <tr>
-              <th>Box</th>
-              <th>X / Y (m)</th>
-              <th>Delay</th>
-              <th>Pol</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${expanded.slice(0, 12).map(
-              (cab, idx) => html`
-                <tr>
-                  <td>#${idx + 1}</td>
-                  <td>${cab.position.x.toFixed(2)}, ${cab.position.y.toFixed(2)}</td>
-                  <td>${cab.trimDelayMs.toFixed(2)} ms</td>
-                  <td>${cab.invertPolarity ? 'Ø Inv' : '+ Norm'}</td>
-                </tr>
-              `,
-            )}
-          </tbody>
-        </table>
+        <div class="sbus-form-section-title">
+          <span>Generated Enclosure Schedule (${expanded.length})</span>
+        </div>
+        ${
+          csaTopologyNote
+            ? html`<div class="sbus-insp-subtitle" style="margin-top:-2px;margin-bottom:5px">
+                ${csaTopologyNote}
+              </div>`
+            : nothing
+        }
+        <div class="cabinet-table-scroll">
+          <table class="cabinet-table">
+            <thead>
+              <tr>
+                <th>Box</th>
+                <th>${hasElevationVariance ? 'X / Y / Z (m)' : 'X / Y (m)'}</th>
+                <th>Delay</th>
+                <th>Pol</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${expanded.map(
+                (cab, idx) => html`
+                  <tr>
+                    <td>#${idx + 1}</td>
+                    <td>
+                      ${cab.position.x.toFixed(2)},
+                      ${cab.position.y.toFixed(2)}${
+                        hasElevationVariance ? `, ${cab.position.z.toFixed(1)}` : ''
+                      }
+                    </td>
+                    <td>${cab.trimDelayMs.toFixed(2)} ms</td>
+                    <td>${cab.invertPolarity ? 'Ø Inv' : '+ Norm'}</td>
+                  </tr>
+                `,
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   `;

@@ -67,7 +67,7 @@ export const ANALYSIS_BAND_OPTIONS: readonly BandOptionEntry[] = [
   },
   {
     key: 'music-A',
-    label: 'Live Music Contour (dBA)',
+    label: 'Live Music (dBA)',
     selection: {
       kind: 'band-average',
       label: 'Live Music Contour (A-Weighted)',
@@ -79,7 +79,7 @@ export const ANALYSIS_BAND_OPTIONS: readonly BandOptionEntry[] = [
   },
   {
     key: 'music-C',
-    label: 'Live Music Contour (dBC)',
+    label: 'Live Music (dBC)',
     selection: {
       kind: 'band-average',
       label: 'Live Music Contour (C-Weighted)',
@@ -91,7 +91,7 @@ export const ANALYSIS_BAND_OPTIONS: readonly BandOptionEntry[] = [
   },
   {
     key: 'sub-band',
-    label: 'Subband Average (31.5–100 Hz dBC)',
+    label: 'Subband (31.5–100 Hz)',
     selection: {
       kind: 'band-average',
       label: 'Subband (31.5–100 Hz dBC)',

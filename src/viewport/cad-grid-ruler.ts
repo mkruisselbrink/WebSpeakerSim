@@ -35,6 +35,48 @@ export interface OccupiedPillRect {
   readonly h: number;
 }
 
+/** Computes total overlap area between a candidate rectangle and all occupied rectangles. */
+export function rectOverlapArea(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  occupied: readonly OccupiedPillRect[],
+): number {
+  let area = 0;
+  for (const r of occupied) {
+    const ox = Math.min(x + w, r.x + r.w) - Math.max(x, r.x);
+    const oy = Math.min(y + h, r.y + r.h) - Math.max(y, r.y);
+    if (ox > 0 && oy > 0) {
+      area += ox * oy;
+    }
+  }
+  return area;
+}
+
+/** Selects the candidate rectangle position with minimum overlap area + tie-break penalty. */
+export function chooseBestRectPlacement(
+  candidates: ReadonlyArray<{ readonly x: number; readonly y: number; readonly penalty?: number }>,
+  w: number,
+  h: number,
+  occupied: readonly OccupiedPillRect[],
+): { readonly x: number; readonly y: number } {
+  let best = candidates[0];
+  let bestScore = Infinity;
+  for (const c of candidates) {
+    const overlap = rectOverlapArea(c.x, c.y, w, h, occupied);
+    const score = overlap * 100 + (c.penalty ?? 0);
+    if (overlap === 0 && (c.penalty ?? 0) === 0) {
+      return { x: c.x, y: c.y };
+    }
+    if (score < bestScore) {
+      bestScore = score;
+      best = c;
+    }
+  }
+  return { x: best.x, y: best.y };
+}
+
 /** Traces a rounded rectangle path with fallback for contexts lacking `roundRect`. */
 export function traceRoundRect(
   ctx: CanvasRenderingContext2D,
@@ -51,13 +93,56 @@ export function traceRoundRect(
   }
 }
 
-/** Draws the metric coordinate grid and axis tick labels for the active viewport. */
+/** Draws the metric coordinate grid lines for the active viewport. */
 export function drawMetricGrid(
   ctx: CanvasRenderingContext2D,
   camera: ViewportCamera2D,
   cssWidth: number,
   cssHeight: number,
+  _mode: ViewportMode,
+): void {
+  const step = chooseMetricGridStepM(camera.pixelsPerMeter);
+  const topLeft = screenToWorld(camera, cssWidth, cssHeight, 0, 0);
+  const botRight = screenToWorld(camera, cssWidth, cssHeight, cssWidth, cssHeight);
+
+  const uStart = Math.floor(topLeft.u / step) * step;
+  const uEnd = Math.ceil(botRight.u / step) * step;
+  const vStart = Math.floor(botRight.v / step) * step;
+  const vEnd = Math.ceil(topLeft.v / step) * step;
+
+  ctx.save();
+  for (let u = uStart; u <= uEnd + 1e-6; u += step) {
+    const px = worldToScreen(camera, cssWidth, cssHeight, u, 0).px;
+    const isZero = Math.abs(u) < 1e-5;
+    ctx.strokeStyle = isZero ? 'rgba(148, 163, 184, 0.45)' : 'rgba(148, 163, 184, 0.14)';
+    ctx.lineWidth = isZero ? 1.4 : 1;
+    ctx.beginPath();
+    ctx.moveTo(px, 0);
+    ctx.lineTo(px, cssHeight);
+    ctx.stroke();
+  }
+
+  for (let v = vStart; v <= vEnd + 1e-6; v += step) {
+    const py = worldToScreen(camera, cssWidth, cssHeight, 0, v).py;
+    const isZero = Math.abs(v) < 1e-5;
+    ctx.strokeStyle = isZero ? 'rgba(148, 163, 184, 0.45)' : 'rgba(148, 163, 184, 0.14)';
+    ctx.lineWidth = isZero ? 1.4 : 1;
+    ctx.beginPath();
+    ctx.moveTo(0, py);
+    ctx.lineTo(cssWidth, py);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Draws metric axis tick labels on top of grid and datum/slice lines with dark backing pills. */
+export function drawMetricGridTicks(
+  ctx: CanvasRenderingContext2D,
+  camera: ViewportCamera2D,
+  cssWidth: number,
+  cssHeight: number,
   mode: ViewportMode,
+  occupiedPills?: OccupiedPillRect[],
 ): void {
   const step = chooseMetricGridStepM(camera.pixelsPerMeter);
   const topLeft = screenToWorld(camera, cssWidth, cssHeight, 0, 0);
@@ -73,35 +158,32 @@ export function drawMetricGrid(
 
   for (let u = uStart; u <= uEnd + 1e-6; u += step) {
     const px = worldToScreen(camera, cssWidth, cssHeight, u, 0).px;
-    const isZero = Math.abs(u) < 1e-5;
-    ctx.strokeStyle = isZero ? 'rgba(148, 163, 184, 0.45)' : 'rgba(148, 163, 184, 0.14)';
-    ctx.lineWidth = isZero ? 1.4 : 1;
-    ctx.beginPath();
-    ctx.moveTo(px, 0);
-    ctx.lineTo(px, cssHeight);
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(203, 213, 225, 0.72)';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText(`${formatMeterTick(u)}m`, px, cssHeight - 4);
+    const xLabel = `${formatMeterTick(u)}m`;
+    const xHalf = ctx.measureText(xLabel).width * 0.5;
+    if (px - xHalf >= 46 && px + xHalf <= cssWidth - 8) {
+      ctx.fillStyle = 'rgba(6, 9, 17, 0.78)';
+      ctx.fillRect(px - xHalf - 2, cssHeight - 15, xHalf * 2 + 4, 12);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.85)';
+      ctx.fillText(xLabel, px, cssHeight - 4);
+    }
   }
 
   for (let v = vStart; v <= vEnd + 1e-6; v += step) {
     const py = worldToScreen(camera, cssWidth, cssHeight, 0, v).py;
-    const isZero = Math.abs(v) < 1e-5;
-    ctx.strokeStyle = isZero ? 'rgba(148, 163, 184, 0.45)' : 'rgba(148, 163, 184, 0.14)';
-    ctx.lineWidth = isZero ? 1.4 : 1;
-    ctx.beginPath();
-    ctx.moveTo(0, py);
-    ctx.lineTo(cssWidth, py);
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(203, 213, 225, 0.72)';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    const prefix = mode === 'section' ? 'Z ' : '';
-    ctx.fillText(`${prefix}${formatMeterTick(v)}m`, 6, py);
+    if (py >= 14 && py <= cssHeight - 22) {
+      const prefix = mode === 'section' ? 'Z ' : '';
+      const yLabel = `${prefix}${formatMeterTick(v)}m`;
+      const tw = ctx.measureText(yLabel).width;
+      ctx.fillStyle = 'rgba(6, 9, 17, 0.82)';
+      ctx.fillRect(4, py - 6.5, tw + 4, 13);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.85)';
+      ctx.fillText(yLabel, 6, py);
+      occupiedPills?.push({ x: 2, y: py - 8, w: tw + 8, h: 16 });
+    }
   }
 
   ctx.restore();
@@ -260,6 +342,7 @@ export function drawRulerOverlay(
   cssWidth: number,
   cssHeight: number,
   speedOfSoundMpS: number,
+  occupiedPills: OccupiedPillRect[] = [],
 ): void {
   const s0 = worldToScreen(camera, cssWidth, cssHeight, ruler.start.u, ruler.start.v);
   const s1 = worldToScreen(camera, cssWidth, cssHeight, ruler.end.u, ruler.end.v);
@@ -289,21 +372,34 @@ export function drawRulerOverlay(
   const label = `${distM.toFixed(2)} m · ${flightMs.toFixed(2)} ms · ${angleDeg.toFixed(1)}°`;
   ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
   const tw = ctx.measureText(label).width + 14;
-  const midX = 0.5 * (s0.px + s1.px);
-  const midY = 0.5 * (s0.py + s1.py) - 16;
+  const th = 22;
+  const baseMidX = 0.5 * (s0.px + s1.px);
+  const baseMidY = 0.5 * (s0.py + s1.py);
+  const clampRx = (x: number) => Math.max(8, Math.min(cssWidth - tw - 8, x));
+  const clampRy = (y: number) => Math.max(8, Math.min(cssHeight - th - 8, y));
+  const candidates = [
+    { x: clampRx(baseMidX - tw * 0.5), y: clampRy(baseMidY - th - 10) },
+    { x: clampRx(baseMidX - tw * 0.5), y: clampRy(baseMidY + 10), penalty: 2 },
+    { x: clampRx(baseMidX - tw * 0.5), y: clampRy(baseMidY - th - 34), penalty: 6 },
+    { x: clampRx(baseMidX - tw * 0.5), y: clampRy(baseMidY + 34), penalty: 6 },
+    { x: clampRx(baseMidX - tw * 0.5 + 48), y: clampRy(baseMidY - th - 14), penalty: 10 },
+    { x: clampRx(baseMidX - tw * 0.5 - 48), y: clampRy(baseMidY - th - 14), penalty: 10 },
+  ];
+  const chosen = chooseBestRectPlacement(candidates, tw, th, occupiedPills);
+  occupiedPills.push({ x: chosen.x - 2, y: chosen.y - 2, w: tw + 4, h: th + 4 });
 
   ctx.fillStyle = 'rgba(6, 9, 17, 0.92)';
   ctx.strokeStyle = '#fde047';
   ctx.lineWidth = 1.25;
   ctx.beginPath();
-  traceRoundRect(ctx, midX - tw * 0.5, midY - 11, tw, 22, 5);
+  traceRoundRect(ctx, chosen.x, chosen.y, tw, th, 5);
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = '#fef08a';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, midX, midY);
+  ctx.fillText(label, chosen.x + tw * 0.5, chosen.y + th * 0.5);
   ctx.restore();
 }
 

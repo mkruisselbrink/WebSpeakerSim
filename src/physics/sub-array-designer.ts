@@ -88,9 +88,10 @@ export function expandSubwooferArray(
 
     case 'delay-arc': {
       const halfSpan = ((count - 1) * spacing) / 2;
-      const clampedArcDeg = Math.max(5, Math.min(150, subArray.arcAngleDeg));
+      const clampedArcDeg = Math.max(0, Math.min(160, subArray.arcAngleDeg));
       const sinHalfArc = Math.sin(clampedArcDeg * 0.5 * DEG_TO_RAD);
-      const radiusM = count > 1 && sinHalfArc > 1e-4 ? halfSpan / sinHalfArc : 0;
+      const radiusM =
+        count > 1 && clampedArcDeg > 0 && sinHalfArc > 1e-4 ? halfSpan / sinHalfArc : 0;
 
       for (let i = 0; i < count; i++) {
         const yLocal = -halfSpan + i * spacing;
