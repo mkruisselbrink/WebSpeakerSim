@@ -11,7 +11,11 @@ import {
   type WssProjectBundle,
   type WssSpeakerJson,
 } from 'stagebus/contracts';
-import { IdbRepository } from 'stagebus/state';
+import {
+  IdbRepository,
+  type IdbFactoryLike,
+  type StoragePersistenceError,
+} from 'stagebus/state';
 import {
   deserializeSpeakerFromJson,
   serializeSpeakerToJson,
@@ -124,14 +128,30 @@ export function deserializeProjectBundle(jsonText: string): ProjectFileBundle {
   };
 }
 
+/** Optional configuration for {@link SessionStorageRepository}. */
+export interface SessionStorageRepositoryOptions {
+  /** Optional callback invoked when IndexedDB open/read/write/abort errors occur. */
+  readonly onError?: (error: StoragePersistenceError) => void;
+  /** Optional `IDBFactory` override for deterministic unit tests. */
+  readonly indexedDbFactory?: IDBFactory | IdbFactoryLike | null;
+}
+
 /** IndexedDB repository managing saved projects, custom speaker definitions, and the active file handle. */
 export class SessionStorageRepository {
-  private readonly repo = new IdbRepository({
-    dbName: IDB_DATABASE_NAME,
-    dbVersion: IDB_DATABASE_VERSION,
-    storeNames: [IDB_STORE_PROJECTS, IDB_STORE_SPEAKERS, IDB_STORE_FILE_HANDLES],
-    fallbackMode: 'memory',
-  });
+  private readonly repo: IdbRepository;
+
+  constructor(options: SessionStorageRepositoryOptions = {}) {
+    this.repo = new IdbRepository({
+      dbName: IDB_DATABASE_NAME,
+      dbVersion: IDB_DATABASE_VERSION,
+      storeNames: [IDB_STORE_PROJECTS, IDB_STORE_SPEAKERS, IDB_STORE_FILE_HANDLES],
+      fallbackMode: 'memory',
+      onError: options.onError,
+      ...(Object.prototype.hasOwnProperty.call(options, 'indexedDbFactory')
+        ? { indexedDbFactory: options.indexedDbFactory }
+        : {}),
+    });
+  }
 
   public async saveSpeaker(speaker: SpeakerDefinition): Promise<void> {
     const json = serializeSpeakerToJson(speaker);

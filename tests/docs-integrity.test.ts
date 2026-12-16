@@ -16,6 +16,7 @@ describe('Documentation & PWA manifest integrity', () => {
       markdownFiles: ['README.md', 'AGENTS.md'],
       ignoreDirs: ['node_modules', 'dist', '.git', 'coverage', 'cujs'],
       manifestPath: 'public/manifest.webmanifest',
+      validateAnchors: true,
     });
     expect(issues).toEqual([]);
   });
@@ -24,6 +25,7 @@ describe('Documentation & PWA manifest integrity', () => {
     const issues = validateDocsIntegrity({
       rootDir: REPO_ROOT,
       markdownFiles: ['docs/cujs/README.md'],
+      validateAnchors: true,
     });
     expect(issues).toEqual([]);
   });
@@ -45,6 +47,9 @@ describe('Documentation & PWA manifest integrity', () => {
       docFiles,
       imagesDir: 'docs/cujs/images',
       minImages: 38,
+      validatePngHeader: true,
+      minWidth: 320,
+      minHeight: 200,
     });
     expect(issues).toEqual([]);
   });

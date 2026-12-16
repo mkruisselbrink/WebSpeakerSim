@@ -127,6 +127,7 @@ export class WssProjectsModal extends LitElement {
         maxWidth="580px"
         docRegion="projects-modal"
         dialogTestId="projects-modal"
+        focus-first-field
         @close-modal=${() => this.close()}
       >
         <div class="save-row">

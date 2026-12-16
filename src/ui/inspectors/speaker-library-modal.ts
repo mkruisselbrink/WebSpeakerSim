@@ -369,6 +369,7 @@ export class WssSpeakerLibraryModal extends LitElement {
         docRegion="speaker-library-modal"
         dialogTestId="speaker-library-modal"
         closeButtonTestId="btn-close-library-modal"
+        focus-first-field
         @close-modal=${() => this.close()}
       >
         <div

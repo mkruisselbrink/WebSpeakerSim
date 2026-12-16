@@ -64,7 +64,16 @@ export class WebSpeakerSimApp extends LitElement {
 
   public readonly store: ProjectStore;
   public readonly simController: SimulationController;
-  public readonly repository = new SessionStorageRepository();
+  public readonly repository = new SessionStorageRepository({
+    onError: (err) => {
+      this.showToast(
+        err.isQuotaExceeded
+          ? 'Browser storage quota exceeded; delete old saved projects or export to disk.'
+          : `Local storage error: ${err.message}`,
+        'error',
+      );
+    },
+  });
 
   @state() private snapshot: SimulationSnapshot | null = null;
   @state() private activePresetId = 'club-cardioid-pa';
