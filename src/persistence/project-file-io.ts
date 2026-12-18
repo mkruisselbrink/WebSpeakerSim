@@ -95,7 +95,7 @@ export async function importProjectBundleText(
     await repository.saveSpeaker(spk);
   }
   store.setColormap(bundle.colormap);
-  store.replaceProject(bundle.scene, true);
+  store.replaceProject(bundle.scene, store.scene.id !== 'empty-scene');
   return bundle.scene;
 }
 

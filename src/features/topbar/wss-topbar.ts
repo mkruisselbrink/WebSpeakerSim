@@ -10,12 +10,13 @@
 import { StoreSubscriptionController, type WcoSafeInsets } from 'stagebus/ui/controllers';
 import { toggleAnchoredPopover } from 'stagebus/ui/popover';
 import { sbusControlsCss, sbusPanelsCss, sbusTokensCss, sbusTopbarCss } from 'stagebus/ui/styles';
-import { LitElement, nothing, type PropertyValues } from 'lit';
+import { LitElement, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { ViewportLayoutMode } from '../../domain/scene/project-types.js';
 import type { SimulationSnapshot } from '../../sim/sim-controller.js';
 import type { ProjectStore } from '../../state/project-store.js';
-import { renderTopbar, type WssTopbarEventMap } from './topbar-view.js';
+import type { WssTopbarEventMap } from './topbar-events.js';
+import { renderTopbarZone1, renderTopbarZone2, renderTopbarZone3 } from './topbar-view.js';
 import { wssTopbarStyles } from './wss-topbar.css.js';
 
 /**
@@ -101,22 +102,38 @@ export class WssTopbar extends LitElement {
 
   protected render() {
     if (!this.store) return nothing;
-    return renderTopbar({
-      store: this.store,
-      snapshot: this.snapshot,
-      activePresetId: this.activePresetId,
-      layoutMode: this.layoutMode,
-      chartDrawerExpanded: this.chartDrawerExpanded,
-      wcoVisible: this.wcoVisible,
-      wcoInsets: this.wcoInsets,
-      updateReady: this.updateReady,
-      isSceneModified: this.isSceneModified,
-      activeFileName: this.activeFileName || undefined,
-      hasUnsavedFileChanges: this.hasUnsavedFileChanges,
-      isOffline: this.isOffline,
-      popoverRoot: this.renderRoot,
-      onEmit: this.emitEvent,
-    });
+    return html`
+      <header
+        class="sbus-topbar"
+        role="toolbar"
+        aria-label="WebSpeakerSim Workspace Toolbar"
+        data-testid="app-topbar"
+        data-doc-region="topbar"
+        data-wco-visible=${String(this.wcoVisible)}
+      >
+        <div class="sbus-topbar-track">
+          ${renderTopbarZone1({
+            store: this.store,
+            activePresetId: this.activePresetId,
+            isSceneModified: this.isSceneModified,
+            activeFileName: this.activeFileName || undefined,
+            hasUnsavedFileChanges: this.hasUnsavedFileChanges,
+            isOffline: this.isOffline,
+            popoverRoot: this.renderRoot,
+            onEmit: this.emitEvent,
+          })}
+          <div class="sbus-topbar-spacer" aria-hidden="true"></div>
+          ${renderTopbarZone2(this.store, this.snapshot, this.renderRoot)}
+          <div class="sbus-topbar-spacer" aria-hidden="true"></div>
+          ${renderTopbarZone3({
+            layoutMode: this.layoutMode,
+            chartDrawerExpanded: this.chartDrawerExpanded,
+            updateReady: this.updateReady,
+            onEmit: this.emitEvent,
+          })}
+        </div>
+      </header>
+    `;
   }
 }
 

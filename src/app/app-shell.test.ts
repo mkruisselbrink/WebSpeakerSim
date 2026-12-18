@@ -51,4 +51,21 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
     expect(app.simController).not.toBeNull();
     expect(app.simController).not.toBe(firstController);
   });
+
+  it('does not record empty-scene into undo history when handleSelectPreset runs before initial boot completes', async () => {
+    const app = document.createElement('web-speaker-sim-app') as WebSpeakerSimApp;
+    document.body.appendChild(app);
+
+    // Immediately after connect (before async initial boot resolves), scene is still empty-scene
+    expect(app.store.scene.id).toBe('empty-scene');
+    await (
+      app as unknown as { handleSelectPreset: (id: string) => Promise<void> }
+    ).handleSelectPreset('theater-raked-balcony');
+    await app.updateComplete;
+
+    expect(app.store.scene.id).toBe('theater-raked-balcony');
+    expect(app.store.canUndo).toBe(false);
+    app.store.undo();
+    expect(app.store.scene.id).toBe('theater-raked-balcony');
+  });
 });

@@ -6,11 +6,11 @@
  * Microphones, predicted `.frd` export, and interactive inter-group Auto Time-Alignment.
  */
 
-import type { SbusToastVariant } from 'stagebus/ui/controllers';
+import { StoreSubscriptionController, type SbusToastVariant } from 'stagebus/ui/controllers';
 import { numVal } from 'stagebus/ui/inspector';
 import { sbusControlsCss, sbusPanelsCss, sbusTokensCss } from 'stagebus/ui/styles';
 import { downloadTextFile, slugifyFilename } from 'stagebus/utils';
-import { LitElement, html, nothing } from 'lit';
+import { LitElement, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
@@ -54,7 +54,14 @@ export class WssVirtualMicInspector extends LitElement {
   @state() private alignTargetGroupId = '';
   @state() private alignFreqHz = 80;
 
+  protected readonly storeSub = new StoreSubscriptionController(this, null);
   private previewCache: AlignmentPreviewCache | null = null;
+
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has('store')) {
+      this.storeSub.setSource(this.store ?? null);
+    }
+  }
 
   private emitNotify(message: string, variant: SbusToastVariant = 'success'): void {
     this.dispatchEvent(

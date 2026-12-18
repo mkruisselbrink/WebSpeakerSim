@@ -13,6 +13,7 @@ import {
 } from 'stagebus/ui/popover';
 import { html, nothing, type TemplateResult } from 'lit';
 import { DEMO_VENUE_PRESETS } from '../../presets/preset-index.js';
+import type { TopbarEmitFn } from './topbar-events.js';
 
 /** Props passed to `renderScenePopover` for venue preset and project file actions. */
 export interface ScenePopoverProps {
@@ -22,13 +23,7 @@ export interface ScenePopoverProps {
   readonly hasUnsavedFileChanges?: boolean;
   readonly isOffline?: boolean;
   readonly popoverRoot?: PopoverParentRootLike;
-  readonly onSelectPreset: (presetId: string) => void;
-  readonly onOpenProjectsModal: () => void;
-  readonly onPrefetchProjects?: () => void;
-  readonly onSaveSnapshot?: () => void;
-  readonly onSaveProjectFile?: () => void;
-  readonly onTriggerImportProjectJson: () => void;
-  readonly onExportProjectJson: () => void;
+  readonly onEmit: TopbarEmitFn;
 }
 
 /** Renders the anchored venue preset and `.wss-project.json` file menu popover. */
@@ -40,13 +35,7 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
     hasUnsavedFileChanges,
     isOffline,
     popoverRoot,
-    onSelectPreset,
-    onOpenProjectsModal,
-    onPrefetchProjects,
-    onSaveSnapshot,
-    onSaveProjectFile,
-    onTriggerImportProjectJson,
-    onExportProjectJson,
+    onEmit,
   } = props;
 
   return html`
@@ -69,7 +58,7 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
             data-testid="preset-select"
             .value=${activePresetId}
             @change=${(ev: Event) => {
-              onSelectPreset((ev.target as HTMLSelectElement).value);
+              onEmit('select-preset', { presetId: (ev.target as HTMLSelectElement).value });
               closePopoverById(popoverRoot, 'wss-scene-popover');
             }}
           >
@@ -116,11 +105,7 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
                     title="Save directly to .wss-project.json file (Cmd/Ctrl+S)"
                     @click=${() => {
                       closePopoverById(popoverRoot, 'wss-scene-popover');
-                      if (onSaveProjectFile) {
-                        onSaveProjectFile();
-                      } else {
-                        onExportProjectJson();
-                      }
+                      onEmit('save-project-file');
                     }}
                   >
                     Save .json
@@ -135,7 +120,7 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
             title="Save a copy / export .wss-project.json bundle"
             @click=${() => {
               closePopoverById(popoverRoot, 'wss-scene-popover');
-              onExportProjectJson();
+              onEmit('export-project-json');
             }}
           >
             ${activeFileName ? 'Save As…' : 'Export .json'}
@@ -147,7 +132,7 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
             title="Open or import a .wss-project.json bundle"
             @click=${() => {
               closePopoverById(popoverRoot, 'wss-scene-popover');
-              onTriggerImportProjectJson();
+              onEmit('import-project-json');
             }}
           >
             Open .json
@@ -162,7 +147,7 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
             data-testid="btn-save-snapshot"
             @click=${() => {
               closePopoverById(popoverRoot, 'wss-scene-popover');
-              onSaveSnapshot?.();
+              onEmit('save-snapshot');
             }}
           >
             Save Snapshot
@@ -171,11 +156,11 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
             type="button"
             class="sbus-tb-pill"
             data-testid="btn-projects"
-            @pointerenter=${() => onPrefetchProjects?.()}
-            @focusin=${() => onPrefetchProjects?.()}
+            @pointerenter=${() => onEmit('prefetch-projects')}
+            @focusin=${() => onEmit('prefetch-projects')}
             @click=${() => {
               closePopoverById(popoverRoot, 'wss-scene-popover');
-              onOpenProjectsModal();
+              onEmit('open-projects');
             }}
           >
             Saved Projects

@@ -73,8 +73,22 @@ describe('Entity Inspectors & Router (happy-dom)', () => {
     ) as HTMLButtonElement | null;
     expect(applyBtn).not.toBeNull();
     expect(applyBtn!.disabled).toBe(false);
+    expect(applyBtn!.textContent?.trim()).toBe('Apply Delay & Polarity');
     applyBtn!.click();
     await micInsp.updateComplete;
     expect(notifySpy).toHaveBeenCalled();
+
+    // StoreSubscriptionController updates <wss-virtual-mic-inspector> without prop reassignment
+    expect(applyBtn!.disabled).toBe(true);
+    expect(applyBtn!.textContent?.trim()).toBe('Aligned (No Change Needed)');
+
+    // External DSP group mutation re-enables alignment button reactively
+    const targetGroupId = (
+      micInsp.shadowRoot?.querySelector('[data-testid="align-target-select"]') as HTMLSelectElement
+    ).value;
+    store.updateDspGroup(targetGroupId, { dsp: { delayMs: 25 } });
+    await micInsp.updateComplete;
+    expect(applyBtn!.disabled).toBe(false);
+    expect(applyBtn!.textContent?.trim()).toBe('Apply Delay & Polarity');
   });
 });

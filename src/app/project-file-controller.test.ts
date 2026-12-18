@@ -51,12 +51,20 @@ describe('ProjectFileController (happy-dom)', () => {
     expect(host.toast.message).toContain('Saved "Test Snapshot 1"');
     expect(onDirtyChanged).toHaveBeenCalledWith(false);
 
-    // Load saved snapshot after mutating store
+    // Load saved snapshot from empty-scene: must not leak empty-scene into undo history
     const saved = ctrl.savedProjects[0];
     store.replaceProject(createEmptyProjectScene(), false);
+    expect(store.scene.id).toBe('empty-scene');
     ctrl.loadSavedProject(saved);
     expect(store.scene.name).toBe('Test Snapshot 1');
+    expect(store.canUndo).toBe(false);
     expect(onProjectLoaded).toHaveBeenCalled();
+
+    // Load saved snapshot from non-empty scene: records undo so user can revert
+    const nextScene = { ...createClubCardioidPaScene(), id: 'club-2', name: 'Club 2' };
+    ctrl.loadSavedProject({ ...saved, id: 'proj-club-2', name: 'Club 2', scene: nextScene });
+    expect(store.scene.id).toBe('club-2');
+    expect(store.canUndo).toBe(true);
 
     // Import valid bundle text via File object
     const importScene = { ...createEmptyProjectScene(), id: 'imported-1', name: 'Imported Venue' };

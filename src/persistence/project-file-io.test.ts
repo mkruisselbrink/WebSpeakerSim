@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
+import { createEmptyProjectScene } from '../domain/scene/default-scene.js';
 import { createClubCardioidPaScene } from '../presets/club-cardioid-pa.js';
 import { buildSpeakerFromSpec } from '../domain/speaker/spec-builder.js';
 import {
@@ -160,5 +161,19 @@ describe('project-io helpers', () => {
     await expect(importProjectBundleText('{ broken-json', store, repo)).rejects.toThrow(
       'File is not valid JSON.',
     );
+  });
+
+  it('does not leak empty-scene into undo history when importing onto empty-scene', async () => {
+    const srcStore = new ProjectStore(createClubCardioidPaScene());
+    const download = await buildProjectBundleDownload(srcStore);
+
+    const emptyStore = new ProjectStore(createEmptyProjectScene());
+    const repo = createMemoryRepo();
+    await importProjectBundleText(download.json, emptyStore, repo);
+
+    expect(emptyStore.scene.id).toBe(srcStore.scene.id);
+    expect(emptyStore.canUndo).toBe(false);
+    emptyStore.undo();
+    expect(emptyStore.scene.id).toBe(srcStore.scene.id);
   });
 });

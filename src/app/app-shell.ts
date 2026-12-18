@@ -3,40 +3,42 @@
 
 /**
  * Root application shell `<web-speaker-sim-app>` (`src/app/app-shell.ts`),
- * composing `ProjectStore`, `SimulationController`, `ProjectFileController`,
+ * composing `ProjectStore`, `SimAutosaveController`, `ProjectFileController`,
  * `<wss-topbar>`, `<wss-viewport-panel>`, `<wss-chart-panel>`, `<wss-projects-modal>`,
  * and `<wss-speaker-library-modal>`.
  */
 
+import 'stagebus/define/sbus-toast';
 import { observeServiceWorkerUpdate, observeWindowControlsOverlay } from 'stagebus/pwa/client';
-import { DebouncedAutosave } from 'stagebus/state';
 import {
   ShellWindowController,
   ToastController,
   type SbusToastVariant,
 } from 'stagebus/ui/controllers';
-import { hasOpenPopover } from 'stagebus/ui/popover';
-import { LitElement, html } from 'lit';
+import { LitElement, html, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
-import { findGroundReflector } from '../domain/scene/ground-reflector.js';
-import type { AnalysisBandSelection, ViewportLayoutMode } from '../domain/scene/project-types.js';
+import type { ViewportLayoutMode } from '../domain/scene/project-types.js';
 import type { SpeakerDefinition } from '../domain/speaker/speaker-schema.js';
+import { renderEntityInspector } from '../features/inspectors/inspector-router.js';
+import { renderSceneSidebar } from '../features/sidebar/scene-sidebar.js';
+import '../features/topbar/wss-topbar.js';
 import type { WssTopbar } from '../features/topbar/wss-topbar.js';
+import '../features/viewport/viewport-panel.js';
 import type { SavedProjectRecord } from '../persistence/idb-repository.js';
-import { loadDemoPresetScene } from '../presets/preset-index.js';
-import { dispatchAppShortcut } from '../shared/keyboard-shortcuts.js';
-import { SimulationController, type SimulationSnapshot } from '../sim/sim-controller.js';
-import type { ProjectStore } from '../state/project-store.js';
-import { replaceBrowserUrlState } from '../state/url-state.js';
 import {
-  clearWorkspaceSession,
-  saveWorkspaceSession,
-  type WorkspaceSessionSnapshot,
-} from '../state/workspace-session.js';
+  WSS_GITHUB_REPO_URL,
+  WSS_HELP_ATTRIBUTION,
+  WSS_HELP_FOOTER_NOTE,
+  WSS_HELP_RESOURCES,
+  WSS_HELP_SHORTCUTS,
+  WSS_HELP_SUMMARY,
+} from '../shared/help-content.js';
+import type { SimulationController } from '../sim/sim-controller.js';
+import type { ProjectStore } from '../state/project-store.js';
+import { clearWorkspaceSession } from '../state/workspace-session.js';
 import { resolveInitialShellBootState, scheduleIdleTask } from './app-boot.js';
-import { renderAppModals } from './app-modals.js';
+import { handleAppShortcutKeyDown } from './app-shortcuts.js';
 import { appShellStyles } from './app-shell.css.js';
-import { renderAppWorkspace } from './app-workspace.js';
 import {
   loadChartPanel,
   loadDspGroupInspector,
@@ -48,6 +50,7 @@ import {
   prefetchSpeakerLibraryModal,
 } from './lazy-features.js';
 import { ProjectFileController } from './project-file-controller.js';
+import { SimAutosaveController } from './sim-autosave-controller.js';
 
 @customElement('web-speaker-sim-app')
 /** Root `<web-speaker-sim-app>` application shell custom element. */
@@ -55,14 +58,10 @@ export class WebSpeakerSimApp extends LitElement {
   static styles = appShellStyles;
 
   public readonly store: ProjectStore;
-  public simController: SimulationController | null = null;
   public readonly toast = new ToastController(this);
   public readonly fileController: ProjectFileController;
+  private readonly session: SimAutosaveController;
 
-  @state() private snapshot: SimulationSnapshot | null = null;
-  @state() private activePresetId = 'club-cardioid-pa';
-  @state() private layoutMode: ViewportLayoutMode = 'split';
-  @state() private chartDrawerExpanded = true;
   @state() private speakerLibraryOpen = false;
   @state() private speakerLibraryLoaded = false;
   @state() private projectsModalOpen = false;
@@ -71,29 +70,14 @@ export class WebSpeakerSimApp extends LitElement {
   @state() private helpModalLoaded = false;
   @state() private chartPanelLoaded = false;
   @state() private dspGroupInspectorLoaded = false;
-  @state() private isOffline = typeof navigator !== 'undefined' ? !navigator.onLine : false;
 
-  private isSceneModified = false;
-  private isLoadingPreset = false;
-  private presetLoadSeq = 0;
-  private pendingInitialPresetId: string | null = null;
-  private pendingBandSelection: AnalysisBandSelection | null = null;
   private cancelChartPrefetch: (() => void) | null = null;
-  private unsubStore: (() => void) | null = null;
-  private unsubSim: (() => void) | null = null;
-
-  private readonly autosave = new DebouncedAutosave({
-    delayMs: 220,
-    save: () => {
-      saveWorkspaceSession(this.buildWorkspaceSnapshot());
-    },
-  });
 
   private readonly shellWindow = new ShellWindowController(this, {
     observeWco: observeWindowControlsOverlay,
     observeSwUpdate: observeServiceWorkerUpdate,
     onFlushPersistence: () => {
-      void this.autosave.flush();
+      this.session.flushAutosave();
     },
     onKeyDown: (ev) => this.handleKeyDown(ev),
   });
@@ -102,69 +86,27 @@ export class WebSpeakerSimApp extends LitElement {
     super();
     const boot = resolveInitialShellBootState();
     this.store = boot.store;
-    this.activePresetId = boot.activePresetId;
-    this.layoutMode = boot.layoutMode;
-    this.chartDrawerExpanded = boot.chartDrawerExpanded;
-    this.isSceneModified = boot.isSceneModified;
-    this.pendingInitialPresetId = boot.pendingInitialPresetId;
-    this.pendingBandSelection = boot.pendingBandSelection;
+
+    this.session = new SimAutosaveController(this, {
+      boot,
+      onMarkFileUnsaved: () => this.fileController.markUnsaved(),
+      onClearActiveFileHandle: () => this.fileController.clearActiveFileHandle(),
+      onShowToast: (message) => this.toast.show(message),
+    });
 
     this.fileController = new ProjectFileController(this, {
       store: this.store,
       toast: this.toast,
-      onFlushAutosave: () => this.flushAutosave(),
-      onScheduleAutosave: () => this.scheduleAutosave(),
-      onDirtyChanged: (modifiedScene) => {
-        this.isSceneModified = modifiedScene;
-      },
-      onProjectLoaded: () => {
-        this.presetLoadSeq++;
-        this.pendingInitialPresetId = null;
-        this.pendingBandSelection = null;
-        if (!this.simController) {
-          this.startSimulation();
-        }
-      },
+      onFlushAutosave: () => this.session.flushAutosave(),
+      onScheduleAutosave: () => this.session.scheduleAutosave(),
+      onDirtyChanged: (modifiedScene) => this.session.setSceneModified(modifiedScene),
+      onProjectLoaded: () => this.session.markExternalProjectLoaded(),
     });
   }
 
-  private readonly handleConnectivityChange = (): void => {
-    this.isOffline = typeof navigator !== 'undefined' ? !navigator.onLine : false;
-  };
-
-  private buildWorkspaceSnapshot(): Omit<WorkspaceSessionSnapshot, 'version' | 'savedAtIso'> {
-    return {
-      activePresetId: this.activePresetId,
-      scene: this.store.scene,
-      colormap: this.store.colormap,
-      layoutMode: this.layoutMode,
-      chartDrawerExpanded: this.chartDrawerExpanded,
-    };
-  }
-
-  private startSimulation(): void {
-    if (this.simController || !this.isConnected) return;
-    this.simController = new SimulationController(this.store);
-    this.unsubSim = this.simController.subscribe((snap) => {
-      this.snapshot = snap;
-    });
-  }
-
-  private async bootInitialPreset(presetId: string): Promise<void> {
-    const seq = ++this.presetLoadSeq;
-    const bandSelection = this.pendingBandSelection;
-    const loadedScene = await loadDemoPresetScene(presetId);
-    if (seq !== this.presetLoadSeq || !this.isConnected) return;
-    this.pendingInitialPresetId = null;
-    this.pendingBandSelection = null;
-    const finalScene = bandSelection ? { ...loadedScene, bandSelection } : loadedScene;
-    this.isLoadingPreset = true;
-    try {
-      this.store.replaceProject(finalScene, false);
-    } finally {
-      this.isLoadingPreset = false;
-    }
-    this.startSimulation();
+  /** Active simulation controller instance while connected, or `null` when disconnected. */
+  public get simController(): SimulationController | null {
+    return this.session.simController;
   }
 
   private async ensureChartPanelLoaded(): Promise<void> {
@@ -214,47 +156,17 @@ export class WebSpeakerSimApp extends LitElement {
 
   /** Resolves once the acoustic chart drawer chunk (if expanded) is loaded and rendered. */
   public async whenChartsReady(): Promise<void> {
-    if (!this.chartDrawerExpanded) return;
+    if (!this.session.chartDrawerExpanded) return;
     await this.ensureChartPanelLoaded();
     await this.updateComplete;
   }
 
   public connectedCallback(): void {
     super.connectedCallback();
-
-    if (typeof window !== 'undefined') {
-      window.addEventListener('online', this.handleConnectivityChange);
-      window.addEventListener('offline', this.handleConnectivityChange);
-      this.handleConnectivityChange();
-    }
-
-    this.unsubStore = this.store.subscribe((changeKind) => {
-      if (changeKind === 'scene' && !this.isLoadingPreset) {
-        this.isSceneModified = true;
-        this.fileController.markUnsaved();
-      }
-      if (changeKind === 'colormap' && !this.isLoadingPreset) {
-        this.fileController.markUnsaved();
-      }
-      if (changeKind === 'scene' || changeKind === 'colormap') {
-        this.scheduleAutosave();
-      }
-      if (changeKind === 'scene') {
-        this.syncUrlBar();
-      }
-      this.requestUpdate();
-    });
-
-    if (this.pendingInitialPresetId) {
-      void this.bootInitialPreset(this.pendingInitialPresetId);
-    } else {
-      this.startSimulation();
-    }
-
-    if (this.chartDrawerExpanded) {
+    if (this.session.chartDrawerExpanded) {
       this.cancelChartPrefetch = scheduleIdleTask(() => {
         this.cancelChartPrefetch = null;
-        if (this.isConnected && this.chartDrawerExpanded) {
+        if (this.isConnected && this.session.chartDrawerExpanded) {
           void this.ensureChartPanelLoaded();
         }
       });
@@ -263,187 +175,260 @@ export class WebSpeakerSimApp extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('online', this.handleConnectivityChange);
-      window.removeEventListener('offline', this.handleConnectivityChange);
-    }
     this.cancelChartPrefetch?.();
     this.cancelChartPrefetch = null;
-    this.unsubStore?.();
-    this.unsubStore = null;
-    this.unsubSim?.();
-    this.unsubSim = null;
-    this.autosave.cancel();
-    this.simController?.dispose();
-    this.simController = null;
   }
 
   private handleKeyDown(ev: KeyboardEvent): void {
-    dispatchAppShortcut(ev, {
-      undo: () => this.store.undo(),
-      redo: () => this.store.redo(),
-      save: () => {
+    handleAppShortcutKeyDown(ev, {
+      store: this.store,
+      renderRoot: this.renderRoot,
+      onSave: () => {
         void this.fileController.saveProjectFile();
       },
-      addPointSource: () => this.store.addPointSource(),
-      addSubArray: () => this.store.addSubArray(),
-      addVirtualMic: () => this.store.addVirtualMic(),
-      toggleGroundReflection: () => {
-        const g = findGroundReflector(this.store.scene);
-        this.store.setGroundReflection(!(g?.enabled ?? false));
-      },
-      setLayoutMode: (m) => this.setLayoutMode(m),
-      openSpeakerLibrary: () => this.openSpeakerLibrary(),
-      openHelp: () => {
+      onSetLayoutMode: (m) => this.session.setLayoutMode(m),
+      onOpenSpeakerLibrary: () => this.openSpeakerLibrary(),
+      onToggleHelp: () => {
         if (this.helpModalOpen) {
           this.helpModalOpen = false;
         } else {
           this.openHelpModal();
         }
       },
-      onEscape: () => {
-        if (hasOpenPopover(this.renderRoot)) return;
+      onCloseTopModal: () => {
         if (this.helpModalOpen) {
           this.helpModalOpen = false;
-        } else if (this.speakerLibraryOpen) {
-          this.speakerLibraryOpen = false;
-        } else if (this.projectsModalOpen) {
-          this.projectsModalOpen = false;
-        } else {
-          this.store.setSelection(null);
+          return true;
         }
+        if (this.speakerLibraryOpen) {
+          this.speakerLibraryOpen = false;
+          return true;
+        }
+        if (this.projectsModalOpen) {
+          this.projectsModalOpen = false;
+          return true;
+        }
+        return false;
       },
     });
   }
 
-  private scheduleAutosave(): void {
-    this.autosave.schedule();
-  }
-
-  private flushAutosave(): void {
-    this.autosave.cancel();
-    saveWorkspaceSession(this.buildWorkspaceSnapshot());
-  }
-
-  private syncUrlBar(): void {
-    replaceBrowserUrlState({
-      presetId: this.isSceneModified ? undefined : this.activePresetId,
-      bandSelection: this.store.scene.bandSelection,
-      layoutMode: this.layoutMode,
-    });
-  }
-
-  private setLayoutMode(mode: ViewportLayoutMode): void {
-    this.layoutMode = mode;
-    this.scheduleAutosave();
-    this.syncUrlBar();
-  }
-
   private async handleSelectPreset(presetId: string): Promise<void> {
-    const seq = ++this.presetLoadSeq;
-    this.pendingInitialPresetId = null;
-    this.pendingBandSelection = null;
-    this.activePresetId = presetId;
-    this.isSceneModified = false;
-    this.fileController.clearActiveFileHandle();
-    const loadedScene = await loadDemoPresetScene(presetId);
-    if (seq !== this.presetLoadSeq || !this.isConnected) return;
-    this.isLoadingPreset = true;
-    try {
-      this.store.replaceProject(loadedScene, true);
-    } finally {
-      this.isLoadingPreset = false;
-    }
-    if (!this.simController) {
-      this.startSimulation();
-    }
-    this.syncUrlBar();
-    this.scheduleAutosave();
-    this.toast.show(`Loaded venue preset: ${this.store.scene.name}`);
+    await this.session.selectPreset(presetId);
   }
 
   protected render() {
+    const s = this.session;
     return html`
-      ${renderAppWorkspace({
-        store: this.store,
-        snapshot: this.snapshot,
-        activePresetId: this.activePresetId,
-        layoutMode: this.layoutMode,
-        chartDrawerExpanded: this.chartDrawerExpanded,
-        chartPanelLoaded: this.chartPanelLoaded,
-        dspGroupInspectorLoaded: this.dspGroupInspectorLoaded,
-        wcoVisible: this.shellWindow.wcoVisible,
-        wcoInsets: this.shellWindow.wcoInsets,
-        updateReady: this.shellWindow.swUpdateReady,
-        isSceneModified: this.isSceneModified,
-        activeFileName: this.fileController.activeFileHandle?.name ?? '',
-        hasUnsavedFileChanges: this.fileController.hasUnsavedFileChanges,
-        isOffline: this.isOffline,
-        getTopbarElement: () => this.renderRoot.querySelector('wss-topbar') as WssTopbar | null,
-        onSelectPreset: (id: string) => void this.handleSelectPreset(id),
-        onOpenProjectsModal: () => this.openProjectsModal(),
-        onPrefetchProjects: prefetchProjectsModal,
-        onSaveSnapshot: () => void this.fileController.saveCurrentProjectToDb(),
-        onSaveProjectFile: () => void this.fileController.saveProjectFile(),
-        onExportProjectJson: () => void this.fileController.saveProjectAs(),
-        onTriggerImportProjectJson: () => {
+      <wss-topbar
+        .store=${this.store}
+        .snapshot=${s.snapshot}
+        .activePresetId=${s.activePresetId}
+        .layoutMode=${s.layoutMode}
+        .chartDrawerExpanded=${s.chartDrawerExpanded}
+        .wcoVisible=${this.shellWindow.wcoVisible}
+        .wcoInsets=${this.shellWindow.wcoInsets}
+        .updateReady=${this.shellWindow.swUpdateReady}
+        .isSceneModified=${s.isSceneModified}
+        .activeFileName=${this.fileController.activeFileHandle?.name ?? ''}
+        .hasUnsavedFileChanges=${this.fileController.hasUnsavedFileChanges}
+        .isOffline=${s.isOffline}
+        @select-preset=${(ev: CustomEvent<{ readonly presetId: string }>) =>
+          void this.handleSelectPreset(ev.detail.presetId)}
+        @open-projects=${() => this.openProjectsModal()}
+        @prefetch-projects=${prefetchProjectsModal}
+        @save-snapshot=${() => void this.fileController.saveCurrentProjectToDb()}
+        @save-project-file=${() => void this.fileController.saveProjectFile()}
+        @export-project-json=${() => void this.fileController.saveProjectAs()}
+        @import-project-json=${() => {
           const inp = this.renderRoot.querySelector(
             '#project-file-input',
           ) as HTMLInputElement | null;
           void this.fileController.openProjectPickerOrFallback(inp);
-        },
-        onImportProjectFile: (file: File | undefined) =>
-          void this.fileController.importProjectFile(file),
-        onOpenSpeakerLibrary: () => this.openSpeakerLibrary(),
-        onPrefetchSpeakerLibrary: prefetchSpeakerLibraryModal,
-        onSetLayoutMode: (m: ViewportLayoutMode) => this.setLayoutMode(m),
-        onToggleChartDrawer: () => {
-          this.chartDrawerExpanded = !this.chartDrawerExpanded;
-          if (this.chartDrawerExpanded) void this.ensureChartPanelLoaded();
-          this.scheduleAutosave();
-        },
-        onPrefetchCharts: prefetchChartPanel,
-        onOpenHelp: () => this.openHelpModal(),
-        onRequestLoadDspGroupInspector: () => this.ensureDspGroupInspectorLoaded(),
-        onNotify: (msg: string, variant?: SbusToastVariant) => this.toast.show(msg, variant),
-      })}
-      ${renderAppModals({
-        store: this.store,
-        toast: this.toast,
-        speakerLibraryLoaded: this.speakerLibraryLoaded,
-        speakerLibraryOpen: this.speakerLibraryOpen,
-        projectsModalLoaded: this.projectsModalLoaded,
-        projectsModalOpen: this.projectsModalOpen,
-        helpModalLoaded: this.helpModalLoaded,
-        helpModalOpen: this.helpModalOpen,
-        updateReady: this.shellWindow.swUpdateReady,
-        savedProjects: this.fileController.savedProjects,
-        onSaveCustomSpeaker: (spk: SpeakerDefinition) => this.fileController.saveCustomSpeaker(spk),
-        onDeleteCustomSpeaker: (speakerId: string) =>
-          this.fileController.deleteCustomSpeaker(speakerId),
-        onCloseSpeakerLibrary: () => {
-          this.speakerLibraryOpen = false;
-        },
-        onSaveCurrentProject: (name?: string) =>
-          void this.fileController.saveCurrentProjectToDb(name),
-        onResetAutosave: () => {
-          clearWorkspaceSession();
-          void this.handleSelectPreset('club-cardioid-pa');
-          this.projectsModalOpen = false;
-        },
-        onLoadProject: (proj: SavedProjectRecord) => {
-          this.fileController.loadSavedProject(proj);
-          this.projectsModalOpen = false;
-        },
-        onDeleteProject: (projectId: string) => this.fileController.deleteProject(projectId),
-        onCloseProjectsModal: () => {
-          this.projectsModalOpen = false;
-        },
-        onApplyAppUpdate: () => this.shellWindow.applyServiceWorkerUpdate(),
-        onCloseHelpModal: () => {
-          this.helpModalOpen = false;
-        },
-      })}
+        }}
+        @open-speaker-library=${() => this.openSpeakerLibrary()}
+        @prefetch-speaker-library=${prefetchSpeakerLibraryModal}
+        @set-layout-mode=${(ev: CustomEvent<{ readonly mode: ViewportLayoutMode }>) =>
+          s.setLayoutMode(ev.detail.mode)}
+        @toggle-chart-drawer=${() => {
+          if (s.toggleChartDrawer()) void this.ensureChartPanelLoaded();
+        }}
+        @prefetch-charts=${prefetchChartPanel}
+        @open-help=${() => this.openHelpModal()}
+      ></wss-topbar>
+
+      <input
+        id="project-file-input"
+        name="project-file-input"
+        aria-label="Import Project Bundle JSON"
+        data-testid="project-file-input"
+        type="file"
+        accept=".json"
+        class="sbus-sr-only"
+        tabindex="-1"
+        @change=${(ev: Event) => {
+          const input = ev.target as HTMLInputElement;
+          void this.fileController.importProjectFile(input.files?.[0]);
+          input.value = '';
+        }}
+      />
+
+      <main
+        class="workspace"
+        @wss-notify=${(
+          ev: CustomEvent<{ readonly message: string; readonly variant?: SbusToastVariant }>,
+        ) => this.toast.show(ev.detail.message, ev.detail.variant)}
+      >
+        <div class="center-column">
+          <div
+            class="viewports-grid"
+            data-layout=${s.layoutMode}
+            @open-heatmap-popover=${() => {
+              (
+                this.renderRoot.querySelector('wss-topbar') as WssTopbar | null
+              )?.openHeatmapPopover();
+            }}
+          >
+            ${
+              s.layoutMode !== 'section'
+                ? html`
+                    <wss-viewport-panel
+                      data-testid="viewport-plan"
+                      data-doc-region="viewport-plan"
+                      mode="plan"
+                      .store=${this.store}
+                      .snapshot=${s.snapshot}
+                    ></wss-viewport-panel>
+                  `
+                : ''
+            }
+            ${
+              s.layoutMode !== 'plan'
+                ? html`
+                    <wss-viewport-panel
+                      data-testid="viewport-section"
+                      data-doc-region="viewport-section"
+                      mode="section"
+                      .store=${this.store}
+                      .snapshot=${s.snapshot}
+                    ></wss-viewport-panel>
+                  `
+                : ''
+            }
+          </div>
+
+          ${
+            s.chartDrawerExpanded
+              ? html`
+                  <div
+                    class="chart-drawer"
+                    data-testid="chart-drawer"
+                    data-doc-region="chart-drawer"
+                  >
+                    ${
+                      this.chartPanelLoaded
+                        ? html`
+                            <wss-chart-panel
+                              .store=${this.store}
+                              .snapshot=${s.snapshot}
+                            ></wss-chart-panel>
+                          `
+                        : nothing
+                    }
+                  </div>
+                `
+              : ''
+          }
+        </div>
+
+        <aside class="right-dock" data-doc-region="right-dock">
+          ${renderSceneSidebar(this.store)}
+          <div class="inspector-pane" data-testid="inspector-pane" data-doc-region="inspector-pane">
+            ${renderEntityInspector(this.store, s.snapshot, {
+              dspGroupInspectorLoaded: this.dspGroupInspectorLoaded,
+              onRequestLoadDspGroupInspector: () => this.ensureDspGroupInspectorLoaded(),
+            })}
+          </div>
+        </aside>
+      </main>
+
+      ${
+        this.speakerLibraryLoaded
+          ? html`
+              <wss-speaker-library-modal
+                .open=${this.speakerLibraryOpen}
+                .store=${this.store}
+                .onSaveCustomSpeaker=${(spk: SpeakerDefinition) =>
+                  this.fileController.saveCustomSpeaker(spk)}
+                .onDeleteCustomSpeaker=${(speakerId: string) =>
+                  this.fileController.deleteCustomSpeaker(speakerId)}
+                @close-modal=${() => {
+                  this.speakerLibraryOpen = false;
+                }}
+              ></wss-speaker-library-modal>
+            `
+          : nothing
+      }
+      ${
+        this.projectsModalLoaded
+          ? html`
+              <wss-projects-modal
+                .open=${this.projectsModalOpen}
+                .sceneName=${this.store.scene.name}
+                .savedProjects=${this.fileController.savedProjects}
+                .onSaveCurrent=${(name?: string) =>
+                  void this.fileController.saveCurrentProjectToDb(name)}
+                .onResetAutosave=${() => {
+                  clearWorkspaceSession();
+                  void this.handleSelectPreset('club-cardioid-pa');
+                  this.projectsModalOpen = false;
+                }}
+                .onLoadProject=${(proj: SavedProjectRecord) => {
+                  this.fileController.loadSavedProject(proj);
+                  this.projectsModalOpen = false;
+                }}
+                .onDeleteProject=${(projectId: string) =>
+                  this.fileController.deleteProject(projectId)}
+                @close-modal=${() => {
+                  this.projectsModalOpen = false;
+                }}
+              ></wss-projects-modal>
+            `
+          : nothing
+      }
+      ${
+        this.helpModalLoaded
+          ? html`
+              <sbus-help-modal
+                .open=${this.helpModalOpen}
+                .updateReady=${this.shellWindow.swUpdateReady}
+                appName="WebSpeakerSim"
+                .appSummary=${WSS_HELP_SUMMARY}
+                .resources=${WSS_HELP_RESOURCES}
+                .shortcuts=${WSS_HELP_SHORTCUTS}
+                .footerNote=${WSS_HELP_FOOTER_NOTE}
+                .attribution=${WSS_HELP_ATTRIBUTION}
+                .repoUrl=${WSS_GITHUB_REPO_URL}
+                dialogTestId="help-modal"
+                @apply-app-update=${() => this.shellWindow.applyServiceWorkerUpdate()}
+                @close-modal=${() => {
+                  this.helpModalOpen = false;
+                }}
+              ></sbus-help-modal>
+            `
+          : nothing
+      }
+
+      <sbus-toast
+        data-testid="toast-banner"
+        .message=${this.toast.message}
+        .variant=${this.toast.variant}
+        .seq=${this.toast.seq}
+        .durationMs=${3200}
+        @dismiss-toast=${() => {
+          this.toast.clear();
+        }}
+      ></sbus-toast>
     `;
   }
 }

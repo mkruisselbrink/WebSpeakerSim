@@ -218,7 +218,7 @@ export class ProjectFileController implements ReactiveController {
     this.opts.onProjectLoaded?.();
     this.clearActiveFileHandle();
     this.opts.store.setColormap(proj.colormap);
-    this.opts.store.replaceProject(proj.scene, true);
+    this.opts.store.replaceProject(proj.scene, this.opts.store.scene.id !== 'empty-scene');
     this.hasUnsavedFileChanges = false;
     this.opts.toast.show(`Loaded "${proj.name}".`);
     this.host.requestUpdate();
