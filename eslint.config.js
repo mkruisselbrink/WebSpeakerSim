@@ -77,9 +77,12 @@ const LAZY_FEATURE_STATIC_BANS = [
 ];
 
 function makeFeatureIsolationConfig(feature) {
-  const siblingGroups = FEATURE_NAMES.filter((f) => f !== feature).map(
-    (other) => `**/features/${other}/**`,
-  );
+  const siblingGroups = FEATURE_NAMES.filter((f) => f !== feature).flatMap((other) => [
+    `../${other}/**`,
+    `../../${other}/**`,
+    `../../../${other}/**`,
+    `**/${other}/**`,
+  ]);
   const patterns = [
     ...LAZY_FEATURE_STATIC_BANS,
     { group: ['**/app/**'], message: `Feature '${feature}' must not import from app/.` },
@@ -157,7 +160,15 @@ export default createSbusEslintConfig({
             patterns: [
               ...WORKER_AND_DOMAIN_RUNTIME_BANS,
               {
-                group: ['**/{sim,state,persistence,presets,features,app,shared}/**'],
+                group: [
+                  '**/sim/**',
+                  '**/state/**',
+                  '**/persistence/**',
+                  '**/presets/**',
+                  '**/features/**',
+                  '**/app/**',
+                  '**/shared/**',
+                ],
                 message:
                   'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
               },
@@ -178,7 +189,14 @@ export default createSbusEslintConfig({
             patterns: [
               ...WORKER_AND_DOMAIN_RUNTIME_BANS,
               {
-                group: ['**/{sim,state,persistence,features,app,shared}/**'],
+                group: [
+                  '**/sim/**',
+                  '**/state/**',
+                  '**/persistence/**',
+                  '**/features/**',
+                  '**/app/**',
+                  '**/shared/**',
+                ],
                 message: 'presets/ must only depend on domain/ and stagebus acoustic/dsp defaults.',
               },
             ],
@@ -200,7 +218,12 @@ export default createSbusEslintConfig({
               {
                 group: [
                   '**/sim-controller*',
-                  '**/{state,persistence,presets,features,app,shared}/**',
+                  '**/state/**',
+                  '**/persistence/**',
+                  '**/presets/**',
+                  '**/features/**',
+                  '**/app/**',
+                  '**/shared/**',
                 ],
                 message: 'sim/worker/ must only depend on domain/ and stagebus dsp/acoustics.',
               },
@@ -226,7 +249,14 @@ export default createSbusEslintConfig({
                   'sim-controller.ts must dynamically import sim-worker-core only in fallback mode (type-only static imports are allowed).',
               },
               {
-                group: ['**/{state,persistence,presets,features,app,shared}/**'],
+                group: [
+                  '**/state/**',
+                  '**/persistence/**',
+                  '**/presets/**',
+                  '**/features/**',
+                  '**/app/**',
+                  '**/shared/**',
+                ],
                 message:
                   'sim-controller.ts must not depend on state/, persistence/, presets/, features/, app/, or shared/.',
               },
@@ -247,7 +277,14 @@ export default createSbusEslintConfig({
             patterns: [
               ...PURE_DOMAIN_UI_BANS,
               {
-                group: ['**/{sim,persistence,presets,features,app,shared}/**'],
+                group: [
+                  '**/sim/**',
+                  '**/persistence/**',
+                  '**/presets/**',
+                  '**/features/**',
+                  '**/app/**',
+                  '**/shared/**',
+                ],
                 message: 'state/ must only depend on domain/ and stagebus/state.',
               },
             ],
@@ -267,7 +304,13 @@ export default createSbusEslintConfig({
             patterns: [
               ...PURE_DOMAIN_UI_BANS,
               {
-                group: ['**/{sim,presets,features,app,shared}/**'],
+                group: [
+                  '**/sim/**',
+                  '**/presets/**',
+                  '**/features/**',
+                  '**/app/**',
+                  '**/shared/**',
+                ],
                 message: 'persistence/ must only depend on domain/ and state/.',
               },
             ],
@@ -297,7 +340,14 @@ export default createSbusEslintConfig({
                 message: 'shared/ must not import Lit or heavy UI/chart/canvas modules.',
               },
               {
-                group: ['**/{sim,state,persistence,presets,features,app}/**'],
+                group: [
+                  '**/sim/**',
+                  '**/state/**',
+                  '**/persistence/**',
+                  '**/presets/**',
+                  '**/features/**',
+                  '**/app/**',
+                ],
                 message:
                   'shared/ must not depend on sim/, state/, persistence/, presets/, features/, or app/.',
               },

@@ -344,7 +344,7 @@ export class WssVirtualMicInspector extends LitElement {
                     Ref arrival: ${rec.referenceMeanArrivalMs.toFixed(2)} ms · Target raw:
                     ${rec.targetMeanArrivalMs.toFixed(2)} ms<br />
                     ${
-                      rec.recommendedDeltaDelayMs >= 0
+                      plan.refDelayPatchMs === null
                         ? html`
                             Target Delay:
                             <strong class="insp-accent">

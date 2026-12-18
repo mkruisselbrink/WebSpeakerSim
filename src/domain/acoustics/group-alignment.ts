@@ -50,15 +50,16 @@ export function planAlignmentPatch(
   const { refGroup, targetGroup, recommendation: rec } = preview;
   if (!rec || !refGroup || !targetGroup) return null;
 
+  const isTargetOrWithinTolerance = rec.recommendedDeltaDelayMs > -0.05;
   const recommendedTargetDelayMs =
     rec.recommendedDeltaDelayMs >= 0 ? Math.round(rec.recommendedDeltaDelayMs * 100) / 100 : 0;
   const delayAdjustmentMs = recommendedTargetDelayMs - targetGroup.dsp.delayMs;
   const alreadyAligned =
-    rec.recommendedDeltaDelayMs >= 0 &&
+    isTargetOrWithinTolerance &&
     Math.abs(delayAdjustmentMs) < 0.05 &&
     targetGroup.dsp.invertPolarity === rec.recommendedInvertPolarity;
 
-  if (rec.recommendedDeltaDelayMs >= 0) {
+  if (isTargetOrWithinTolerance) {
     return {
       alreadyAligned,
       recommendedTargetDelayMs,

@@ -42,7 +42,21 @@ describe('<wss-speaker-library-modal> (happy-dom)', () => {
     expect(onSaveCustomSpeaker).toHaveBeenCalledTimes(1);
 
     const savedId = store.getCustomSpeakers()[0].id;
-    store.removeCustomSpeaker(savedId);
+    const deleteBtn = root.querySelector(
+      `[data-testid="btn-delete-speaker-${savedId}"]`,
+    ) as HTMLButtonElement | null;
+    expect(deleteBtn).not.toBeNull();
+    deleteBtn!.click();
+    await modal.updateComplete;
+
+    const confirmBtn = root.querySelector(
+      `[data-testid="btn-confirm-delete-speaker-${savedId}"]`,
+    ) as HTMLButtonElement | null;
+    expect(confirmBtn).not.toBeNull();
+    confirmBtn!.click();
+    await modal.updateComplete;
+
+    expect(onDeleteCustomSpeaker).toHaveBeenCalledWith(savedId);
     expect(store.getCustomSpeakers()).toHaveLength(0);
   });
 });

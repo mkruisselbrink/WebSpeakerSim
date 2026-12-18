@@ -71,10 +71,10 @@ describe('Entity Inspectors & Router (happy-dom)', () => {
     const applyBtn = micInsp.shadowRoot?.querySelector(
       '[data-testid="btn-apply-alignment"]',
     ) as HTMLButtonElement | null;
-    if (applyBtn && !applyBtn.disabled) {
-      applyBtn.click();
-      await micInsp.updateComplete;
-      expect(notifySpy).toHaveBeenCalled();
-    }
+    expect(applyBtn).not.toBeNull();
+    expect(applyBtn!.disabled).toBe(false);
+    applyBtn!.click();
+    await micInsp.updateComplete;
+    expect(notifySpy).toHaveBeenCalled();
   });
 });

@@ -12,9 +12,9 @@ import { toggleAnchoredPopover } from 'stagebus/ui/popover';
 import { sbusControlsCss, sbusPanelsCss, sbusTokensCss, sbusTopbarCss } from 'stagebus/ui/styles';
 import { LitElement, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import type { ViewportLayoutMode } from '../../domain/scene/project-types.js';
 import type { SimulationSnapshot } from '../../sim/sim-controller.js';
 import type { ProjectStore } from '../../state/project-store.js';
-import type { ViewportLayoutMode } from '../../state/url-state.js';
 import { renderTopbar, type WssTopbarEventMap } from './topbar-view.js';
 import { wssTopbarStyles } from './wss-topbar.css.js';
 

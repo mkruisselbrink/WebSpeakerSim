@@ -19,7 +19,7 @@ import { hasOpenPopover } from 'stagebus/ui/popover';
 import { LitElement, html } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { findGroundReflector } from '../domain/scene/ground-reflector.js';
-import type { AnalysisBandSelection } from '../domain/scene/project-types.js';
+import type { AnalysisBandSelection, ViewportLayoutMode } from '../domain/scene/project-types.js';
 import type { SpeakerDefinition } from '../domain/speaker/speaker-schema.js';
 import type { WssTopbar } from '../features/topbar/wss-topbar.js';
 import type { SavedProjectRecord } from '../persistence/idb-repository.js';
@@ -27,7 +27,7 @@ import { loadDemoPresetScene } from '../presets/preset-index.js';
 import { dispatchAppShortcut } from '../shared/keyboard-shortcuts.js';
 import { SimulationController, type SimulationSnapshot } from '../sim/sim-controller.js';
 import type { ProjectStore } from '../state/project-store.js';
-import { replaceBrowserUrlState, type ViewportLayoutMode } from '../state/url-state.js';
+import { replaceBrowserUrlState } from '../state/url-state.js';
 import {
   clearWorkspaceSession,
   saveWorkspaceSession,

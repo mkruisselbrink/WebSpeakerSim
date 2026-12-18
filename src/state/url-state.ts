@@ -7,10 +7,9 @@
 
 import type { FrequencyWeighting } from 'stagebus/acoustics';
 import { formatQueryString, parseSearchParams, syncBrowserQueryString } from 'stagebus/state';
-import type { AnalysisBandSelection } from '../domain/scene/project-types.js';
+import type { AnalysisBandSelection, ViewportLayoutMode } from '../domain/scene/project-types.js';
 
-/** Workspace viewport layout arrangement (`split`, `plan`, or `section`). */
-export type ViewportLayoutMode = 'split' | 'plan' | 'section';
+export type { ViewportLayoutMode };
 
 /** Subset of workspace view state synchronized with URL query parameters. */
 export interface UrlViewState {

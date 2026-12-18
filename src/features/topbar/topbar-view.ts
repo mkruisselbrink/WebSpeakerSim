@@ -15,9 +15,9 @@ import {
 } from 'stagebus/ui/icons';
 import { type PopoverParentRootLike } from 'stagebus/ui/popover';
 import { html, nothing, type TemplateResult } from 'lit';
+import type { ViewportLayoutMode } from '../../domain/scene/project-types.js';
 import { findGroundReflector } from '../../domain/scene/ground-reflector.js';
 import type { ProjectStore } from '../../state/project-store.js';
-import type { ViewportLayoutMode } from '../../state/url-state.js';
 import type { SimulationSnapshot } from '../../sim/sim-controller.js';
 import { ANALYSIS_BAND_OPTIONS, matchBandOptionKey } from './analysis-band-options.js';
 import { SHORT_RANGE_LABELS, renderHeatmapPopover } from './heatmap-popover.js';

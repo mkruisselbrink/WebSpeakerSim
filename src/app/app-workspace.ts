@@ -8,6 +8,7 @@
 
 import type { SbusToastVariant, WcoSafeInsets } from 'stagebus/ui/controllers';
 import { html, nothing, type TemplateResult } from 'lit';
+import type { ViewportLayoutMode } from '../domain/scene/project-types.js';
 import { renderEntityInspector } from '../features/inspectors/inspector-router.js';
 import { renderSceneSidebar } from '../features/sidebar/scene-sidebar.js';
 import '../features/topbar/wss-topbar.js';
@@ -15,7 +16,6 @@ import type { WssTopbar } from '../features/topbar/wss-topbar.js';
 import '../features/viewport/viewport-panel.js';
 import type { SimulationSnapshot } from '../sim/sim-controller.js';
 import type { ProjectStore } from '../state/project-store.js';
-import type { ViewportLayoutMode } from '../state/url-state.js';
 
 /** Props supplied by `WebSpeakerSimApp` to `renderAppWorkspace`. */
 export interface AppWorkspaceProps {

@@ -7,10 +7,14 @@
  */
 
 import { createEmptyProjectScene } from '../domain/scene/default-scene.js';
-import type { AnalysisBandSelection, ProjectScene } from '../domain/scene/project-types.js';
+import type {
+  AnalysisBandSelection,
+  ProjectScene,
+  ViewportLayoutMode,
+} from '../domain/scene/project-types.js';
 import { DEMO_VENUE_PRESETS } from '../presets/preset-index.js';
 import { ProjectStore } from '../state/project-store.js';
-import { parseUrlState, type ViewportLayoutMode } from '../state/url-state.js';
+import { parseUrlState } from '../state/url-state.js';
 import { loadWorkspaceSession } from '../state/workspace-session.js';
 
 /** Resolved initial shell state constructed synchronously prior to lazy preset hydration. */

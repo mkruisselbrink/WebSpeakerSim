@@ -13,6 +13,9 @@ import type { EulerOrientationDeg, PlanarReflector, Vec3 } from '../acoustics/tr
 /** Acoustic role of a planar surface used for coverage and stage rejection statistics. */
 export type SurfaceRole = 'audience' | 'stage';
 
+/** Workspace viewport layout arrangement (`split`, `plan`, or `section`). */
+export type ViewportLayoutMode = 'split' | 'plan' | 'section';
+
 /**
  * Trapezoidal / rectangular 3D planar surface along +X (supports flat floors, raked seating,
  * elevated balconies, and stage rejection zones).

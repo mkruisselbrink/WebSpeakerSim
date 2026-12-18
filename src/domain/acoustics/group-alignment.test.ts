@@ -159,4 +159,48 @@ describe('group-alignment & planAlignmentPatch', () => {
     expect(mutedPreview.status).toBe('ref-inactive');
     expect(planAlignmentPatch(mutedPreview, 'FOH Mic')).toBeNull();
   });
+
+  it('remains idempotent after applying negative-delta reference delays across rounding boundaries', () => {
+    for (const refX of [3.45, 4.0, 4.56, 5.12]) {
+      const scene = createAlignmentScene({ refX, targetX: 0 });
+      const preview1 = computeGroupAlignmentPreview(scene, speakerMap, 'mains', 'subs', micPos, 80);
+      const plan1 = planAlignmentPatch(preview1, 'FOH Mic');
+      expect(plan1).not.toBeNull();
+      expect(plan1!.refDelayPatchMs).not.toBeNull();
+      expect(plan1!.alreadyAligned).toBe(false);
+
+      const alignedScene: ProjectScene = {
+        ...scene,
+        dspGroups: scene.dspGroups.map((g) => {
+          if (g.id === plan1!.refGroupId && plan1!.refDelayPatchMs !== null) {
+            return { ...g, dsp: { ...g.dsp, delayMs: plan1!.refDelayPatchMs } };
+          }
+          if (g.id === plan1!.targetGroupId) {
+            return {
+              ...g,
+              dsp: {
+                ...g.dsp,
+                delayMs: plan1!.targetDelayMs,
+                invertPolarity: plan1!.targetInvertPolarity,
+              },
+            };
+          }
+          return g;
+        }),
+      };
+
+      const preview2 = computeGroupAlignmentPreview(
+        alignedScene,
+        speakerMap,
+        'mains',
+        'subs',
+        micPos,
+        80,
+      );
+      const plan2 = planAlignmentPatch(preview2, 'FOH Mic');
+      expect(plan2).not.toBeNull();
+      expect(plan2!.alreadyAligned).toBe(true);
+      expect(plan2!.refDelayPatchMs).toBeNull();
+    }
+  });
 });
