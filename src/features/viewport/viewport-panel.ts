@@ -7,8 +7,9 @@
  */
 
 import { DualCanvasController } from 'stagebus/canvas';
+import { StoreSubscriptionController } from 'stagebus/ui/controllers';
 import { sbusTokensCss } from 'stagebus/ui/styles';
-import { LitElement, html } from 'lit';
+import { LitElement, html, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { resolveEffectiveSplRange } from '../../domain/acoustics/colormap.js';
 import type { ProjectStore } from '../../state/project-store.js';
@@ -40,9 +41,6 @@ export class WssViewportPanel extends LitElement {
   @property({ attribute: false })
   public snapshot: SimulationSnapshot | null = null;
 
-  @property({ type: Number })
-  public revision = 0;
-
   @state()
   private hoverText = '';
 
@@ -52,10 +50,11 @@ export class WssViewportPanel extends LitElement {
   @state()
   private rulerActive = false;
 
+  protected readonly storeSub = new StoreSubscriptionController(this, null);
+
   private glRenderer: GlHeatmapRenderer | null = null;
   private gestures: ViewportGestureController | null = null;
-  private subscribedStore: ProjectStore | null = null;
-  private unsubscribeStore: (() => void) | null = null;
+  private hasFirstUpdated = false;
 
   private camera: ViewportCamera2D | null = null;
   private lastFittedSceneId: string | null = null;
@@ -109,16 +108,16 @@ export class WssViewportPanel extends LitElement {
     },
   });
 
-  protected firstUpdated(): void {
+  private attachStage(): void {
     const glCanvas = this.renderRoot.querySelector('.gl-canvas') as HTMLCanvasElement | null;
     const cadCanvas = this.renderRoot.querySelector('.cad-canvas') as HTMLCanvasElement | null;
     const stage = this.renderRoot.querySelector('.canvas-stage') as HTMLElement | null;
 
-    if (glCanvas) {
+    if (!this.glRenderer && glCanvas) {
       this.glRenderer = new GlHeatmapRenderer(glCanvas);
     }
 
-    if (this.store) {
+    if (!this.gestures && this.store) {
       this.gestures = new ViewportGestureController(
         this.mode,
         this.store,
@@ -137,36 +136,41 @@ export class WssViewportPanel extends LitElement {
     if (stage && glCanvas && cadCanvas) {
       this.stageController.attach(stage, glCanvas, cadCanvas);
     }
-    window.addEventListener('keydown', this.handleWindowKeyDown);
+  }
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', this.handleWindowKeyDown);
+    }
+    if (this.hasFirstUpdated) {
+      this.attachStage();
+      this.stageController.requestRepaint();
+    }
+  }
+
+  protected firstUpdated(): void {
+    this.hasFirstUpdated = true;
+    this.attachStage();
   }
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
-    window.removeEventListener('keydown', this.handleWindowKeyDown);
-    if (this.unsubscribeStore) {
-      this.unsubscribeStore();
-      this.unsubscribeStore = null;
-      this.subscribedStore = null;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.handleWindowKeyDown);
     }
     this.stageController.detach();
     this.glRenderer?.dispose();
+    this.glRenderer = null;
+  }
+
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has('store')) {
+      this.storeSub.setSource(this.store ?? null);
+    }
   }
 
   protected updated(): void {
-    if (this.store !== this.subscribedStore) {
-      if (this.unsubscribeStore) {
-        this.unsubscribeStore();
-        this.unsubscribeStore = null;
-      }
-      this.subscribedStore = this.store ?? null;
-      if (this.subscribedStore) {
-        this.unsubscribeStore = this.subscribedStore.subscribe(() => {
-          this.requestUpdate();
-          this.stageController.requestRepaint();
-        });
-      }
-    }
-
     const { cssWidth, cssHeight } = this.stageController.dimensions;
     if (this.store && cssWidth > 0 && cssHeight > 0) {
       if (!this.camera || this.lastFittedSceneId !== this.store.scene.id) {

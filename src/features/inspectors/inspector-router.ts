@@ -13,12 +13,7 @@ import { renderEnvironmentInspector } from './environment/environment-inspector.
 import { renderPointSourceInspector } from './point-source/point-source-inspector.js';
 import { renderSubArrayInspector } from './sub-array/sub-array-inspector.js';
 import { renderSurfaceInspector } from './surface/surface-inspector.js';
-import {
-  renderVirtualMicInspector,
-  type AlignmentUiState,
-} from './virtual-mic/virtual-mic-inspector.js';
-
-export type { AlignmentUiState };
+import './virtual-mic/virtual-mic-inspector.js';
 
 /** Lazy inspector loading state and callback hooks passed into `renderEntityInspector`. */
 export interface InspectorLazyHooks {
@@ -30,7 +25,6 @@ export interface InspectorLazyHooks {
 export function renderEntityInspector(
   store: ProjectStore,
   snapshot: SimulationSnapshot | null,
-  alignUi: AlignmentUiState,
   lazyHooks: InspectorLazyHooks,
 ): TemplateResult {
   const sel = store.selectedEntity;
@@ -75,7 +69,13 @@ export function renderEntityInspector(
     case 'virtual-mic': {
       const mic = scene.virtualMics.find((m) => m.id === sel.id);
       return mic
-        ? renderVirtualMicInspector(store, snapshot, mic, alignUi)
+        ? html`
+            <wss-virtual-mic-inspector
+              .store=${store}
+              .snapshot=${snapshot}
+              .mic=${mic}
+            ></wss-virtual-mic-inspector>
+          `
         : renderEnvironmentInspector(store);
     }
     case 'environment':

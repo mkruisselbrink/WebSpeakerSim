@@ -131,7 +131,7 @@ export default createSbusEslintConfig({
   spdxHolder: 'WebSpeakerSim Contributors',
   docCommentFiles: ['main.ts', 'src/**/*.ts'],
   consistentTypeImports: 'error',
-  maxLines: 'warn',
+  maxLines: 'error',
   extraConfigs: [
     // Global non-test fallback: prevent barrel imports from stagebus/ui, stagebus/audio-ui, stagebus/contracts
     {

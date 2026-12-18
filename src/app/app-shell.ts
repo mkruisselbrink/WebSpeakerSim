@@ -2,34 +2,37 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Root application shell `<web-speaker-sim-app>` (`src/ui/app-shell.ts`),
- * composing `ProjectStore`, `SimulationController`, `<wss-topbar>`,
- * `<wss-viewport-panel>`, `<wss-chart-panel>`, `<wss-projects-modal>`,
+ * Root application shell `<web-speaker-sim-app>` (`src/app/app-shell.ts`),
+ * composing `ProjectStore`, `SimulationController`, `ProjectFileController`,
+ * `<wss-topbar>`, `<wss-viewport-panel>`, `<wss-chart-panel>`, `<wss-projects-modal>`,
  * and `<wss-speaker-library-modal>`.
  */
 
 import { observeServiceWorkerUpdate, observeWindowControlsOverlay } from 'stagebus/pwa/client';
 import { DebouncedAutosave } from 'stagebus/state';
-import { ShellWindowController } from 'stagebus/ui/controllers';
+import {
+  ShellWindowController,
+  ToastController,
+  type SbusToastVariant,
+} from 'stagebus/ui/controllers';
 import { hasOpenPopover } from 'stagebus/ui/popover';
-import { ToastController } from 'stagebus/ui/toast-controller';
 import { LitElement, html } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
-import type { AnalysisBandSelection } from '../domain/scene/project-types.js';
 import { findGroundReflector } from '../domain/scene/ground-reflector.js';
+import type { AnalysisBandSelection } from '../domain/scene/project-types.js';
 import type { SpeakerDefinition } from '../domain/speaker/speaker-schema.js';
 import type { WssTopbar } from '../features/topbar/wss-topbar.js';
-import {
-  SessionStorageRepository,
-  type SavedProjectRecord,
-} from '../persistence/idb-repository.js';
-import type { ProjectFileHandleLike } from '../persistence/project-file-io.js';
+import type { SavedProjectRecord } from '../persistence/idb-repository.js';
 import { loadDemoPresetScene } from '../presets/preset-index.js';
 import { dispatchAppShortcut } from '../shared/keyboard-shortcuts.js';
 import { SimulationController, type SimulationSnapshot } from '../sim/sim-controller.js';
 import type { ProjectStore } from '../state/project-store.js';
 import { replaceBrowserUrlState, type ViewportLayoutMode } from '../state/url-state.js';
-import { clearWorkspaceSession, saveWorkspaceSession } from '../state/workspace-session.js';
+import {
+  clearWorkspaceSession,
+  saveWorkspaceSession,
+  type WorkspaceSessionSnapshot,
+} from '../state/workspace-session.js';
 import { resolveInitialShellBootState, scheduleIdleTask } from './app-boot.js';
 import { renderAppModals } from './app-modals.js';
 import { appShellStyles } from './app-shell-styles.js';
@@ -44,14 +47,7 @@ import {
   prefetchProjectsModal,
   prefetchSpeakerLibraryModal,
 } from './lazy-features.js';
-import {
-  importProjectFileAction,
-  openProjectPickerAction,
-  saveCurrentProjectToDbAction,
-  saveProjectAsAction,
-  saveProjectFileAction,
-  type ProjectActionHost,
-} from './project-actions.js';
+import { ProjectFileController } from './project-file-controller.js';
 
 @customElement('web-speaker-sim-app')
 /** Root `<web-speaker-sim-app>` application shell custom element. */
@@ -61,16 +57,7 @@ export class WebSpeakerSimApp extends LitElement {
   public readonly store: ProjectStore;
   public simController: SimulationController | null = null;
   public readonly toast = new ToastController(this);
-  public readonly repository = new SessionStorageRepository({
-    onError: (err) => {
-      this.toast.show(
-        err.isQuotaExceeded
-          ? 'Browser storage quota exceeded; delete old saved projects or export to disk.'
-          : `Local storage error: ${err.message}`,
-        'error',
-      );
-    },
-  });
+  public readonly fileController: ProjectFileController;
 
   @state() private snapshot: SimulationSnapshot | null = null;
   @state() private activePresetId = 'club-cardioid-pa';
@@ -84,18 +71,7 @@ export class WebSpeakerSimApp extends LitElement {
   @state() private helpModalLoaded = false;
   @state() private chartPanelLoaded = false;
   @state() private dspGroupInspectorLoaded = false;
-  @state() private savedProjects: SavedProjectRecord[] = [];
-  @state() private activeFileHandle: ProjectFileHandleLike | null = null;
-  @state() private hasUnsavedFileChanges = false;
   @state() private isOffline = typeof navigator !== 'undefined' ? !navigator.onLine : false;
-
-  // Alignment UI state for Virtual Mic inspector
-  @state() private alignRefGroupId = '';
-  @state() private alignTargetGroupId = '';
-  @state() private alignFreqHz = 80;
-
-  // Counter incremented on store notifications to trigger Lit re-render & viewport sync
-  @state() private storeRevision = 0;
 
   private isSceneModified = false;
   private isLoadingPreset = false;
@@ -109,13 +85,7 @@ export class WebSpeakerSimApp extends LitElement {
   private readonly autosave = new DebouncedAutosave({
     delayMs: 220,
     save: () => {
-      saveWorkspaceSession({
-        activePresetId: this.activePresetId,
-        scene: this.store.scene,
-        colormap: this.store.colormap,
-        layoutMode: this.layoutMode,
-        chartDrawerExpanded: this.chartDrawerExpanded,
-      });
+      saveWorkspaceSession(this.buildWorkspaceSnapshot());
     },
   });
 
@@ -138,11 +108,39 @@ export class WebSpeakerSimApp extends LitElement {
     this.isSceneModified = boot.isSceneModified;
     this.pendingInitialPresetId = boot.pendingInitialPresetId;
     this.pendingBandSelection = boot.pendingBandSelection;
+
+    this.fileController = new ProjectFileController(this, {
+      store: this.store,
+      toast: this.toast,
+      onFlushAutosave: () => this.flushAutosave(),
+      onScheduleAutosave: () => this.scheduleAutosave(),
+      onDirtyChanged: (modifiedScene) => {
+        this.isSceneModified = modifiedScene;
+      },
+      onProjectLoaded: () => {
+        this.presetLoadSeq++;
+        this.pendingInitialPresetId = null;
+        this.pendingBandSelection = null;
+        if (!this.simController) {
+          this.startSimulation();
+        }
+      },
+    });
   }
 
   private readonly handleConnectivityChange = (): void => {
     this.isOffline = typeof navigator !== 'undefined' ? !navigator.onLine : false;
   };
+
+  private buildWorkspaceSnapshot(): Omit<WorkspaceSessionSnapshot, 'version' | 'savedAtIso'> {
+    return {
+      activePresetId: this.activePresetId,
+      scene: this.store.scene,
+      colormap: this.store.colormap,
+      layoutMode: this.layoutMode,
+      chartDrawerExpanded: this.chartDrawerExpanded,
+    };
+  }
 
   private startSimulation(): void {
     if (this.simController || !this.isConnected) return;
@@ -155,10 +153,10 @@ export class WebSpeakerSimApp extends LitElement {
   private async bootInitialPreset(presetId: string): Promise<void> {
     const seq = ++this.presetLoadSeq;
     const bandSelection = this.pendingBandSelection;
-    this.pendingInitialPresetId = null;
-    this.pendingBandSelection = null;
     const loadedScene = await loadDemoPresetScene(presetId);
     if (seq !== this.presetLoadSeq || !this.isConnected) return;
+    this.pendingInitialPresetId = null;
+    this.pendingBandSelection = null;
     const finalScene = bandSelection ? { ...loadedScene, bandSelection } : loadedScene;
     this.isLoadingPreset = true;
     try {
@@ -231,13 +229,12 @@ export class WebSpeakerSimApp extends LitElement {
     }
 
     this.unsubStore = this.store.subscribe((changeKind) => {
-      this.storeRevision++;
       if (changeKind === 'scene' && !this.isLoadingPreset) {
         this.isSceneModified = true;
-        this.hasUnsavedFileChanges = true;
+        this.fileController.markUnsaved();
       }
       if (changeKind === 'colormap' && !this.isLoadingPreset) {
-        this.hasUnsavedFileChanges = true;
+        this.fileController.markUnsaved();
       }
       if (changeKind === 'scene' || changeKind === 'colormap') {
         this.scheduleAutosave();
@@ -245,6 +242,7 @@ export class WebSpeakerSimApp extends LitElement {
       if (changeKind === 'scene') {
         this.syncUrlBar();
       }
+      this.requestUpdate();
     });
 
     if (this.pendingInitialPresetId) {
@@ -261,8 +259,6 @@ export class WebSpeakerSimApp extends LitElement {
         }
       });
     }
-
-    void this.hydrateIndexedDb();
   }
 
   public disconnectedCallback(): void {
@@ -274,9 +270,12 @@ export class WebSpeakerSimApp extends LitElement {
     this.cancelChartPrefetch?.();
     this.cancelChartPrefetch = null;
     this.unsubStore?.();
+    this.unsubStore = null;
     this.unsubSim?.();
+    this.unsubSim = null;
     this.autosave.cancel();
     this.simController?.dispose();
+    this.simController = null;
   }
 
   private handleKeyDown(ev: KeyboardEvent): void {
@@ -284,7 +283,7 @@ export class WebSpeakerSimApp extends LitElement {
       undo: () => this.store.undo(),
       redo: () => this.store.redo(),
       save: () => {
-        void saveProjectFileAction(this.actionHost);
+        void this.fileController.saveProjectFile();
       },
       addPointSource: () => this.store.addPointSource(),
       addSubArray: () => this.store.addSubArray(),
@@ -294,9 +293,7 @@ export class WebSpeakerSimApp extends LitElement {
         this.store.setGroundReflection(!(g?.enabled ?? false));
       },
       setLayoutMode: (m) => this.setLayoutMode(m),
-      openSpeakerLibrary: () => {
-        this.openSpeakerLibrary();
-      },
+      openSpeakerLibrary: () => this.openSpeakerLibrary(),
       openHelp: () => {
         if (this.helpModalOpen) {
           this.helpModalOpen = false;
@@ -305,9 +302,7 @@ export class WebSpeakerSimApp extends LitElement {
         }
       },
       onEscape: () => {
-        if (hasOpenPopover(this.renderRoot)) {
-          return;
-        }
+        if (hasOpenPopover(this.renderRoot)) return;
         if (this.helpModalOpen) {
           this.helpModalOpen = false;
         } else if (this.speakerLibraryOpen) {
@@ -321,34 +316,13 @@ export class WebSpeakerSimApp extends LitElement {
     });
   }
 
-  private async hydrateIndexedDb(): Promise<void> {
-    const [speakers, projects, savedHandle] = await Promise.all([
-      this.repository.listSpeakers(),
-      this.repository.listProjects(),
-      this.repository.loadActiveFileHandle().catch(() => null),
-    ]);
-    if (speakers.length > 0) {
-      this.store.setCustomSpeakers(speakers);
-    }
-    this.savedProjects = projects;
-    if (savedHandle) {
-      this.activeFileHandle = savedHandle;
-    }
-  }
-
   private scheduleAutosave(): void {
     this.autosave.schedule();
   }
 
   private flushAutosave(): void {
     this.autosave.cancel();
-    saveWorkspaceSession({
-      activePresetId: this.activePresetId,
-      scene: this.store.scene,
-      colormap: this.store.colormap,
-      layoutMode: this.layoutMode,
-      chartDrawerExpanded: this.chartDrawerExpanded,
-    });
+    saveWorkspaceSession(this.buildWorkspaceSnapshot());
   }
 
   private syncUrlBar(): void {
@@ -371,9 +345,7 @@ export class WebSpeakerSimApp extends LitElement {
     this.pendingBandSelection = null;
     this.activePresetId = presetId;
     this.isSceneModified = false;
-    this.hasUnsavedFileChanges = false;
-    this.activeFileHandle = null;
-    void this.repository.clearActiveFileHandle().catch(() => {});
+    this.fileController.clearActiveFileHandle();
     const loadedScene = await loadDemoPresetScene(presetId);
     if (seq !== this.presetLoadSeq || !this.isConnected) return;
     this.isLoadingPreset = true;
@@ -390,59 +362,11 @@ export class WebSpeakerSimApp extends LitElement {
     this.toast.show(`Loaded venue preset: ${this.store.scene.name}`);
   }
 
-  private get actionHost(): ProjectActionHost {
-    return {
-      store: this.store,
-      repository: this.repository,
-      toast: this.toast,
-      getActiveFileHandle: () => this.activeFileHandle,
-      setActiveFileHandle: (handle) => {
-        this.activeFileHandle = handle;
-      },
-      markFileSaved: (modifiedScene) => {
-        this.isSceneModified = modifiedScene;
-        this.hasUnsavedFileChanges = false;
-      },
-      setSavedProjects: (projects) => {
-        this.savedProjects = projects;
-      },
-      flushAutosave: () => this.flushAutosave(),
-      scheduleAutosave: () => this.scheduleAutosave(),
-      requestFallbackFileInput: () => {
-        const inp = this.renderRoot.querySelector('#project-file-input') as HTMLInputElement | null;
-        inp?.click();
-      },
-      ensureStartedAfterImport: () => {
-        this.presetLoadSeq++;
-        this.pendingInitialPresetId = null;
-        this.pendingBandSelection = null;
-        if (!this.simController) this.startSimulation();
-      },
-    };
-  }
-
-  private loadSavedProject(proj: SavedProjectRecord): void {
-    this.presetLoadSeq++;
-    this.pendingInitialPresetId = null;
-    this.pendingBandSelection = null;
-    this.activeFileHandle = null;
-    void this.repository.clearActiveFileHandle().catch(() => {});
-    this.store.setColormap(proj.colormap);
-    this.store.replaceProject(proj.scene, true);
-    if (!this.simController) this.startSimulation();
-    this.hasUnsavedFileChanges = false;
-    this.projectsModalOpen = false;
-    this.toast.show(`Loaded "${proj.name}".`);
-  }
-
   protected render() {
-    void this.storeRevision;
-
     return html`
       ${renderAppWorkspace({
         store: this.store,
         snapshot: this.snapshot,
-        storeRevision: this.storeRevision,
         activePresetId: this.activePresetId,
         layoutMode: this.layoutMode,
         chartDrawerExpanded: this.chartDrawerExpanded,
@@ -452,30 +376,24 @@ export class WebSpeakerSimApp extends LitElement {
         wcoInsets: this.shellWindow.wcoInsets,
         updateReady: this.shellWindow.swUpdateReady,
         isSceneModified: this.isSceneModified,
-        activeFileName: this.activeFileHandle?.name ?? '',
-        hasUnsavedFileChanges: this.hasUnsavedFileChanges,
+        activeFileName: this.fileController.activeFileHandle?.name ?? '',
+        hasUnsavedFileChanges: this.fileController.hasUnsavedFileChanges,
         isOffline: this.isOffline,
-        alignUi: {
-          refGroupId: this.alignRefGroupId,
-          targetGroupId: this.alignTargetGroupId,
-          alignFreqHz: this.alignFreqHz,
-          onChange: (patch) => {
-            if (patch.refGroupId !== undefined) this.alignRefGroupId = patch.refGroupId;
-            if (patch.targetGroupId !== undefined) this.alignTargetGroupId = patch.targetGroupId;
-            if (patch.alignFreqHz !== undefined) this.alignFreqHz = patch.alignFreqHz;
-          },
-          onNotify: (msg) => this.toast.show(msg, 'success'),
-        },
         getTopbarElement: () => this.renderRoot.querySelector('wss-topbar') as WssTopbar | null,
         onSelectPreset: (id: string) => void this.handleSelectPreset(id),
         onOpenProjectsModal: () => this.openProjectsModal(),
         onPrefetchProjects: prefetchProjectsModal,
-        onSaveSnapshot: () => void saveCurrentProjectToDbAction(this.actionHost),
-        onSaveProjectFile: () => void saveProjectFileAction(this.actionHost),
-        onExportProjectJson: () => void saveProjectAsAction(this.actionHost),
-        onTriggerImportProjectJson: () => void openProjectPickerAction(this.actionHost),
+        onSaveSnapshot: () => void this.fileController.saveCurrentProjectToDb(),
+        onSaveProjectFile: () => void this.fileController.saveProjectFile(),
+        onExportProjectJson: () => void this.fileController.saveProjectAs(),
+        onTriggerImportProjectJson: () => {
+          const inp = this.renderRoot.querySelector(
+            '#project-file-input',
+          ) as HTMLInputElement | null;
+          void this.fileController.openProjectPickerOrFallback(inp);
+        },
         onImportProjectFile: (file: File | undefined) =>
-          void importProjectFileAction(this.actionHost, file),
+          void this.fileController.importProjectFile(file),
         onOpenSpeakerLibrary: () => this.openSpeakerLibrary(),
         onPrefetchSpeakerLibrary: prefetchSpeakerLibraryModal,
         onSetLayoutMode: (m: ViewportLayoutMode) => this.setLayoutMode(m),
@@ -487,6 +405,7 @@ export class WebSpeakerSimApp extends LitElement {
         onPrefetchCharts: prefetchChartPanel,
         onOpenHelp: () => this.openHelpModal(),
         onRequestLoadDspGroupInspector: () => this.ensureDspGroupInspectorLoaded(),
+        onNotify: (msg: string, variant?: SbusToastVariant) => this.toast.show(msg, variant),
       })}
       ${renderAppModals({
         store: this.store,
@@ -498,24 +417,25 @@ export class WebSpeakerSimApp extends LitElement {
         helpModalLoaded: this.helpModalLoaded,
         helpModalOpen: this.helpModalOpen,
         updateReady: this.shellWindow.swUpdateReady,
-        savedProjects: this.savedProjects,
-        onSaveCustomSpeaker: (spk: SpeakerDefinition) => void this.repository.saveSpeaker(spk),
-        onDeleteCustomSpeaker: (speakerId: string) => void this.repository.deleteSpeaker(speakerId),
+        savedProjects: this.fileController.savedProjects,
+        onSaveCustomSpeaker: (spk: SpeakerDefinition) => this.fileController.saveCustomSpeaker(spk),
+        onDeleteCustomSpeaker: (speakerId: string) =>
+          this.fileController.deleteCustomSpeaker(speakerId),
         onCloseSpeakerLibrary: () => {
           this.speakerLibraryOpen = false;
         },
         onSaveCurrentProject: (name?: string) =>
-          void saveCurrentProjectToDbAction(this.actionHost, name),
+          void this.fileController.saveCurrentProjectToDb(name),
         onResetAutosave: () => {
           clearWorkspaceSession();
           void this.handleSelectPreset('club-cardioid-pa');
           this.projectsModalOpen = false;
         },
-        onLoadProject: (proj: SavedProjectRecord) => this.loadSavedProject(proj),
-        onDeleteProject: async (projectId: string) => {
-          await this.repository.deleteProject(projectId);
-          this.savedProjects = await this.repository.listProjects();
+        onLoadProject: (proj: SavedProjectRecord) => {
+          this.fileController.loadSavedProject(proj);
+          this.projectsModalOpen = false;
         },
+        onDeleteProject: (projectId: string) => this.fileController.deleteProject(projectId),
         onCloseProjectsModal: () => {
           this.projectsModalOpen = false;
         },

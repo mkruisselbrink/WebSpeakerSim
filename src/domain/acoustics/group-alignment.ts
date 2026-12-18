@@ -29,6 +29,66 @@ export interface GroupAlignmentPreview {
   readonly recommendation: TimeAlignmentRecommendation | null;
 }
 
+/** Concrete DSP delay/polarity patch derived from a `GroupAlignmentPreview`. */
+export interface AlignmentPatchPlan {
+  readonly alreadyAligned: boolean;
+  readonly recommendedTargetDelayMs: number;
+  readonly delayAdjustmentMs: number;
+  readonly refGroupId: string;
+  readonly refDelayPatchMs: number | null;
+  readonly targetGroupId: string;
+  readonly targetDelayMs: number;
+  readonly targetInvertPolarity: boolean;
+  readonly summaryMessage: string;
+}
+
+/** Computes an idempotent delay/polarity patch plan and summary message from an alignment preview. */
+export function planAlignmentPatch(
+  preview: GroupAlignmentPreview,
+  micName: string,
+): AlignmentPatchPlan | null {
+  const { refGroup, targetGroup, recommendation: rec } = preview;
+  if (!rec || !refGroup || !targetGroup) return null;
+
+  const recommendedTargetDelayMs =
+    rec.recommendedDeltaDelayMs >= 0 ? Math.round(rec.recommendedDeltaDelayMs * 100) / 100 : 0;
+  const delayAdjustmentMs = recommendedTargetDelayMs - targetGroup.dsp.delayMs;
+  const alreadyAligned =
+    rec.recommendedDeltaDelayMs >= 0 &&
+    Math.abs(delayAdjustmentMs) < 0.05 &&
+    targetGroup.dsp.invertPolarity === rec.recommendedInvertPolarity;
+
+  if (rec.recommendedDeltaDelayMs >= 0) {
+    return {
+      alreadyAligned,
+      recommendedTargetDelayMs,
+      delayAdjustmentMs,
+      refGroupId: refGroup.id,
+      refDelayPatchMs: null,
+      targetGroupId: targetGroup.id,
+      targetDelayMs: recommendedTargetDelayMs,
+      targetInvertPolarity: rec.recommendedInvertPolarity,
+      summaryMessage: `Aligned "${targetGroup.name}" to "${refGroup.name}" at ${micName}: ${recommendedTargetDelayMs.toFixed(2)} ms${
+        rec.recommendedInvertPolarity ? ' (Ø Inv)' : ''
+      }`,
+    };
+  }
+
+  const extraRefDelay =
+    Math.round((refGroup.dsp.delayMs + Math.abs(rec.recommendedDeltaDelayMs)) * 100) / 100;
+  return {
+    alreadyAligned: false,
+    recommendedTargetDelayMs,
+    delayAdjustmentMs,
+    refGroupId: refGroup.id,
+    refDelayPatchMs: extraRefDelay,
+    targetGroupId: targetGroup.id,
+    targetDelayMs: 0,
+    targetInvertPolarity: rec.recommendedInvertPolarity,
+    summaryMessage: `Delayed closer group "${refGroup.name}" to ${extraRefDelay.toFixed(2)} ms to match "${targetGroup.name}" at ${micName}`,
+  };
+}
+
 /** Computes a time and polarity alignment preview between two DSP groups at `micPosition` and `alignFreqHz`. */
 export function computeGroupAlignmentPreview(
   scene: ProjectScene,

@@ -15,7 +15,8 @@ import {
   type EqBandDragDetail,
   type MagnitudeSpanMode,
 } from 'stagebus/charts';
-import { css, html, nothing, type TemplateResult } from 'lit';
+import { StoreSubscriptionController } from 'stagebus/ui/controllers';
+import { css, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { ProjectStore } from '../../state/project-store.js';
 import type { DspGroup } from '../../domain/scene/project-types.js';
@@ -168,41 +169,22 @@ export class WssChartPanel extends SbusChartPanelBase {
   @property({ attribute: false })
   public snapshot: SimulationSnapshot | null = null;
 
-  @property({ type: Number })
-  public revision = 0;
-
   @state()
   public plotType: SimPlotType = 'magnitude';
 
   @state()
   private magSpanMode: MagnitudeSpanMode = 'auto-60';
 
-  private subscribedStore: ProjectStore | null = null;
-  private unsubscribeStore: (() => void) | null = null;
+  protected readonly storeSub = new StoreSubscriptionController(this, null);
 
-  public disconnectedCallback(): void {
-    super.disconnectedCallback();
-    if (this.unsubscribeStore) {
-      this.unsubscribeStore();
-      this.unsubscribeStore = null;
-      this.subscribedStore = null;
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has('store')) {
+      this.storeSub.setSource(this.store ?? null);
     }
   }
 
   protected updated(changed: Map<string, unknown>): void {
-    if (this.store !== this.subscribedStore) {
-      if (this.unsubscribeStore) {
-        this.unsubscribeStore();
-        this.unsubscribeStore = null;
-      }
-      this.subscribedStore = this.store ?? null;
-      if (this.subscribedStore) {
-        this.unsubscribeStore = this.subscribedStore.subscribe(() => {
-          this.requestUpdate();
-          this.requestChartRepaint();
-        });
-      }
-    }
+    this.requestChartRepaint();
     super.updated(changed);
   }
 

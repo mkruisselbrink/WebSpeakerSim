@@ -28,8 +28,36 @@ import {
   renderWssAppMarkSvg,
 } from './wss-icons.js';
 
-/** Callbacks and window-chrome state consumed by `renderTopbar`. */
-export interface TopbarRenderCallbacks {
+/** Custom event payload map dispatched by `<wss-topbar>`. */
+export interface WssTopbarEventMap {
+  readonly 'select-preset': { readonly presetId: string };
+  readonly 'open-projects': undefined;
+  readonly 'save-snapshot': undefined;
+  readonly 'save-project-file': undefined;
+  readonly 'export-project-json': undefined;
+  readonly 'import-project-json': undefined;
+  readonly 'open-speaker-library': undefined;
+  readonly 'prefetch-speaker-library': undefined;
+  readonly 'prefetch-projects': undefined;
+  readonly 'set-layout-mode': { readonly mode: ViewportLayoutMode };
+  readonly 'toggle-chart-drawer': undefined;
+  readonly 'prefetch-charts': undefined;
+  readonly 'open-help': undefined;
+}
+
+/** Typed custom-event dispatcher passed from `<wss-topbar>` to view templates. */
+export type TopbarEmitFn = <K extends keyof WssTopbarEventMap>(
+  name: K,
+  ...args: WssTopbarEventMap[K] extends undefined ? [] : [detail: WssTopbarEventMap[K]]
+) => void;
+
+/** Single props object consumed by `renderTopbar`. */
+export interface TopbarRenderProps {
+  readonly store: ProjectStore;
+  readonly snapshot: SimulationSnapshot | null;
+  readonly activePresetId: string;
+  readonly layoutMode: ViewportLayoutMode;
+  readonly chartDrawerExpanded: boolean;
   readonly wcoVisible?: boolean;
   readonly wcoInsets?: WcoSafeInsets;
   readonly updateReady?: boolean;
@@ -38,30 +66,12 @@ export interface TopbarRenderCallbacks {
   readonly hasUnsavedFileChanges?: boolean;
   readonly isOffline?: boolean;
   readonly popoverRoot?: PopoverParentRootLike;
-  readonly onSelectPreset: (presetId: string) => void;
-  readonly onOpenProjectsModal: () => void;
-  readonly onPrefetchProjects?: () => void;
-  readonly onSaveSnapshot?: () => void;
-  readonly onSaveProjectFile?: () => void;
-  readonly onExportProjectJson: () => void;
-  readonly onTriggerImportProjectJson: () => void;
-  readonly onOpenSpeakerLibrary: () => void;
-  readonly onPrefetchSpeakerLibrary?: () => void;
-  readonly onSetLayoutMode: (mode: ViewportLayoutMode) => void;
-  readonly onToggleChartDrawer: () => void;
-  readonly onPrefetchCharts?: () => void;
-  readonly onOpenHelp: () => void;
+  readonly onEmit: TopbarEmitFn;
 }
 
 /** Renders the 3-zone top toolbar and its anchored scene and heatmap popovers. */
-export function renderTopbar(
-  store: ProjectStore,
-  snapshot: SimulationSnapshot | null,
-  activePresetId: string,
-  layoutMode: ViewportLayoutMode,
-  chartDrawerExpanded: boolean,
-  cb: TopbarRenderCallbacks,
-): TemplateResult {
+export function renderTopbar(props: TopbarRenderProps): TemplateResult {
+  const { store, snapshot, activePresetId, layoutMode, chartDrawerExpanded } = props;
   const scene = store.scene;
   const cmap = store.colormap;
   const stats = snapshot?.planGrid?.stats;
@@ -75,8 +85,8 @@ export function renderTopbar(
     cmap.isolineStepDb > 0 ? `${rangeShort} · ${cmap.isolineStepDb}dB` : rangeShort;
 
   const wcoStyle =
-    cb.wcoVisible && cb.wcoInsets
-      ? `--sbus-wco-left:${cb.wcoInsets.left}px;--sbus-wco-right:${cb.wcoInsets.right}px;--sbus-wco-top:${cb.wcoInsets.top}px;--sbus-wco-height:${cb.wcoInsets.height}px`
+    props.wcoVisible && props.wcoInsets
+      ? `--sbus-wco-left:${props.wcoInsets.left}px;--sbus-wco-right:${props.wcoInsets.right}px;--sbus-wco-top:${props.wcoInsets.top}px;--sbus-wco-height:${props.wcoInsets.height}px`
       : '';
 
   return html`
@@ -86,7 +96,7 @@ export function renderTopbar(
       aria-label="WebSpeakerSim Workspace Toolbar"
       data-testid="app-topbar"
       data-doc-region="topbar"
-      data-wco-visible=${String(Boolean(cb.wcoVisible))}
+      data-wco-visible=${String(Boolean(props.wcoVisible))}
       style=${wcoStyle || nothing}
     >
       <div class="sbus-topbar-track">
@@ -109,7 +119,7 @@ export function renderTopbar(
             <span class="sbus-pill-k sbus-hide-below-medium">Scene</span>
             <span class="sbus-pill-val">${scene.name}</span>
             ${
-              cb.isSceneModified
+              props.isSceneModified
                 ? html`<span
                     class="wss-edited-badge sbus-hide-below-medium"
                     title="Modified scene (autosaved to local browser session)"
@@ -123,18 +133,18 @@ export function renderTopbar(
 
           ${renderScenePopover({
             activePresetId,
-            isSceneModified: cb.isSceneModified,
-            activeFileName: cb.activeFileName,
-            hasUnsavedFileChanges: cb.hasUnsavedFileChanges,
-            isOffline: cb.isOffline,
-            popoverRoot: cb.popoverRoot,
-            onSelectPreset: cb.onSelectPreset,
-            onOpenProjectsModal: cb.onOpenProjectsModal,
-            onPrefetchProjects: cb.onPrefetchProjects,
-            onSaveSnapshot: cb.onSaveSnapshot,
-            onSaveProjectFile: cb.onSaveProjectFile,
-            onTriggerImportProjectJson: cb.onTriggerImportProjectJson,
-            onExportProjectJson: cb.onExportProjectJson,
+            isSceneModified: props.isSceneModified,
+            activeFileName: props.activeFileName,
+            hasUnsavedFileChanges: props.hasUnsavedFileChanges,
+            isOffline: props.isOffline,
+            popoverRoot: props.popoverRoot,
+            onSelectPreset: (presetId) => props.onEmit('select-preset', { presetId }),
+            onOpenProjectsModal: () => props.onEmit('open-projects'),
+            onPrefetchProjects: () => props.onEmit('prefetch-projects'),
+            onSaveSnapshot: () => props.onEmit('save-snapshot'),
+            onSaveProjectFile: () => props.onEmit('save-project-file'),
+            onTriggerImportProjectJson: () => props.onEmit('import-project-json'),
+            onExportProjectJson: () => props.onEmit('export-project-json'),
           })}
 
           <div class="sbus-segmented" role="group" aria-label="Edit History">
@@ -233,7 +243,7 @@ export function renderTopbar(
           ${renderHeatmapPopover({
             store,
             computeTimeMs: snapshot?.computeTimeMs ?? 0,
-            popoverRoot: cb.popoverRoot,
+            popoverRoot: props.popoverRoot,
           })}
 
           <div
@@ -298,9 +308,9 @@ export function renderTopbar(
             data-testid="btn-speaker-library"
             aria-label="Speakers"
             title="Open Loudspeaker Library, Spec Builder & .gll/.clf/.frd Importer (L)"
-            @pointerenter=${() => cb.onPrefetchSpeakerLibrary?.()}
-            @focusin=${() => cb.onPrefetchSpeakerLibrary?.()}
-            @click=${cb.onOpenSpeakerLibrary}
+            @pointerenter=${() => props.onEmit('prefetch-speaker-library')}
+            @focusin=${() => props.onEmit('prefetch-speaker-library')}
+            @click=${() => props.onEmit('open-speaker-library')}
           >
             ${renderSpeakerCabinetIconSvg()}
             <span class="sbus-hide-below-medium">Speakers</span>
@@ -312,7 +322,7 @@ export function renderTopbar(
               class="sbus-seg-btn"
               data-testid="layout-split"
               aria-pressed=${String(layoutMode === 'split')}
-              @click=${() => cb.onSetLayoutMode('split')}
+              @click=${() => props.onEmit('set-layout-mode', { mode: 'split' })}
             >
               Split
             </button>
@@ -321,7 +331,7 @@ export function renderTopbar(
               class="sbus-seg-btn"
               data-testid="layout-plan"
               aria-pressed=${String(layoutMode === 'plan')}
-              @click=${() => cb.onSetLayoutMode('plan')}
+              @click=${() => props.onEmit('set-layout-mode', { mode: 'plan' })}
             >
               Plan
             </button>
@@ -330,7 +340,7 @@ export function renderTopbar(
               class="sbus-seg-btn"
               data-testid="layout-section"
               aria-pressed=${String(layoutMode === 'section')}
-              @click=${() => cb.onSetLayoutMode('section')}
+              @click=${() => props.onEmit('set-layout-mode', { mode: 'section' })}
             >
               Section
             </button>
@@ -342,9 +352,9 @@ export function renderTopbar(
             data-testid="btn-toggle-charts"
             aria-pressed=${String(chartDrawerExpanded)}
             title="Toggle Frequency Response & Histogram Drawer"
-            @pointerenter=${() => cb.onPrefetchCharts?.()}
-            @focusin=${() => cb.onPrefetchCharts?.()}
-            @click=${cb.onToggleChartDrawer}
+            @pointerenter=${() => props.onEmit('prefetch-charts')}
+            @focusin=${() => props.onEmit('prefetch-charts')}
+            @click=${() => props.onEmit('toggle-chart-drawer')}
           >
             Charts
           </button>
@@ -353,22 +363,22 @@ export function renderTopbar(
             type="button"
             class="sbus-tb-pill sbus-tb-icon-btn"
             data-testid="btn-help"
-            data-update-ready=${String(Boolean(cb.updateReady))}
+            data-update-ready=${String(Boolean(props.updateReady))}
             aria-label=${
-              cb.updateReady
+              props.updateReady
                 ? 'Help, Keyboard Shortcuts and App Update Ready'
                 : 'Help, Keyboard Shortcuts and User Guide'
             }
             title=${
-              cb.updateReady
+              props.updateReady
                 ? 'Update Ready — Open Help, Shortcuts & Apply Update (?)'
                 : 'Help, Keyboard Shortcuts, User Guide & Report Issue (?)'
             }
-            @click=${cb.onOpenHelp}
+            @click=${() => props.onEmit('open-help')}
           >
             ${renderHelpQuestionSvg()}
             ${
-              cb.updateReady
+              props.updateReady
                 ? html`<span class="sbus-update-dot" aria-hidden="true"></span>`
                 : nothing
             }

@@ -12,13 +12,29 @@ import { toggleAnchoredPopover } from 'stagebus/ui/popover';
 import { sbusControlsCss, sbusPanelsCss, sbusTokensCss, sbusTopbarCss } from 'stagebus/ui/styles';
 import { LitElement, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import type { SimulationSnapshot } from '../../sim/sim-controller.js';
 import type { ProjectStore } from '../../state/project-store.js';
 import type { ViewportLayoutMode } from '../../state/url-state.js';
-import type { SimulationSnapshot } from '../../sim/sim-controller.js';
-import { renderTopbar } from './topbar-view.js';
+import { renderTopbar, type WssTopbarEventMap } from './topbar-view.js';
 
+/**
+ * Top application toolbar custom element with responsive controls and anchored popovers.
+ *
+ * @fires select-preset - Fired when the user picks a venue preset (`detail: { presetId }`).
+ * @fires open-projects - Fired when the user opens the saved-projects modal.
+ * @fires save-snapshot - Fired when the user saves a local snapshot.
+ * @fires save-project-file - Fired when the user saves directly to an open `.wss-project.json` handle.
+ * @fires export-project-json - Fired when the user exports / saves a project JSON file copy.
+ * @fires import-project-json - Fired when the user opens/imports a project JSON file.
+ * @fires open-speaker-library - Fired when the user opens the Speaker Library modal.
+ * @fires prefetch-speaker-library - Fired on pointer/focus intent over the Speaker Library button.
+ * @fires prefetch-projects - Fired on pointer/focus intent over the Saved Projects button.
+ * @fires set-layout-mode - Fired when switching viewport layout (`detail: { mode }`).
+ * @fires toggle-chart-drawer - Fired when toggling the bottom chart drawer.
+ * @fires prefetch-charts - Fired on pointer/focus intent over the Charts button.
+ * @fires open-help - Fired when opening the Help & Shortcuts modal.
+ */
 @customElement('wss-topbar')
-/** Top application toolbar custom element with responsive controls and anchored popovers. */
 export class WssTopbar extends LitElement {
   static styles = [
     sbusTokensCss,
@@ -206,22 +222,20 @@ export class WssTopbar extends LitElement {
   @property({ type: Boolean }) public hasUnsavedFileChanges = false;
   @property({ type: Boolean }) public isOffline = false;
 
-  @property({ attribute: false }) public onSelectPreset: (presetId: string) => void = () => {};
-  @property({ attribute: false }) public onOpenProjectsModal: () => void = () => {};
-  @property({ attribute: false }) public onPrefetchProjects?: () => void;
-  @property({ attribute: false }) public onSaveSnapshot?: () => void;
-  @property({ attribute: false }) public onSaveProjectFile?: () => void;
-  @property({ attribute: false }) public onExportProjectJson: () => void = () => {};
-  @property({ attribute: false }) public onTriggerImportProjectJson: () => void = () => {};
-  @property({ attribute: false }) public onOpenSpeakerLibrary: () => void = () => {};
-  @property({ attribute: false }) public onPrefetchSpeakerLibrary?: () => void;
-  @property({ attribute: false }) public onSetLayoutMode: (mode: ViewportLayoutMode) => void =
-    () => {};
-  @property({ attribute: false }) public onToggleChartDrawer: () => void = () => {};
-  @property({ attribute: false }) public onPrefetchCharts?: () => void;
-  @property({ attribute: false }) public onOpenHelp: () => void = () => {};
-
   protected readonly storeSub = new StoreSubscriptionController(this, null);
+
+  private readonly emitEvent = <K extends keyof WssTopbarEventMap>(
+    name: K,
+    ...args: WssTopbarEventMap[K] extends undefined ? [] : [detail: WssTopbarEventMap[K]]
+  ): void => {
+    this.dispatchEvent(
+      new CustomEvent(name, {
+        detail: args[0],
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  };
 
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has('store')) {
@@ -243,36 +257,22 @@ export class WssTopbar extends LitElement {
 
   protected render() {
     if (!this.store) return nothing;
-    return renderTopbar(
-      this.store,
-      this.snapshot,
-      this.activePresetId,
-      this.layoutMode,
-      this.chartDrawerExpanded,
-      {
-        wcoVisible: this.wcoVisible,
-        wcoInsets: this.wcoInsets,
-        updateReady: this.updateReady,
-        isSceneModified: this.isSceneModified,
-        activeFileName: this.activeFileName || undefined,
-        hasUnsavedFileChanges: this.hasUnsavedFileChanges,
-        isOffline: this.isOffline,
-        popoverRoot: this.renderRoot,
-        onSelectPreset: this.onSelectPreset,
-        onOpenProjectsModal: this.onOpenProjectsModal,
-        onPrefetchProjects: this.onPrefetchProjects,
-        onSaveSnapshot: this.onSaveSnapshot,
-        onSaveProjectFile: this.onSaveProjectFile,
-        onExportProjectJson: this.onExportProjectJson,
-        onTriggerImportProjectJson: this.onTriggerImportProjectJson,
-        onOpenSpeakerLibrary: this.onOpenSpeakerLibrary,
-        onPrefetchSpeakerLibrary: this.onPrefetchSpeakerLibrary,
-        onSetLayoutMode: this.onSetLayoutMode,
-        onToggleChartDrawer: this.onToggleChartDrawer,
-        onPrefetchCharts: this.onPrefetchCharts,
-        onOpenHelp: this.onOpenHelp,
-      },
-    );
+    return renderTopbar({
+      store: this.store,
+      snapshot: this.snapshot,
+      activePresetId: this.activePresetId,
+      layoutMode: this.layoutMode,
+      chartDrawerExpanded: this.chartDrawerExpanded,
+      wcoVisible: this.wcoVisible,
+      wcoInsets: this.wcoInsets,
+      updateReady: this.updateReady,
+      isSceneModified: this.isSceneModified,
+      activeFileName: this.activeFileName || undefined,
+      hasUnsavedFileChanges: this.hasUnsavedFileChanges,
+      isOffline: this.isOffline,
+      popoverRoot: this.renderRoot,
+      onEmit: this.emitEvent,
+    });
   }
 }
 
