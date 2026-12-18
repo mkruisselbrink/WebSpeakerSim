@@ -10,8 +10,6 @@ import type { SpeakerDefinition } from '../../../domain/speaker/speaker-schema.j
 import { parseClfText } from './clf-importer.js';
 import { buildSpeakerFromFrdText, type FrdImportOptions } from './frd-importer.js';
 
-export type { FrdImportOptions };
-
 /**
  * Dispatches a loudspeaker file (`ArrayBuffer`) by extension or header magic into
  * one or more `SpeakerDefinition` models.

@@ -12,10 +12,8 @@ import {
   writeStorageJson,
 } from 'stagebus/state';
 import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from '../domain/acoustics/colormap.js';
-import type { ProjectScene } from '../domain/scene/project-types.js';
-import type { ViewportLayoutMode } from './url-state.js';
+import type { ProjectScene, ViewportLayoutMode } from '../domain/scene/project-types.js';
 
-export type { StorageLike };
 /** LocalStorage key for the serialized WebSpeakerSim workspace session snapshot. */
 export const WORKSPACE_STORAGE_KEY = 'wss.workspace.v1';
 

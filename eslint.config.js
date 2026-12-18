@@ -7,116 +7,99 @@ import globals from 'globals';
 import { createSbusEslintConfig } from 'stagebus/eslint';
 import tseslint from 'typescript-eslint';
 
-const GLOBAL_BARREL_PATHS = [
+const GLOBAL_BARREL_BANS = [
   {
-    name: 'stagebus/ui',
+    pattern: 'stagebus/ui',
     message:
       'Import leaf subpaths (stagebus/ui/*, stagebus/define/*, stagebus/utils) instead of stagebus/ui.',
   },
   {
-    name: 'stagebus/audio-ui',
+    pattern: 'stagebus/audio-ui',
     message:
       'Import leaf subpaths (stagebus/audio-ui/*, stagebus/define/*) instead of stagebus/audio-ui.',
   },
   {
-    name: 'stagebus/contracts',
+    pattern: 'stagebus/contracts',
     message: 'Import leaf subpaths (stagebus/contracts/wss*) instead of stagebus/contracts.',
   },
 ];
 
-const PURE_DOMAIN_UI_BANS = [
+const PURE_UI_PACKAGE_BANS = [
+  ...GLOBAL_BARREL_BANS,
   {
-    group: ['lit', 'lit/*'],
+    pattern: 'lit',
     message: 'Pure domain/sim/state/persistence modules must not import lit.',
   },
   {
-    group: [
-      'stagebus/define*',
-      'stagebus/ui*',
-      'stagebus/audio-ui*',
-      'stagebus/charts',
-      'stagebus/canvas',
-    ],
+    pattern: 'lit/*',
+    message: 'Pure domain/sim/state/persistence modules must not import lit.',
+  },
+  {
+    pattern: 'stagebus/define*',
+    message:
+      'Pure domain/sim/state/persistence modules must not import UI, chart, or canvas subpaths.',
+  },
+  {
+    pattern: 'stagebus/ui*',
+    message:
+      'Pure domain/sim/state/persistence modules must not import UI, chart, or canvas subpaths.',
+  },
+  {
+    pattern: 'stagebus/audio-ui*',
+    message:
+      'Pure domain/sim/state/persistence modules must not import UI, chart, or canvas subpaths.',
+  },
+  {
+    pattern: 'stagebus/charts*',
+    message:
+      'Pure domain/sim/state/persistence modules must not import UI, chart, or canvas subpaths.',
+  },
+  {
+    pattern: 'stagebus/canvas*',
     message:
       'Pure domain/sim/state/persistence modules must not import UI, chart, or canvas subpaths.',
   },
 ];
 
-const WORKER_AND_DOMAIN_RUNTIME_BANS = [
-  ...PURE_DOMAIN_UI_BANS,
+const WORKER_AND_DOMAIN_PACKAGE_BANS = [
+  ...PURE_UI_PACKAGE_BANS,
   {
-    group: ['stagebus/pwa*', 'stagebus/state', 'stagebus/doc-tools'],
+    pattern: 'stagebus/pwa*',
+    message: 'Domain/sim/preset modules must not import PWA, reactive state, or doc-tools.',
+  },
+  {
+    pattern: 'stagebus/state*',
+    message: 'Domain/sim/preset modules must not import PWA, reactive state, or doc-tools.',
+  },
+  {
+    pattern: 'stagebus/doc-tools*',
     message: 'Domain/sim/preset modules must not import PWA, reactive state, or doc-tools.',
   },
 ];
 
-const FEATURE_NAMES = [
-  'topbar',
-  'viewport',
-  'charts',
-  'sidebar',
-  'inspectors',
-  'speaker-library',
-  'projects',
-];
-
-const LAZY_FEATURE_STATIC_BANS = [
+const LAZY_FEATURE_RESOLVED_BANS = [
   {
-    group: [
-      '**/dsp-group-inspector',
-      '**/dsp-group-inspector.js',
-      '**/speaker-library-modal',
-      '**/speaker-library-modal.js',
-      '**/projects-modal',
-      '**/projects-modal.js',
-      '**/chart-panel',
-      '**/chart-panel.js',
-    ],
+    prefix: 'src/features/inspectors/dsp-group/dsp-group-inspector',
+    message: 'Lazy features must only be loaded dynamically via app/lazy-features.ts.',
+  },
+  {
+    prefix: 'src/features/speaker-library/speaker-library-modal',
+    message: 'Lazy features must only be loaded dynamically via app/lazy-features.ts.',
+  },
+  {
+    prefix: 'src/features/projects/projects-modal',
+    message: 'Lazy features must only be loaded dynamically via app/lazy-features.ts.',
+  },
+  {
+    prefix: 'src/features/charts/chart-panel',
     message: 'Lazy features must only be loaded dynamically via app/lazy-features.ts.',
   },
 ];
 
-function makeFeatureIsolationConfig(feature) {
-  const siblingGroups = FEATURE_NAMES.filter((f) => f !== feature).flatMap((other) => [
-    `../${other}/**`,
-    `../../${other}/**`,
-    `../../../${other}/**`,
-    `**/${other}/**`,
-  ]);
-  const patterns = [
-    ...LAZY_FEATURE_STATIC_BANS,
-    { group: ['**/app/**'], message: `Feature '${feature}' must not import from app/.` },
-    {
-      group: siblingGroups,
-      message: `Feature '${feature}' must not import across sibling features/* boundaries.`,
-    },
-  ];
-  if (feature !== 'topbar') {
-    patterns.push({
-      group: ['**/presets/**'],
-      message: `Feature '${feature}' must not import presets/ directly (only app/ and topbar/ metadata).`,
-    });
-  }
-  return {
-    files: [`src/features/${feature}/**/*.ts`],
-    ignores: ['**/*.test.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            ...GLOBAL_BARREL_PATHS,
-            {
-              name: 'stagebus/define/sbus-help-modal',
-              message: 'sbus-help-modal must only be loaded dynamically via app/lazy-features.ts.',
-            },
-          ],
-          patterns,
-        },
-      ],
-    },
-  };
-}
+const LAZY_HELP_MODAL_PACKAGE_BAN = {
+  pattern: 'stagebus/define/sbus-help-modal',
+  message: 'sbus-help-modal must only be loaded dynamically via app/lazy-features.ts.',
+};
 
 export default createSbusEslintConfig({
   js,
@@ -135,249 +118,400 @@ export default createSbusEslintConfig({
   docCommentFiles: ['main.ts', 'src/**/*.ts'],
   consistentTypeImports: 'error',
   maxLines: 'error',
-  extraConfigs: [
-    // Global non-test fallback: prevent barrel imports from stagebus/ui, stagebus/audio-ui, stagebus/contracts
+  boundaries: [
+    // Global barrel bans across all source and test files
     {
-      files: ['src/**/*.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            paths: GLOBAL_BARREL_PATHS,
-          },
-        ],
-      },
+      from: ['main.ts', 'src/', 'tests/'],
+      disallowPackages: GLOBAL_BARREL_BANS,
     },
     // DAG: domain/ (pure, zero-DOM, worker-safe)
     {
-      files: ['src/domain/**/*.ts'],
-      ignores: ['**/*.test.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            paths: GLOBAL_BARREL_PATHS,
-            patterns: [
-              ...WORKER_AND_DOMAIN_RUNTIME_BANS,
-              {
-                group: [
-                  '**/sim/**',
-                  '**/state/**',
-                  '**/persistence/**',
-                  '**/presets/**',
-                  '**/features/**',
-                  '**/app/**',
-                  '**/shared/**',
-                ],
-                message:
-                  'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
-              },
-            ],
-          },
-        ],
-      },
+      from: ['src/domain/'],
+      exceptFrom: ['**/*.test.ts'],
+      disallowPackages: WORKER_AND_DOMAIN_PACKAGE_BANS,
+      disallowResolved: [
+        {
+          prefix: 'src/sim/',
+          message:
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
+        },
+        {
+          prefix: 'src/state/',
+          message:
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
+        },
+        {
+          prefix: 'src/persistence/',
+          message:
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
+        },
+        {
+          prefix: 'src/presets/',
+          message:
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
+        },
+        {
+          prefix: 'src/features/',
+          message:
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
+        },
+        {
+          prefix: 'src/app/',
+          message:
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
+        },
+        {
+          prefix: 'src/shared/',
+          message:
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
+        },
+      ],
     },
     // DAG: presets/ (pure scene factories)
     {
-      files: ['src/presets/**/*.ts'],
-      ignores: ['**/*.test.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            paths: GLOBAL_BARREL_PATHS,
-            patterns: [
-              ...WORKER_AND_DOMAIN_RUNTIME_BANS,
-              {
-                group: [
-                  '**/sim/**',
-                  '**/state/**',
-                  '**/persistence/**',
-                  '**/features/**',
-                  '**/app/**',
-                  '**/shared/**',
-                ],
-                message: 'presets/ must only depend on domain/ and stagebus acoustic/dsp defaults.',
-              },
-            ],
-          },
-        ],
-      },
+      from: ['src/presets/'],
+      exceptFrom: ['**/*.test.ts'],
+      disallowPackages: WORKER_AND_DOMAIN_PACKAGE_BANS,
+      disallowResolved: [
+        {
+          prefix: 'src/sim/',
+          message: 'presets/ must only depend on domain/ and stagebus acoustic/dsp defaults.',
+        },
+        {
+          prefix: 'src/state/',
+          message: 'presets/ must only depend on domain/ and stagebus acoustic/dsp defaults.',
+        },
+        {
+          prefix: 'src/persistence/',
+          message: 'presets/ must only depend on domain/ and stagebus acoustic/dsp defaults.',
+        },
+        {
+          prefix: 'src/features/',
+          message: 'presets/ must only depend on domain/ and stagebus acoustic/dsp defaults.',
+        },
+        {
+          prefix: 'src/app/',
+          message: 'presets/ must only depend on domain/ and stagebus acoustic/dsp defaults.',
+        },
+        {
+          prefix: 'src/shared/',
+          message: 'presets/ must only depend on domain/ and stagebus acoustic/dsp defaults.',
+        },
+      ],
     },
     // DAG: sim/worker/ (pure worker solvers)
     {
-      files: ['src/sim/worker/**/*.ts'],
-      ignores: ['**/*.test.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            paths: GLOBAL_BARREL_PATHS,
-            patterns: [
-              ...WORKER_AND_DOMAIN_RUNTIME_BANS,
-              {
-                group: [
-                  '**/sim-controller*',
-                  '**/state/**',
-                  '**/persistence/**',
-                  '**/presets/**',
-                  '**/features/**',
-                  '**/app/**',
-                  '**/shared/**',
-                ],
-                message: 'sim/worker/ must only depend on domain/ and stagebus dsp/acoustics.',
-              },
-            ],
-          },
-        ],
-      },
+      from: ['src/sim/worker/'],
+      exceptFrom: ['**/*.test.ts'],
+      disallowPackages: WORKER_AND_DOMAIN_PACKAGE_BANS,
+      disallowResolved: [
+        {
+          prefix: 'src/sim/*.{ts,js,mjs}',
+          message: 'sim/worker/ must only depend on domain/ and stagebus dsp/acoustics.',
+        },
+        {
+          prefix: 'src/state/',
+          message: 'sim/worker/ must only depend on domain/ and stagebus dsp/acoustics.',
+        },
+        {
+          prefix: 'src/persistence/',
+          message: 'sim/worker/ must only depend on domain/ and stagebus dsp/acoustics.',
+        },
+        {
+          prefix: 'src/presets/',
+          message: 'sim/worker/ must only depend on domain/ and stagebus dsp/acoustics.',
+        },
+        {
+          prefix: 'src/features/',
+          message: 'sim/worker/ must only depend on domain/ and stagebus dsp/acoustics.',
+        },
+        {
+          prefix: 'src/app/',
+          message: 'sim/worker/ must only depend on domain/ and stagebus dsp/acoustics.',
+        },
+        {
+          prefix: 'src/shared/',
+          message: 'sim/worker/ must only depend on domain/ and stagebus dsp/acoustics.',
+        },
+      ],
     },
-    // DAG: sim/sim-controller.ts
+    // DAG: sim/*.ts (main-thread simulation orchestration)
+    {
+      from: ['src/sim/'],
+      exceptFrom: ['src/sim/worker/', '**/*.test.ts'],
+      disallowPackages: WORKER_AND_DOMAIN_PACKAGE_BANS,
+      disallowResolved: [
+        {
+          prefix: 'src/state/',
+          message:
+            'sim/ must not depend on state/, persistence/, presets/, features/, app/, or shared/.',
+        },
+        {
+          prefix: 'src/persistence/',
+          message:
+            'sim/ must not depend on state/, persistence/, presets/, features/, app/, or shared/.',
+        },
+        {
+          prefix: 'src/presets/',
+          message:
+            'sim/ must not depend on state/, persistence/, presets/, features/, app/, or shared/.',
+        },
+        {
+          prefix: 'src/features/',
+          message:
+            'sim/ must not depend on state/, persistence/, presets/, features/, app/, or shared/.',
+        },
+        {
+          prefix: 'src/app/',
+          message:
+            'sim/ must not depend on state/, persistence/, presets/, features/, app/, or shared/.',
+        },
+        {
+          prefix: 'src/shared/',
+          message:
+            'sim/ must not depend on state/, persistence/, presets/, features/, app/, or shared/.',
+        },
+        {
+          prefix: 'src/sim/worker/summation-solver',
+          message: 'sim/ must not import worker solver internals directly.',
+        },
+        {
+          prefix: 'src/sim/worker/virtual-mic-solver',
+          message: 'sim/ must not import worker solver internals directly.',
+        },
+        {
+          prefix: 'src/sim/worker/sim.worker',
+          message: 'sim/ must not statically import sim.worker.',
+        },
+      ],
+    },
+    {
+      from: ['src/sim/'],
+      exceptFrom: ['src/sim/worker/', 'src/sim/sim-controller.ts', '**/*.test.ts'],
+      disallowResolved: [
+        {
+          prefix: 'src/sim/worker/',
+          message: 'Only sim-controller.ts may dynamically load sim/worker/sim-worker-core.',
+        },
+      ],
+    },
+    // DAG: state/
+    {
+      from: ['src/state/'],
+      exceptFrom: ['**/*.test.ts'],
+      disallowPackages: PURE_UI_PACKAGE_BANS,
+      disallowResolved: [
+        { prefix: 'src/sim/', message: 'state/ must only depend on domain/ and stagebus/state.' },
+        {
+          prefix: 'src/persistence/',
+          message: 'state/ must only depend on domain/ and stagebus/state.',
+        },
+        {
+          prefix: 'src/presets/',
+          message: 'state/ must only depend on domain/ and stagebus/state.',
+        },
+        {
+          prefix: 'src/features/',
+          message: 'state/ must only depend on domain/ and stagebus/state.',
+        },
+        { prefix: 'src/app/', message: 'state/ must only depend on domain/ and stagebus/state.' },
+        {
+          prefix: 'src/shared/',
+          message: 'state/ must only depend on domain/ and stagebus/state.',
+        },
+      ],
+    },
+    // DAG: persistence/
+    {
+      from: ['src/persistence/'],
+      exceptFrom: ['**/*.test.ts'],
+      disallowPackages: PURE_UI_PACKAGE_BANS,
+      disallowResolved: [
+        { prefix: 'src/sim/', message: 'persistence/ must only depend on domain/ and state/.' },
+        { prefix: 'src/presets/', message: 'persistence/ must only depend on domain/ and state/.' },
+        {
+          prefix: 'src/features/',
+          message: 'persistence/ must only depend on domain/ and state/.',
+        },
+        { prefix: 'src/app/', message: 'persistence/ must only depend on domain/ and state/.' },
+        { prefix: 'src/shared/', message: 'persistence/ must only depend on domain/ and state/.' },
+      ],
+    },
+    // DAG: shared/
+    {
+      from: ['src/shared/'],
+      exceptFrom: ['**/*.test.ts'],
+      disallowPackages: [
+        ...GLOBAL_BARREL_BANS,
+        {
+          pattern: 'lit',
+          message: 'shared/ must not import Lit or heavy UI/chart/canvas modules.',
+        },
+        {
+          pattern: 'lit/*',
+          message: 'shared/ must not import Lit or heavy UI/chart/canvas modules.',
+        },
+        {
+          pattern: 'stagebus/define*',
+          message: 'shared/ must not import Lit or heavy UI/chart/canvas modules.',
+        },
+        {
+          pattern: 'stagebus/audio-ui*',
+          message: 'shared/ must not import Lit or heavy UI/chart/canvas modules.',
+        },
+        {
+          pattern: 'stagebus/charts*',
+          message: 'shared/ must not import Lit or heavy UI/chart/canvas modules.',
+        },
+        {
+          pattern: 'stagebus/canvas*',
+          message: 'shared/ must not import Lit or heavy UI/chart/canvas modules.',
+        },
+      ],
+      disallowResolved: [
+        {
+          prefix: 'src/sim/',
+          message:
+            'shared/ must not depend on sim/, state/, persistence/, presets/, features/, or app/.',
+        },
+        {
+          prefix: 'src/state/',
+          message:
+            'shared/ must not depend on sim/, state/, persistence/, presets/, features/, or app/.',
+        },
+        {
+          prefix: 'src/persistence/',
+          message:
+            'shared/ must not depend on sim/, state/, persistence/, presets/, features/, or app/.',
+        },
+        {
+          prefix: 'src/presets/',
+          message:
+            'shared/ must not depend on sim/, state/, persistence/, presets/, features/, or app/.',
+        },
+        {
+          prefix: 'src/features/',
+          message:
+            'shared/ must not depend on sim/, state/, persistence/, presets/, features/, or app/.',
+        },
+        {
+          prefix: 'src/app/',
+          message:
+            'shared/ must not depend on sim/, state/, persistence/, presets/, features/, or app/.',
+        },
+      ],
+    },
+    // App shell lazy-feature isolation (must go through app/lazy-features.ts)
+    {
+      from: ['src/app/'],
+      exceptFrom: ['src/app/lazy-features.ts', '**/*.test.ts'],
+      disallowPackages: [LAZY_HELP_MODAL_PACKAGE_BAN],
+      disallowResolved: [
+        ...LAZY_FEATURE_RESOLVED_BANS,
+        {
+          prefix: 'src/sim/worker/',
+          message: 'app/ must not import simulation worker internals.',
+        },
+      ],
+    },
+    // Features: auto sibling isolation + disallow app/, sim/, lazy targets, and sbus-help-modal
+    {
+      from: ['src/features/'],
+      exceptFrom: ['**/*.test.ts'],
+      isolateSiblings: {
+        root: 'src/features',
+        message: 'Features under src/features/ must not import across sibling feature boundaries.',
+      },
+      disallowPackages: [LAZY_HELP_MODAL_PACKAGE_BAN],
+      disallowResolved: [
+        ...LAZY_FEATURE_RESOLVED_BANS,
+        { prefix: 'src/app/', message: 'Features must not import from app/.' },
+        {
+          prefix: 'src/sim/worker/',
+          message: 'Features must not import simulation worker solvers directly.',
+        },
+        {
+          prefix: 'src/sim/*.{ts,js,mjs}',
+          allowTypeImports: true,
+          message: 'Features may only import types from sim/ (use domain/ for runtime logic).',
+        },
+      ],
+    },
+    // Features other than topbar must not import presets/
+    {
+      from: ['src/features/'],
+      exceptFrom: ['src/features/topbar/', '**/*.test.ts'],
+      disallowResolved: [
+        {
+          prefix: 'src/presets/',
+          message: 'Features must not import presets/ directly (only app/ and topbar/ metadata).',
+        },
+      ],
+    },
+    // Topbar may import presets/preset-index.ts metadata only, never individual preset scene modules
+    {
+      from: ['src/features/topbar/'],
+      exceptFrom: ['**/*.test.ts'],
+      disallowResolved: [
+        {
+          prefix: 'src/presets/club-cardioid-pa',
+          message:
+            'features/topbar/ must only import presets/preset-index.ts metadata, not preset scene factories.',
+        },
+        {
+          prefix: 'src/presets/festival-endfire-delays',
+          message:
+            'features/topbar/ must only import presets/preset-index.ts metadata, not preset scene factories.',
+        },
+        {
+          prefix: 'src/presets/theater-raked-balcony',
+          message:
+            'features/topbar/ must only import presets/preset-index.ts metadata, not preset scene factories.',
+        },
+      ],
+    },
+  ],
+  disallowDynamicImports: {
+    files: ['main.ts', 'src/**/*.ts'],
+    allowFiles: [
+      'src/app/lazy-features.ts',
+      'src/presets/preset-index.ts',
+      'src/sim/sim-controller.ts',
+      'src/features/speaker-library/importers/import-dispatch.ts',
+      'src/persistence/project-file-io.ts',
+      'src/persistence/project-bundle-codec.ts',
+    ],
+    ignores: ['**/*.test.ts', '**/*.spec.ts', '**/*.d.ts'],
+  },
+  noDomGlobals: {
+    files: [
+      'src/domain/**/*.ts',
+      'src/sim/worker/**/*.ts',
+      'src/presets/**/*.ts',
+      'src/state/**/*.ts',
+    ],
+    ignores: ['**/*.test.ts'],
+  },
+  bannedFilenamePatterns: true,
+  extraConfigs: [
+    // Keep static value-import ban on sim-worker-core in sim-controller.ts (dynamic import() is allowed)
     {
       files: ['src/sim/sim-controller.ts'],
       rules: {
         'no-restricted-imports': [
           'error',
           {
-            paths: GLOBAL_BARREL_PATHS,
             patterns: [
-              ...WORKER_AND_DOMAIN_RUNTIME_BANS,
               {
                 group: ['**/sim-worker-core*'],
                 allowTypeImports: true,
                 message:
                   'sim-controller.ts must dynamically import sim-worker-core only in fallback mode (type-only static imports are allowed).',
               },
-              {
-                group: [
-                  '**/state/**',
-                  '**/persistence/**',
-                  '**/presets/**',
-                  '**/features/**',
-                  '**/app/**',
-                  '**/shared/**',
-                ],
-                message:
-                  'sim-controller.ts must not depend on state/, persistence/, presets/, features/, app/, or shared/.',
-              },
             ],
           },
         ],
       },
     },
-    // DAG: state/
-    {
-      files: ['src/state/**/*.ts'],
-      ignores: ['**/*.test.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            paths: GLOBAL_BARREL_PATHS,
-            patterns: [
-              ...PURE_DOMAIN_UI_BANS,
-              {
-                group: [
-                  '**/sim/**',
-                  '**/persistence/**',
-                  '**/presets/**',
-                  '**/features/**',
-                  '**/app/**',
-                  '**/shared/**',
-                ],
-                message: 'state/ must only depend on domain/ and stagebus/state.',
-              },
-            ],
-          },
-        ],
-      },
-    },
-    // DAG: persistence/
-    {
-      files: ['src/persistence/**/*.ts'],
-      ignores: ['**/*.test.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            paths: GLOBAL_BARREL_PATHS,
-            patterns: [
-              ...PURE_DOMAIN_UI_BANS,
-              {
-                group: [
-                  '**/sim/**',
-                  '**/presets/**',
-                  '**/features/**',
-                  '**/app/**',
-                  '**/shared/**',
-                ],
-                message: 'persistence/ must only depend on domain/ and state/.',
-              },
-            ],
-          },
-        ],
-      },
-    },
-    // DAG: shared/
-    {
-      files: ['src/shared/**/*.ts'],
-      ignores: ['**/*.test.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            paths: GLOBAL_BARREL_PATHS,
-            patterns: [
-              {
-                group: [
-                  'lit',
-                  'lit/*',
-                  'stagebus/define*',
-                  'stagebus/audio-ui*',
-                  'stagebus/charts',
-                  'stagebus/canvas',
-                ],
-                message: 'shared/ must not import Lit or heavy UI/chart/canvas modules.',
-              },
-              {
-                group: [
-                  '**/sim/**',
-                  '**/state/**',
-                  '**/persistence/**',
-                  '**/presets/**',
-                  '**/features/**',
-                  '**/app/**',
-                ],
-                message:
-                  'shared/ must not depend on sim/, state/, persistence/, presets/, features/, or app/.',
-              },
-            ],
-          },
-        ],
-      },
-    },
-    // App shell lazy-feature isolation (must go through app/lazy-features.ts)
-    {
-      files: ['src/app/**/*.ts'],
-      ignores: ['src/app/lazy-features.ts', '**/*.test.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            paths: [
-              ...GLOBAL_BARREL_PATHS,
-              {
-                name: 'stagebus/define/sbus-help-modal',
-                message:
-                  'sbus-help-modal must only be loaded dynamically via app/lazy-features.ts.',
-              },
-            ],
-            patterns: LAZY_FEATURE_STATIC_BANS,
-          },
-        ],
-      },
-    },
-    // Feature isolation rules
-    ...FEATURE_NAMES.map(makeFeatureIsolationConfig),
   ],
 });

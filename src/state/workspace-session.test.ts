@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
+import type { StorageLike } from 'stagebus/state';
 import { DEFAULT_COLORMAP_CONFIG } from '../domain/acoustics/colormap.js';
 import { createClubCardioidPaScene } from '../presets/club-cardioid-pa.js';
 import {
@@ -9,7 +10,6 @@ import {
   clearWorkspaceSession,
   loadWorkspaceSession,
   saveWorkspaceSession,
-  type StorageLike,
 } from './workspace-session.js';
 
 class MemoryStorage implements StorageLike {

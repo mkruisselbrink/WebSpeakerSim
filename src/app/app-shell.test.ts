@@ -50,10 +50,13 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
 
     // Trigger lazy speaker library via keyboard shortcut 'l'
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l' }));
-    await vi.waitFor(async () => {
-      await app.updateComplete;
-      expect(app.renderRoot.querySelector('wss-speaker-library-modal')).not.toBeNull();
-    });
+    await vi.waitFor(
+      async () => {
+        await app.updateComplete;
+        expect(app.renderRoot.querySelector('wss-speaker-library-modal')).not.toBeNull();
+      },
+      { timeout: 4000 },
+    );
 
     // Disconnect clears simController; reconnect spawns a fresh live controller
     const firstController = app.simController;

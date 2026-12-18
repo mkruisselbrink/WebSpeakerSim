@@ -23,8 +23,7 @@ import type {
   ColormapRangeMode,
   IsolineStepDb,
 } from '../../src/domain/acoustics/colormap.js';
-import type { SubArrayMode } from '../../src/domain/scene/project-types.js';
-import type { ViewportLayoutMode } from '../../src/state/url-state.js';
+import type { SubArrayMode, ViewportLayoutMode } from '../../src/domain/scene/project-types.js';
 import { WSS_DYNAMIC_TEST_IDS, WSS_TEST_IDS, type WssTestId } from '../../src/shared/test-ids.ts';
 import type { BandOptionKey } from '../../src/features/topbar/analysis-band-options.js';
 

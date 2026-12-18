@@ -12,8 +12,6 @@ import type { ProjectStore } from '../state/project-store.js';
 import type { ProjectScene } from '../domain/scene/project-types.js';
 import { type ProjectFileHandleLike, type SavedProjectRecord } from './idb-repository.js';
 
-export type { ProjectFileHandleLike };
-
 /** Repository interface required for persisting speakers, project snapshots, and active file handles. */
 export interface ProjectPersistenceRepositoryLike {
   saveSpeaker(speaker: SpeakerDefinition): Promise<void>;

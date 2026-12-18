@@ -12,11 +12,10 @@ import {
   saveProjectAsViaPicker,
   saveProjectToHandle,
   saveSceneSnapshotToDb,
-  type ProjectFileHandleLike,
   type ProjectPersistenceRepositoryLike,
 } from './project-file-io.js';
 import { ProjectStore } from '../state/project-store.js';
-import type { SavedProjectRecord } from './idb-repository.js';
+import type { ProjectFileHandleLike, SavedProjectRecord } from './idb-repository.js';
 
 function createMemoryRepo(): ProjectPersistenceRepositoryLike & {
   readonly speakers: Map<string, unknown>;
