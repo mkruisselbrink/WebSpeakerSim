@@ -1,0 +1,129 @@
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Pure simulation worker message protocol & stateful handler (`src/physics/sim-worker-core.ts`).
+ * Decoupled from `WorkerGlobalScope` so unit and integration tests can exercise the exact
+ * worker state machine synchronously in Node.
+ */
+
+import { getBuiltinSpeakers } from '../../domain/speaker/builtin-speakers.js';
+import type { SpeakerDefinition } from '../../domain/speaker/speaker-schema.js';
+import type { ProjectScene } from '../../domain/scene/project-types.js';
+import { expandSceneRadiators } from '../../domain/acoustics/radiator-expander.js';
+import type { PlanGridResult, SectionGridResult, VirtualMicResponse } from '../../domain/acoustics/sim-types.js';
+import { evaluatePlanGrid, evaluateSectionGrid } from './summation-solver.js';
+import { evaluateVirtualMicFromRadiators } from './virtual-mic-solver.js';
+
+/** Discriminated union of request messages accepted by `SimulationWorkerEngine`. */
+export type SimulationWorkerRequest =
+  | {
+      readonly type: 'UPSERT_SPEAKERS';
+      readonly speakers: readonly SpeakerDefinition[];
+    }
+  | {
+      readonly type: 'REMOVE_SPEAKER';
+      readonly speakerId: string;
+    }
+  | {
+      readonly type: 'EVALUATE_SCENE';
+      readonly requestId: number;
+      readonly scene: ProjectScene;
+      readonly planStepM: number;
+      readonly sectionStepM: number;
+      readonly includePlanGrid?: boolean;
+      readonly includeSectionGrid?: boolean;
+      readonly includeVirtualMics?: boolean;
+    };
+
+/** Scene evaluation response payload emitted by `SimulationWorkerEngine`. */
+export interface SimulationWorkerResponse {
+  readonly type: 'SCENE_RESULT';
+  readonly requestId: number;
+  readonly computeTimeMs: number;
+  readonly planGrid: PlanGridResult | null;
+  readonly sectionGrid: SectionGridResult | null;
+  readonly virtualMics: readonly VirtualMicResponse[];
+}
+
+/** Stateful simulation worker engine storing speaker definitions and evaluating scene grids and virtual mics. */
+export class SimulationWorkerEngine {
+  private readonly speakers = new Map<string, SpeakerDefinition>();
+
+  constructor(seedBuiltinSpeakers: boolean = true) {
+    if (seedBuiltinSpeakers) {
+      for (const spk of getBuiltinSpeakers()) {
+        this.speakers.set(spk.id, spk);
+      }
+    }
+  }
+
+  public getSpeakerCount(): number {
+    return this.speakers.size;
+  }
+
+  public handleMessage(msg: SimulationWorkerRequest): SimulationWorkerResponse | null {
+    switch (msg.type) {
+      case 'UPSERT_SPEAKERS': {
+        for (const spk of msg.speakers) {
+          this.speakers.set(spk.id, spk);
+        }
+        return null;
+      }
+      case 'REMOVE_SPEAKER': {
+        this.speakers.delete(msg.speakerId);
+        return null;
+      }
+      case 'EVALUATE_SCENE': {
+        const t0 = performance.now();
+        const includePlan = msg.includePlanGrid ?? true;
+        const includeSection = msg.includeSectionGrid ?? true;
+        const includeMics = msg.includeVirtualMics ?? true;
+
+        const planGrid = includePlan
+          ? evaluatePlanGrid(msg.scene, this.speakers, msg.planStepM)
+          : null;
+        const sectionGrid = includeSection
+          ? evaluateSectionGrid(msg.scene, this.speakers, msg.sectionStepM)
+          : null;
+
+        const virtualMics: VirtualMicResponse[] = [];
+        if (includeMics) {
+          const radiators = expandSceneRadiators(msg.scene, this.speakers);
+          for (const mic of msg.scene.virtualMics) {
+            if (!mic.enabled) continue;
+            virtualMics.push(evaluateVirtualMicFromRadiators(mic, msg.scene, radiators));
+          }
+        }
+
+        return {
+          type: 'SCENE_RESULT',
+          requestId: msg.requestId,
+          computeTimeMs: performance.now() - t0,
+          planGrid,
+          sectionGrid,
+          virtualMics,
+        };
+      }
+    }
+  }
+}
+
+/** Collects underlying `ArrayBuffer`s from a `SimulationWorkerResponse` for zero-copy `postMessage` transfer. */
+export function collectResponseTransferables(res: SimulationWorkerResponse): ArrayBuffer[] {
+  const buffers = new Set<ArrayBuffer>();
+  if (res.planGrid) {
+    buffers.add(res.planGrid.splDb.buffer as ArrayBuffer);
+    buffers.add(res.planGrid.surfaceMask.buffer as ArrayBuffer);
+  }
+  if (res.sectionGrid) {
+    buffers.add(res.sectionGrid.splDb.buffer as ArrayBuffer);
+  }
+  for (const mic of res.virtualMics) {
+    buffers.add(mic.frequenciesHz.buffer as ArrayBuffer);
+    buffers.add(mic.magnitudeDbSpl.buffer as ArrayBuffer);
+    buffers.add(mic.phaseDeg.buffer as ArrayBuffer);
+    buffers.add(mic.groupDelayMs.buffer as ArrayBuffer);
+  }
+  return Array.from(buffers);
+}

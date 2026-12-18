@@ -5,11 +5,11 @@
 | Layer                           | Technology                                                          | Role                                                                                                                                                                                                                              |
 | :------------------------------ | :------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Build & Dev Server**          | **Vite** + `stagebus/pwa/vite` + TypeScript (`strict: true`)        | Native ES module Web Worker bundling, fast HMR, cross-origin isolation headers (`COOP`/`COEP`), and hashed `sw.js` precaching.                                                                                                    |
-| **UI Components**               | **Lit 3** + `stagebus/ui` + `stagebus/audio-ui`                     | `<wss-app-shell>`, shared FOH console CSS tokens, `<sbus-modal>`, `<sbus-toast>`, grouped `renderEntityTree` scene tree, and shared `renderDspChainEditor`.                                                                       |
-| **Physics Engine**              | **Dedicated Web Worker + `stagebus/dsp` & `stagebus/acoustics`**    | Runs off the main UI thread (`src/physics/sim.worker.ts`) over contiguous `Float32Array` buffers with zero DOM dependencies.                                                                                                      |
+| **UI Components**               | **Lit 3** + `stagebus/ui/*` + `stagebus/audio-ui/*`                 | `<web-speaker-sim-app>`, shared FOH console CSS tokens, `<sbus-modal>`, `<sbus-toast>`, `<wss-entity-tree>`, and `<sbus-dsp-chain-editor>`.                                                                                        |
+| **Physics Engine**              | **Dedicated Web Worker + `stagebus/dsp` & `stagebus/acoustics`**    | Runs off the main UI thread (`src/sim/worker/sim.worker.ts`) over contiguous `Float32Array` buffers with zero DOM dependencies.                                                                                                   |
 | **Spatial CAD & SPL Rendering** | **`stagebus/canvas` (`DualCanvasController`) + WebGL2 + 2D Canvas** | `<wss-viewport-panel>` pairs `GlHeatmapRenderer` (SPL LUTs & isoline contours) with `canvas-cad-painter.ts` (`cad-grid-ruler.ts`, `cad-zone-painter.ts`, `cad-entity-painter.ts` with `occupiedPills` label collision avoidance). |
 | **Frequency / Arrival Charts**  | **`stagebus/charts` (`<wss-chart-panel>`)**                         | WebGL2 + HiDPI 2D Canvas plotter driven by `wss-chart-adapter.ts` for Magnitude, Phase, Group Delay, Impulse Arrivals, SPL Histograms, and `referenceZeroDbY`-anchored draggable DSP Group EQ handles.                            |
-| **Persistence & Undo**          | **`stagebus/state`**                                                | `ProjectStore` extending `ReactiveUndoStore` (`txKey` drag coalescing) + 3-tier persistence (`url-state.ts`, `workspace-session.ts`, `session-storage.ts`). See [`stagebus`](https://github.com/mkruisselbrink/stagebus).         |
+| **Persistence & Undo**          | **`stagebus/state`**                                                | `ProjectStore` extending `ReactiveUndoStore` (`txKey` drag coalescing) + 3-tier persistence (`url-state.ts`, `workspace-session.ts`, `idb-repository.ts`, `project-bundle-codec.ts`). See [`stagebus`](https://github.com/mkruisselbrink/stagebus). |
 | **Automated Testing**           | **Vitest** + **Playwright**                                         | Co-located unit tests (`src/**/*.test.ts`), `tests/integration/simulation-worker-presets.test.ts`, and Playwright E2E specs (`tests/e2e/speaker-sim.spec.ts` on port `5174`).                                                     |
 
 ---
@@ -37,63 +37,27 @@ apps/WebSpeakerSim/
 │       ├── 02-acoustic-physics-and-summation-model.md
 │       ├── 03-codebase-structure-and-rendering.md
 │       └── 04-loudspeaker-models-and-importers.md
-├── src/                                       # Domain modules + co-located *.test.ts unit suites
-│   ├── pwa/
-│   │   └── register-sw.ts                     # stagebus/pwa/client wrapper
-│   ├── physics/                               # 100% Pure TypeScript (Zero DOM dependencies)
-│   │   ├── sim.worker.ts                      # Background Web Worker entrypoint
-│   │   ├── sim-worker-core.ts                 # Progressive coarse/fine grid & Virtual Mic worker scheduler
+├── src/                                       # Layered domain, sim, state, persistence & feature modules + *.test.ts
+│   ├── app/                                   # Composition root (<web-speaker-sim-app>)
+│   ├── domain/                                # 100% Pure TypeScript (Zero DOM dependencies)
+│   │   ├── scene/                             # ProjectScene types, default-scene & ground-reflector
+│   │   ├── speaker/                           # SpeakerDefinition schema, spec-builder, builtins & json-codec
+│   │   └── acoustics/                         # transform3d, directivity-balloon, colormap, coverage-stats, sim-types, frd-export, sub-array-designer, radiator-expander, group-alignment
+│   ├── sim/                                   # Worker-backed simulation controller & pure worker solvers
 │   │   ├── sim-controller.ts                  # Main-thread worker coordinator & balloon transfer cache
-│   │   ├── transform3d.ts                     # 3D vectors, Euler rotation matrices & planar reflection
-│   │   ├── directivity-balloon.ts             # Spherical balloon storage, interpolation & parametric synthesis
-│   │   ├── radiator-expander.ts               # Expands L/R mirrored PointSources & SubArrays to 3D radiators
-│   │   ├── coverage-stats.ts                  # Audience mean SPL, ±3 dB homogeneity %, histogram & stage rejection
-│   │   ├── summation-solver.ts                # Receptor mesh complex pressure summation & IEC/spectrum weighting
-│   │   ├── virtual-mic-solver.ts              # 20 Hz - 20 kHz TF, group delay, arrivals & .FRD export
-│   │   ├── group-alignment.ts                 # Inter-group arrival delta & phase-optimal polarity solver
-│   │   └── sub-array-designer.ts              # Cardioid (CSA), End-Fire, Inline Gradient & Electronic Delay Arc
-│   ├── library/                               # Loudspeaker Schema, Spec Builder & File Importers
-│   │   ├── speaker-schema.ts                  # SpeakerDefinition, BalloonData & PresetFilterGroup types
-│   │   ├── spec-builder.ts                    # Synthesize 3D balloon from PDF datasheet parameters
-│   │   ├── builtin-speakers.ts                # Built-in tops & subwoofers
-│   │   ├── demo-presets.ts                    # Club, Festival, Auditorium & Arena demo venues
-│   │   └── importers/
-│   │       ├── index.ts                       # Loudspeaker file-drop dispatcher
-│   │       ├── gll-importer.ts                # Binary .gll importer entry point + fallback adapter
-│   │       ├── gll/                           # Structured EASE_GLL v3-v6 parser (ported from cwBudde/gll-tools, MIT)
-│   │       │   ├── gll-binary-reader.ts       # Little-endian ByteReader, BitCompression & zlib inflator
-│   │       │   ├── gll-spectrum-parser.ts     # CLogSpectrumLP / TransferFunctionLsPs & pole-deduped balloon lookup
-│   │       │   ├── gll-container-parser.ts    # Header, GenSystem, BoxTypes, CaseGeometry, Sources & FilterGroups
-│   │       │   └── gll-speaker-builder.ts     # Coherent multi-driver BoxType summation & -6 dB beamwidth solver
-│   │       ├── clf-importer.ts                # Tab-delimited .clf / .tab polar importer
-│   │       └── frd-importer.ts                # .frd curve (stagebus/acoustics) -> 3D speaker & JSON serializer
-│   ├── model/                                 # Project Scene State, Undo/Redo & Persistence
-│   │   ├── project-types.ts                   # Venue surfaces, PointSources, SubArrays, DspGroups, VirtualMics
-│   │   ├── colormap-config.ts                 # Turbo/Inferno/Viridis palettes, Auto/Manual range & isoline config
-│   │   ├── project-store.ts                   # ProjectStore extending stagebus/state ReactiveUndoStore
-│   │   ├── project-io.ts                      # .wss-project.json bundle import/export & IndexedDB scene snapshots
-│   │   ├── url-state.ts                       # Tier 1 URL query parser & serializer
-│   │   ├── workspace-session.ts               # Tier 2 localStorage ('wss.workspace.v1')
-│   │   └── session-storage.ts                 # Tier 3 IndexedDB v1 ('web-speaker-sim-db') & .wss-project.json
-│   ├── viewport/                              # Synchronized 2D Plan & Side Section Viewports
-│   │   ├── viewport-panel.ts                  # <wss-viewport-panel> using stagebus/canvas DualCanvasController
-│   │   ├── viewport-coords.ts                 # World (m) <-> CSS pixel camera transforms
-│   │   ├── viewport-interaction.ts            # Pan/zoom, entity drag, aim-handle, slice-line & ruler gestures
-│   │   ├── gl-heatmap-renderer.ts             # WebGL2 SPL LUT & screen-space fwidth isoline shader pipeline
-│   │   ├── cad-grid-ruler.ts                  # Metric grid, axes, distance/time ruler & dB colorbar legend
-│   │   ├── cad-zone-painter.ts                # Audience/stage polygons, section cut line & pill collision guard
-│   │   ├── cad-entity-painter.ts              # Speaker glyphs, -6 dB cones, aim handles, sub arrays & mic pins
-│   │   └── canvas-cad-painter.ts              # Top-level 2D CAD overlay coordinator
-│   ├── charts/                                # stagebus/charts Scene Adapter
-│   │   └── wss-chart-adapter.ts               # Virtual Mic, Histogram & referenceZeroDbY DSP Group EQ scene builder
-│   └── ui/                                    # Application Shell, Topbar, Modals, Sidebar & Inspectors
-│       ├── app-shell.ts                       # <web-speaker-sim-app> root coordinator
-│       ├── app-shell-styles.ts                # Workspace layout & horizontal field-row styles extending stagebus/ui
-│       ├── keyboard-shortcuts.ts              # Shortcut bindings via stagebus/ui shortcut-router
-│       ├── modals/                            # <wss-projects-modal> IndexedDB browser projects dialog
-│       ├── topbar/                            # <wss-topbar>, analysis-band-options, scene-popover & heatmap-popover
-│       ├── sidebar/                           # Scene tree built on stagebus/ui renderEntityTreeSection
-│       └── inspectors/                        # Modular PointSource, SubArray, DspGroup, Surface, Mic, Env & Library modal
+│   │   └── worker/                            # sim.worker.ts, sim-worker-core.ts, summation-solver.ts, virtual-mic-solver.ts
+│   ├── state/                                 # ProjectStore (ReactiveUndoStore), url-state, workspace-session
+│   ├── persistence/                           # Tier-3 IndexedDB repository, project-bundle-codec & file I/O
+│   ├── presets/                               # Demo venue presets
+│   ├── shared/                                # test-ids, keyboard-shortcuts & help-content
+│   └── features/                              # Isolated vertical UI features
+│       ├── topbar/                            # <wss-topbar>, topbar-view, scene/heatmap popovers, icons
+│       ├── viewport/                          # <wss-viewport-panel>, GlHeatmapRenderer & 2D CAD painters
+│       ├── charts/                            # <wss-chart-panel> & wss-chart-adapter
+│       ├── sidebar/                           # scene-sidebar & <wss-entity-tree>
+│       ├── inspectors/                        # inspector-router & entity inspectors
+│       ├── speaker-library/                   # <wss-speaker-library-modal>, tabs & .gll/.clf/.frd/.json importers
+│       └── projects/                          # <wss-projects-modal>
 └── tests/
     ├── integration/                           # simulation-worker-presets.test.ts
     └── e2e/                                   # speaker-sim.spec.ts (Playwright, port 5174)

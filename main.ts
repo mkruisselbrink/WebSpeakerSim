@@ -6,7 +6,7 @@
  */
 
 import { registerOfflineServiceWorker, requestPersistentStorage } from 'stagebus/pwa/client';
-import './src/ui/app-shell.js';
+import './src/app/app-shell.js';
 
 void registerOfflineServiceWorker(undefined, { baseUrl: import.meta.env.BASE_URL });
 void requestPersistentStorage();

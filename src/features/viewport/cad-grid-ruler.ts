@@ -1,0 +1,407 @@
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Metric coordinate grid, ground/slice datum lines, interactive acoustic ruler,
+ * and SPL colorbar legend painters for the 2D CAD viewport.
+ */
+
+import { evaluateSplLutRgb, type ColormapConfig } from '../../domain/acoustics/colormap.js';
+import { findGroundReflector } from '../../domain/scene/ground-reflector.js';
+import type { ProjectScene } from '../../domain/scene/project-types.js';
+import {
+  chooseMetricGridStepM,
+  screenToWorld,
+  worldToScreen,
+  type ViewportCamera2D,
+  type WorldPoint2D,
+} from './viewport-coords.js';
+
+/** 2D viewport projection mode (`plan` for X-Y or `section` for X-Z). */
+export type ViewportMode = 'plan' | 'section';
+
+/** World-space endpoints for the interactive acoustic ruler overlay. */
+export interface RulerOverlayState {
+  readonly start: WorldPoint2D;
+  readonly end: WorldPoint2D;
+}
+
+/** Screen-space bounding box reserved by a rendered pill or badge to avoid overlap. */
+export interface OccupiedPillRect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** Computes total overlap area between a candidate rectangle and all occupied rectangles. */
+export function rectOverlapArea(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  occupied: readonly OccupiedPillRect[],
+): number {
+  let area = 0;
+  for (const r of occupied) {
+    const ox = Math.min(x + w, r.x + r.w) - Math.max(x, r.x);
+    const oy = Math.min(y + h, r.y + r.h) - Math.max(y, r.y);
+    if (ox > 0 && oy > 0) {
+      area += ox * oy;
+    }
+  }
+  return area;
+}
+
+/** Selects the candidate rectangle position with minimum overlap area + tie-break penalty. */
+export function chooseBestRectPlacement(
+  candidates: ReadonlyArray<{ readonly x: number; readonly y: number; readonly penalty?: number }>,
+  w: number,
+  h: number,
+  occupied: readonly OccupiedPillRect[],
+): { readonly x: number; readonly y: number } {
+  let best = candidates[0];
+  let bestScore = Infinity;
+  for (const c of candidates) {
+    const overlap = rectOverlapArea(c.x, c.y, w, h, occupied);
+    const score = overlap * 100 + (c.penalty ?? 0);
+    if (overlap === 0 && (c.penalty ?? 0) === 0) {
+      return { x: c.x, y: c.y };
+    }
+    if (score < bestScore) {
+      bestScore = score;
+      best = c;
+    }
+  }
+  return { x: best.x, y: best.y };
+}
+
+/** Traces a rounded rectangle path with fallback for contexts lacking `roundRect`. */
+export function traceRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+}
+
+/** Draws the metric coordinate grid lines for the active viewport. */
+export function drawMetricGrid(
+  ctx: CanvasRenderingContext2D,
+  camera: ViewportCamera2D,
+  cssWidth: number,
+  cssHeight: number,
+  _mode: ViewportMode,
+): void {
+  const step = chooseMetricGridStepM(camera.pixelsPerMeter);
+  const topLeft = screenToWorld(camera, cssWidth, cssHeight, 0, 0);
+  const botRight = screenToWorld(camera, cssWidth, cssHeight, cssWidth, cssHeight);
+
+  const uStart = Math.floor(topLeft.u / step) * step;
+  const uEnd = Math.ceil(botRight.u / step) * step;
+  const vStart = Math.floor(botRight.v / step) * step;
+  const vEnd = Math.ceil(topLeft.v / step) * step;
+
+  ctx.save();
+  for (let u = uStart; u <= uEnd + 1e-6; u += step) {
+    const px = worldToScreen(camera, cssWidth, cssHeight, u, 0).px;
+    const isZero = Math.abs(u) < 1e-5;
+    ctx.strokeStyle = isZero ? 'rgba(148, 163, 184, 0.45)' : 'rgba(148, 163, 184, 0.14)';
+    ctx.lineWidth = isZero ? 1.4 : 1;
+    ctx.beginPath();
+    ctx.moveTo(px, 0);
+    ctx.lineTo(px, cssHeight);
+    ctx.stroke();
+  }
+
+  for (let v = vStart; v <= vEnd + 1e-6; v += step) {
+    const py = worldToScreen(camera, cssWidth, cssHeight, 0, v).py;
+    const isZero = Math.abs(v) < 1e-5;
+    ctx.strokeStyle = isZero ? 'rgba(148, 163, 184, 0.45)' : 'rgba(148, 163, 184, 0.14)';
+    ctx.lineWidth = isZero ? 1.4 : 1;
+    ctx.beginPath();
+    ctx.moveTo(0, py);
+    ctx.lineTo(cssWidth, py);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Draws metric axis tick labels on top of grid and datum/slice lines with dark backing pills. */
+export function drawMetricGridTicks(
+  ctx: CanvasRenderingContext2D,
+  camera: ViewportCamera2D,
+  cssWidth: number,
+  cssHeight: number,
+  mode: ViewportMode,
+  occupiedPills?: OccupiedPillRect[],
+): void {
+  const step = chooseMetricGridStepM(camera.pixelsPerMeter);
+  const topLeft = screenToWorld(camera, cssWidth, cssHeight, 0, 0);
+  const botRight = screenToWorld(camera, cssWidth, cssHeight, cssWidth, cssHeight);
+
+  const uStart = Math.floor(topLeft.u / step) * step;
+  const uEnd = Math.ceil(botRight.u / step) * step;
+  const vStart = Math.floor(botRight.v / step) * step;
+  const vEnd = Math.ceil(topLeft.v / step) * step;
+
+  ctx.save();
+  ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
+
+  for (let u = uStart; u <= uEnd + 1e-6; u += step) {
+    const px = worldToScreen(camera, cssWidth, cssHeight, u, 0).px;
+    const xLabel = `${formatMeterTick(u)}m`;
+    const xHalf = ctx.measureText(xLabel).width * 0.5;
+    if (px - xHalf >= 46 && px + xHalf <= cssWidth - 8) {
+      ctx.fillStyle = 'rgba(6, 9, 17, 0.78)';
+      ctx.fillRect(px - xHalf - 2, cssHeight - 15, xHalf * 2 + 4, 12);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.85)';
+      ctx.fillText(xLabel, px, cssHeight - 4);
+    }
+  }
+
+  for (let v = vStart; v <= vEnd + 1e-6; v += step) {
+    const py = worldToScreen(camera, cssWidth, cssHeight, 0, v).py;
+    if (py >= 14 && py <= cssHeight - 22) {
+      const prefix = mode === 'section' ? 'Z ' : '';
+      const yLabel = `${prefix}${formatMeterTick(v)}m`;
+      const tw = ctx.measureText(yLabel).width;
+      ctx.fillStyle = 'rgba(6, 9, 17, 0.82)';
+      ctx.fillRect(4, py - 6.5, tw + 4, 13);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.85)';
+      ctx.fillText(yLabel, 6, py);
+      occupiedPills?.push({ x: 2, y: py - 8, w: tw + 8, h: 16 });
+    }
+  }
+
+  ctx.restore();
+}
+
+/** Draws the Z=0 ground datum in Section view or the section slice line in Plan view. */
+export function drawDatumOrSliceLine(
+  ctx: CanvasRenderingContext2D,
+  scene: ProjectScene,
+  camera: ViewportCamera2D,
+  cssWidth: number,
+  cssHeight: number,
+  mode: ViewportMode,
+  occupiedPills: OccupiedPillRect[],
+): void {
+  if (mode === 'section') {
+    const groundRef = findGroundReflector(scene);
+    const y0 = worldToScreen(camera, cssWidth, cssHeight, 0, 0).py;
+    ctx.save();
+    ctx.strokeStyle = groundRef?.enabled ? 'rgba(16, 185, 129, 0.7)' : 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = groundRef?.enabled ? 2 : 1;
+    if (!groundRef?.enabled) ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(0, y0);
+    ctx.lineTo(cssWidth, y0);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  const sliceY = scene.sectionBounds.sliceYM;
+  const pSlice = worldToScreen(camera, cssWidth, cssHeight, 0, sliceY);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+  ctx.lineWidth = 1.25;
+  ctx.setLineDash([7, 5]);
+  ctx.beginPath();
+  ctx.moveTo(0, pSlice.py);
+  ctx.lineTo(cssWidth, pSlice.py);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const label = `Section Y = ${sliceY.toFixed(1)} m`;
+  ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const tw = ctx.measureText(label).width + 12;
+  const sx = cssWidth - tw - 10;
+  const sy = pSlice.py - 10;
+  occupiedPills.push({ x: sx - 3, y: sy - 2, w: tw + 6, h: 24 });
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.8)';
+  ctx.beginPath();
+  traceRoundRect(ctx, sx, sy, tw, 20, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#bae6fd';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, cssWidth - tw * 0.5 - 10, pSlice.py);
+  ctx.restore();
+}
+
+/** Draws the floating SPL colormap legend bar and isoline tick markers. */
+export function drawColormapLegendBar(
+  ctx: CanvasRenderingContext2D,
+  colormap: ColormapConfig,
+  effectiveRange: { readonly minSplDb: number; readonly maxSplDb: number },
+  cssWidth: number,
+  cssHeight: number,
+): void {
+  if (cssWidth < 240 || cssHeight < 95) return;
+
+  const pillW = 200;
+  const pillH = 34;
+  const x = cssWidth - pillW - 10;
+  const y = cssHeight - pillH - 18;
+  const barX = x + 9;
+  const barY = y + 6;
+  const barW = pillW - 18;
+  const barH = 9;
+
+  const minDb = effectiveRange.minSplDb;
+  const maxDb = Math.max(minDb + 0.5, effectiveRange.maxSplDb);
+  const spanDb = maxDb - minDb;
+  const iso = colormap.isolineStepDb;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(6, 9, 17, 0.88)';
+  ctx.strokeStyle = 'rgba(51, 65, 85, 0.92)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  traceRoundRect(ctx, x, y, pillW, pillH, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  const slices = 76;
+  const sliceW = barW / slices;
+  for (let i = 0; i < slices; i++) {
+    const f = (i + 0.5) / slices;
+    let spl = minDb + f * spanDb;
+    if (colormap.stepped) {
+      const bStep = iso > 0 ? iso : 1.5;
+      spl = Math.floor(spl / bStep) * bStep + 0.5 * bStep;
+    }
+    const normT = Math.max(0, Math.min(1, (spl - minDb) / spanDb));
+    const [r, g, b] = evaluateSplLutRgb(normT, colormap.palette);
+    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+    ctx.fillRect(barX + i * sliceW, barY, Math.ceil(sliceW + 0.5), barH);
+  }
+
+  if (iso > 0 && spanDb / iso <= 40) {
+    const firstIso = Math.ceil((minDb + 1e-4) / iso) * iso;
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.lineWidth = 1;
+    for (let db = firstIso; db < maxDb - 1e-4; db += iso) {
+      const tx = barX + ((db - minDb) / spanDb) * barW;
+      ctx.beginPath();
+      ctx.moveTo(tx, barY);
+      ctx.lineTo(tx, barY + barH);
+      ctx.stroke();
+    }
+  }
+
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(barX, barY, barW, barH);
+
+  const midDb = 0.5 * (minDb + maxDb);
+  const fmtDb = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+  ctx.font = '9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.textBaseline = 'bottom';
+
+  ctx.textAlign = 'left';
+  ctx.fillText(`${fmtDb(minDb)}`, barX, y + pillH - 4);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText(
+    iso > 0 ? `${fmtDb(midDb)} (${iso}dB)` : `${fmtDb(midDb)}`,
+    barX + barW * 0.5,
+    y + pillH - 4,
+  );
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText(`${fmtDb(maxDb)} dB`, barX + barW, y + pillH - 4);
+
+  ctx.restore();
+}
+
+/** Draws the interactive distance and propagation-time ruler measurement overlay. */
+export function drawRulerOverlay(
+  ctx: CanvasRenderingContext2D,
+  ruler: RulerOverlayState,
+  camera: ViewportCamera2D,
+  cssWidth: number,
+  cssHeight: number,
+  speedOfSoundMpS: number,
+  occupiedPills: OccupiedPillRect[] = [],
+): void {
+  const s0 = worldToScreen(camera, cssWidth, cssHeight, ruler.start.u, ruler.start.v);
+  const s1 = worldToScreen(camera, cssWidth, cssHeight, ruler.end.u, ruler.end.v);
+  const du = ruler.end.u - ruler.start.u;
+  const dv = ruler.end.v - ruler.start.v;
+  const distM = Math.hypot(du, dv);
+  const flightMs = (distM / Math.max(250, speedOfSoundMpS)) * 1000;
+  const angleDeg = (Math.atan2(dv, du) * 180) / Math.PI;
+
+  ctx.save();
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 3]);
+  ctx.beginPath();
+  ctx.moveTo(s0.px, s0.py);
+  ctx.lineTo(s1.px, s1.py);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  for (const pt of [s0, s1]) {
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(pt.px, pt.py, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const label = `${distM.toFixed(2)} m · ${flightMs.toFixed(2)} ms · ${angleDeg.toFixed(1)}°`;
+  ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const tw = ctx.measureText(label).width + 14;
+  const th = 22;
+  const baseMidX = 0.5 * (s0.px + s1.px);
+  const baseMidY = 0.5 * (s0.py + s1.py);
+  const clampRx = (x: number) => Math.max(8, Math.min(cssWidth - tw - 8, x));
+  const clampRy = (y: number) => Math.max(8, Math.min(cssHeight - th - 8, y));
+  const candidates = [
+    { x: clampRx(baseMidX - tw * 0.5), y: clampRy(baseMidY - th - 10) },
+    { x: clampRx(baseMidX - tw * 0.5), y: clampRy(baseMidY + 10), penalty: 2 },
+    { x: clampRx(baseMidX - tw * 0.5), y: clampRy(baseMidY - th - 34), penalty: 6 },
+    { x: clampRx(baseMidX - tw * 0.5), y: clampRy(baseMidY + 34), penalty: 6 },
+    { x: clampRx(baseMidX - tw * 0.5 + 48), y: clampRy(baseMidY - th - 14), penalty: 10 },
+    { x: clampRx(baseMidX - tw * 0.5 - 48), y: clampRy(baseMidY - th - 14), penalty: 10 },
+  ];
+  const chosen = chooseBestRectPlacement(candidates, tw, th, occupiedPills);
+  occupiedPills.push({ x: chosen.x - 2, y: chosen.y - 2, w: tw + 4, h: th + 4 });
+
+  ctx.fillStyle = 'rgba(6, 9, 17, 0.92)';
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  traceRoundRect(ctx, chosen.x, chosen.y, tw, th, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#fef08a';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, chosen.x + tw * 0.5, chosen.y + th * 0.5);
+  ctx.restore();
+}
+
+function formatMeterTick(v: number): string {
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}

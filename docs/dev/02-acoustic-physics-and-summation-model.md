@@ -2,7 +2,7 @@
 
 ## 1. 3D Coordinate & Orientation Conventions
 
-All spatial calculations in `src/physics/` use a **right-handed 3D Cartesian coordinate system** in meters:
+All spatial calculations in `src/domain/acoustics/` and `src/sim/worker/` use a **right-handed 3D Cartesian coordinate system** in meters:
 
 - **$+X$ (Depth / Throw Axis):** Points from the stage origin ($X = 0$) forward toward FOH / rear of the venue.
 - **$+Y$ (Lateral Axis):** Points toward Stage Left (Audience Right when facing the stage); $Y = 0$ is the venue centerline, and $-Y$ is Stage Right (Audience Left).

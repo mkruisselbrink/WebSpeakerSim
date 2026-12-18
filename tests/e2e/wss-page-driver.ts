@@ -9,7 +9,7 @@
 import { expect, type Download, type Locator } from '@playwright/test';
 import type { MagnitudeSpanMode } from 'stagebus/charts';
 import { SbusPageDriverBase } from 'stagebus/doc-tools';
-import type { SimPlotType } from '../../src/charts/wss-chart-adapter.js';
+import type { SimPlotType } from '../../src/features/charts/wss-chart-adapter.js';
 import type {
   PresetDspGroupId,
   PresetPointSourceId,
@@ -17,16 +17,16 @@ import type {
   PresetSurfaceId,
   PresetVirtualMicId,
   VenuePresetId,
-} from '../../src/library/demo-presets.js';
+} from '../../src/presets/demo-presets.js';
 import type {
   ColormapPaletteId,
   ColormapRangeMode,
   IsolineStepDb,
-} from '../../src/model/colormap-config.js';
-import type { SubArrayMode } from '../../src/model/project-types.js';
-import type { ViewportLayoutMode } from '../../src/model/url-state.js';
-import { WSS_DYNAMIC_TEST_IDS, WSS_TEST_IDS, type WssTestId } from '../../src/ui/test-ids.ts';
-import type { BandOptionKey } from '../../src/ui/topbar/analysis-band-options.js';
+} from '../../src/domain/acoustics/colormap.js';
+import type { SubArrayMode } from '../../src/domain/scene/project-types.js';
+import type { ViewportLayoutMode } from '../../src/state/url-state.js';
+import { WSS_DYNAMIC_TEST_IDS, WSS_TEST_IDS, type WssTestId } from '../../src/shared/test-ids.ts';
+import type { BandOptionKey } from '../../src/features/topbar/analysis-band-options.js';
 
 export {
   WSS_TEST_IDS,

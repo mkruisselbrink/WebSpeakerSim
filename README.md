@@ -33,13 +33,14 @@
 
 ```text
 Main Thread (Lit 3 UI + 2D CAD + WebGL2)
-  ├── ProjectStore, Undo/Redo & 3-Tier Persistence (src/model/)
-  ├── Loudspeaker Library, Spec Builder & File Importers (src/library/)
-  ├── Synchronized Plan & Section Viewports (src/viewport/ — WebGL2 SPL + Canvas2D CAD)
-  └── Virtual Mic Response Charts (src/charts/ — stagebus/charts WebGL2 + Canvas2D Overlay)
+  ├── ProjectStore, Undo/Redo & 3-Tier Persistence (src/state/, src/persistence/)
+  ├── Domain Models, Acoustics & Loudspeaker Specs (src/domain/)
+  ├── Loudspeaker Library, Spec Builder & File Importers (src/features/speaker-library/)
+  ├── Synchronized Plan & Section Viewports (src/features/viewport/ — WebGL2 SPL + Canvas2D CAD)
+  └── Virtual Mic Response Charts (src/features/charts/ — stagebus/charts WebGL2 + Canvas2D Overlay)
           │
           ▼  Scene State / Custom Speaker Balloons
-Simulation Worker Thread (src/physics/sim.worker.ts — Pure TypeScript Float32Array)
+Simulation Worker Thread (src/sim/worker/sim.worker.ts — Pure TypeScript Float32Array)
   ├── 3D Transforms & Householder Planar Image-Source Mirroring (transform3d.ts)
   ├── ISO 9613-1 Atmosphere & Speed of Sound (stagebus/acoustics)
   ├── 3D Spherical Directivity Balloon Interpolation (directivity-balloon.ts)
@@ -93,4 +94,4 @@ npm run test:e2e     # Playwright end-to-end browser suite
 
 ## License
 
-Licensed under the **MIT License** (`MIT`) — see [`LICENSE`](./LICENSE). GLL binary container parsing in `src/library/importers/gll/` is ported from [`gll-tools`](https://github.com/cwBudde/gll-tools) (`MIT`, see [`src/library/importers/gll/LICENSE.gll-tools.md`](./src/library/importers/gll/LICENSE.gll-tools.md)).
+Licensed under the **MIT License** (`MIT`) — see [`LICENSE`](./LICENSE). GLL binary container parsing in `src/features/speaker-library/importers/gll/` is ported from [`gll-tools`](https://github.com/cwBudde/gll-tools) (`MIT`, see [`src/features/speaker-library/importers/gll/LICENSE.gll-tools.md`](./src/features/speaker-library/importers/gll/LICENSE.gll-tools.md)).

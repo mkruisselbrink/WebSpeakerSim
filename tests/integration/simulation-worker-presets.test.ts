@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { DEMO_VENUE_PRESETS } from '../../src/library/demo-presets.js';
+import { DEMO_VENUE_PRESETS } from '../../src/presets/demo-presets.js';
 import {
   SimulationWorkerEngine,
   collectResponseTransferables,
-} from '../../src/physics/sim-worker-core.js';
+} from '../../src/sim/worker/sim-worker-core.js';
 
 describe('SimulationWorkerEngine & Demo Venue Presets integration', () => {
   it('evaluates Plan grids, Section grids, coverage metrics, and Virtual Mics across all built-in presets', () => {

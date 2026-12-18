@@ -1,6 +1,6 @@
 # 04. Loudspeaker Models, Spec Builder & File Importers
 
-## 1. Unified `SpeakerDefinition` Data Model (`src/library/speaker-schema.ts`)
+## 1. Unified `SpeakerDefinition` Data Model (`src/domain/speaker/speaker-schema.ts`)
 
 Regardless of whether a loudspeaker comes from the built-in library, the interactive **Datasheet Spec Builder**, or an imported `.gll`, `.clf`, or `.frd` file, the physics engine consumes a uniform `SpeakerDefinition` representation:
 
@@ -68,13 +68,13 @@ Ships with calibrated generic active PA enclosures ready for simulation:
 
 ---
 
-## 4. Client-Side File Importers (`src/library/importers/`)
+## 4. Client-Side File Importers (`src/features/speaker-library/importers/`)
 
 All file imports run 100% locally in the browser and persist imported `SpeakerDefinition` entries into `IndexedDB`—noproprietary manufacturer files are bundled in the repository.
 
 ### 4.1 Binary `.gll` Importer (`gll-importer.ts` & `gll/*`)
 
-- Ported from the clean-room `EASE_GLL` parser in [`cwBudde/gll-tools`](https://github.com/cwBudde/gll-tools) (Copyright (c) Christian-W. Budde, MIT License — see [`src/library/importers/gll/LICENSE.gll-tools.md`](../../src/library/importers/gll/LICENSE.gll-tools.md)).
+- Ported from the clean-room `EASE_GLL` parser in [`cwBudde/gll-tools`](https://github.com/cwBudde/gll-tools) (Copyright (c) Christian-W. Budde, MIT License — see [`src/features/speaker-library/importers/gll/LICENSE.gll-tools.md`](../../src/features/speaker-library/importers/gll/LICENSE.gll-tools.md)).
 - **`gll-binary-reader.ts`:** Little-endian `GllByteReader`, block-bounded `ObjectLSCBuffer` iterator, GLL 8-sample group `BitCompression` delta decompressor (`decompressBitArray`), and Web Streams `DecompressionStream('deflate')` zlib inflator.
 - **`gll-spectrum-parser.ts`:** Decodes both `CLogSpectrumLP` (`v0`) and `TransferFunctionLsPs` (`v1`) `ComplexSequence` records, maps GLL balloon symmetry codes (`Axial`, `Quarter`, `Vertical`, `Horizontal`, `None`) and North/South pole-deduplicated meridian indices, and performs complex-pressure bilinear interpolation mapped from GLL's meridian frame (`0° = +Z` top, `90° = +Y` right) into `WebSpeakerSim`'s local cabinet frame (`0° = +y_L` left, `90° = +z_L` top).
 - **`gll-container-parser.ts` & `gll-speaker-builder.ts`:** Parses `EASE_GLL` v3–v6 `Header` → `GenSystem` → `Database` (`BoxTypes`, `CaseGeometry` bounding-box dimensions, `BoxInputConfig` source-to-filter links, `SourceDefinitions` with `BalloonData` + `OnAxisSpectrum`, and `FilterGroups` with `LogSpectrum` & `IIR` crossovers evaluated via `stagebus/dsp`), coherently summing multi-way driver placements (`LF` + `HF` with geometric offset phase) into ready-to-simulate `SpeakerDefinition` models.
