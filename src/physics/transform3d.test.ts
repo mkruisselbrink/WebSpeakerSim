@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_GROUND_REFLECTOR } from '../model/ground-reflector.js';
 import {
-  DEFAULT_GROUND_REFLECTOR,
   MIN_PROPAGATION_DISTANCE_M,
   buildOrientationMatrix,
   computeLocalDirection,

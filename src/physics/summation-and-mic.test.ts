@@ -4,10 +4,11 @@
 import { DEFAULT_SOURCE_DSP_CONFIG } from 'stagebus/dsp';
 import { describe, expect, it } from 'vitest';
 import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
+import { DEFAULT_GROUND_REFLECTOR } from '../model/ground-reflector.js';
 import type { ProjectScene } from '../model/project-types.js';
+import { exportVirtualMicToFrd } from './frd-export.js';
 import { evaluatePlanGrid } from './summation-solver.js';
-import { DEFAULT_GROUND_REFLECTOR } from './transform3d.js';
-import { evaluateVirtualMic, exportVirtualMicToFrd } from './virtual-mic-solver.js';
+import { evaluateVirtualMic } from './virtual-mic-solver.js';
 
 function createBasePointScene(): ProjectScene {
   return {

@@ -9,11 +9,8 @@
 import type { ProjectStore } from '../model/project-store.js';
 import type { ProjectScene } from '../model/project-types.js';
 import { RAD_TO_DEG } from '../physics/transform3d.js';
-import {
-  getAimHandleWorldPoint,
-  type RulerOverlayState,
-  type ViewportMode,
-} from './canvas-cad-painter.js';
+import { getAimHandleWorldPoint } from './cad-entity-painter.js';
+import type { RulerOverlayState, ViewportMode } from './cad-grid-ruler.js';
 import {
   panCameraByPixels,
   screenToWorld,

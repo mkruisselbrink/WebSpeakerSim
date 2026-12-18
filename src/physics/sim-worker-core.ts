@@ -10,14 +10,10 @@
 import { getBuiltinSpeakers } from '../library/builtin-speakers.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { ProjectScene } from '../model/project-types.js';
-import {
-  evaluatePlanGrid,
-  evaluateSectionGrid,
-  expandSceneRadiators,
-  type PlanGridResult,
-  type SectionGridResult,
-} from './summation-solver.js';
-import { evaluateVirtualMicFromRadiators, type VirtualMicResponse } from './virtual-mic-solver.js';
+import { expandSceneRadiators } from './radiator-expander.js';
+import type { PlanGridResult, SectionGridResult, VirtualMicResponse } from './sim-types.js';
+import { evaluatePlanGrid, evaluateSectionGrid } from './summation-solver.js';
+import { evaluateVirtualMicFromRadiators } from './virtual-mic-solver.js';
 
 /** Discriminated union of request messages accepted by `SimulationWorkerEngine`. */
 export type SimulationWorkerRequest =

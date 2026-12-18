@@ -22,11 +22,11 @@ import type {
   ColormapPaletteId,
   ColormapRangeMode,
   IsolineStepDb,
-} from '../../src/model/project-store.js';
+} from '../../src/model/colormap-config.js';
 import type { SubArrayMode } from '../../src/model/project-types.js';
 import type { ViewportLayoutMode } from '../../src/model/url-state.js';
 import { WSS_DYNAMIC_TEST_IDS, WSS_TEST_IDS, type WssTestId } from '../../src/ui/test-ids.ts';
-import type { BandOptionKey } from '../../src/ui/topbar/topbar-view.js';
+import type { BandOptionKey } from '../../src/ui/topbar/analysis-band-options.js';
 
 export {
   WSS_TEST_IDS,
@@ -227,16 +227,15 @@ export class WssPageDriver extends SbusPageDriverBase<WssTestId> {
   }
 
   async dismissToast(): Promise<void> {
-    await this.page.evaluate(() => {
+    await this.page.evaluate(async () => {
       const app = document.querySelector('web-speaker-sim-app') as unknown as {
-        toastMessage?: string;
-        requestUpdate?: () => void;
+        toast?: { clear?: () => void };
+        updateComplete?: Promise<unknown>;
       } | null;
-      if (app) {
-        app.toastMessage = '';
-        app.requestUpdate?.();
-      }
+      app?.toast?.clear?.();
+      await app?.updateComplete;
     });
+    await expect(this.byTestId(WSS_TEST_IDS.toastBanner)).toBeHidden();
   }
 
   async dragAcousticRulerOnPlan(

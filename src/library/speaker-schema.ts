@@ -11,7 +11,7 @@ import type {
   WssSpeakerCategory,
   WssSpeakerOriginKind,
   WssSpeakerPassbandHz,
-} from 'stagebus/contracts';
+} from 'stagebus/contracts/wss';
 import type { SourceDspConfig } from 'stagebus/dsp';
 import type { DirectivityBalloon } from '../physics/directivity-balloon.js';
 import type { Vec3 } from '../physics/transform3d.js';

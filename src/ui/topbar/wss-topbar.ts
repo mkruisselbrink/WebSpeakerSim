@@ -7,15 +7,9 @@
  * `#wss-heatmap-popover` native popovers within a dedicated Shadow Root.
  */
 
-import {
-  StoreSubscriptionController,
-  type WcoSafeInsets,
-  sbusControlsCss,
-  sbusPanelsCss,
-  sbusTokensCss,
-  sbusTopbarCss,
-  toggleAnchoredPopover,
-} from 'stagebus/ui';
+import { StoreSubscriptionController, type WcoSafeInsets } from 'stagebus/ui/controllers';
+import { toggleAnchoredPopover } from 'stagebus/ui/popover';
+import { sbusControlsCss, sbusPanelsCss, sbusTokensCss, sbusTopbarCss } from 'stagebus/ui/styles';
 import { LitElement, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { ProjectStore } from '../../model/project-store.js';

@@ -14,58 +14,14 @@ import {
 } from 'stagebus/acoustics';
 import { evaluateCompiledDspAtFrequency } from 'stagebus/dsp';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
-import type {
-  AnalysisBandSelection,
-  ProjectScene,
-  SectionBounds2D,
-  ViewportBounds2D,
-} from '../model/project-types.js';
-import {
-  CELL_MASK_AUDIENCE,
-  CELL_MASK_BACKGROUND,
-  CELL_MASK_STAGE,
-  computeCoverageStatistics,
-  resolvePlanPointSurface,
-  type CoverageStatistics,
-} from './coverage-stats.js';
+import type { AnalysisBandSelection, ProjectScene } from '../model/project-types.js';
+import { computeCoverageStatistics, resolvePlanPointSurface } from './coverage-stats.js';
 import { sampleDirectivityBalloon } from './directivity-balloon.js';
 import { expandSceneRadiators, type ActiveRadiator } from './radiator-expander.js';
+import type { PlanGridResult, SectionGridResult } from './sim-types.js';
 import { computeLocalDirection, type Vec3 } from './transform3d.js';
 
-export {
-  CELL_MASK_AUDIENCE,
-  CELL_MASK_BACKGROUND,
-  CELL_MASK_STAGE,
-  computeCoverageStatistics,
-  expandSceneRadiators,
-  type ActiveRadiator,
-  type CoverageStatistics,
-};
-
 const LN10_OVER_20 = Math.LN10 / 20;
-
-/** Evaluated horizontal Plan view SPL grid, surface mask, and coverage statistics. */
-export interface PlanGridResult {
-  readonly cols: number;
-  readonly rows: number;
-  readonly bounds: ViewportBounds2D;
-  readonly stepM: number;
-  /** Row-major `[row * cols + col]` SPL in dB (`row = 0` at `yMin`, `col = 0` at `xMin`). */
-  readonly splDb: Float32Array;
-  /** Row-major cell classification (`0` background, `1` audience, `2` stage). */
-  readonly surfaceMask: Uint8Array;
-  readonly stats: CoverageStatistics;
-}
-
-/** Evaluated vertical Side Section SPL grid at `bounds.sliceYM`. */
-export interface SectionGridResult {
-  readonly cols: number;
-  readonly rows: number;
-  readonly bounds: SectionBounds2D;
-  readonly stepM: number;
-  /** Row-major `[row * cols + col]` SPL in dB (`row = 0` at `zMin`, `col = 0` at `xMin`). */
-  readonly splDb: Float32Array;
-}
 
 interface EvaluationBands {
   readonly frequenciesHz: Float32Array;

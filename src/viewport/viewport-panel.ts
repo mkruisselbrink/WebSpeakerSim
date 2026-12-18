@@ -7,12 +7,14 @@
  */
 
 import { DualCanvasController } from 'stagebus/canvas';
-import { sbusTokensCss } from 'stagebus/ui';
+import { sbusTokensCss } from 'stagebus/ui/styles';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import { resolveEffectiveSplRange, type ProjectStore } from '../model/project-store.js';
+import { resolveEffectiveSplRange } from '../model/colormap-config.js';
+import type { ProjectStore } from '../model/project-store.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
-import { paintViewportCadOverlay, type ViewportMode } from './canvas-cad-painter.js';
+import type { ViewportMode } from './cad-grid-ruler.js';
+import { paintViewportCadOverlay } from './canvas-cad-painter.js';
 import { GlHeatmapRenderer, type HeatmapGridInput } from './gl-heatmap-renderer.js';
 import {
   fitCameraToWorldBox,

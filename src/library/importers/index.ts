@@ -5,28 +5,13 @@
  * Loudspeaker file import dispatcher (`src/library/importers/index.ts`).
  */
 
+import { deserializeSpeakerFromJson } from '../speaker-json-codec.js';
 import type { SpeakerDefinition } from '../speaker-schema.js';
 import { parseClfText } from './clf-importer.js';
-import {
-  buildSpeakerFromFrdText,
-  deserializeSpeakerFromJson,
-  parseFrdCurveText,
-  serializeSpeakerToJson,
-  type FrdImportOptions,
-} from './frd-importer.js';
-import { GLL_MAGIC, inflateZlibBlock, parseGllBuffer } from './gll-importer.js';
+import { buildSpeakerFromFrdText, type FrdImportOptions } from './frd-importer.js';
+import { parseGllBuffer } from './gll-importer.js';
 
-export {
-  GLL_MAGIC,
-  inflateZlibBlock,
-  parseGllBuffer,
-  parseClfText,
-  parseFrdCurveText,
-  buildSpeakerFromFrdText,
-  serializeSpeakerToJson,
-  deserializeSpeakerFromJson,
-  type FrdImportOptions,
-};
+export type { FrdImportOptions };
 
 /**
  * Dispatches a loudspeaker file (`ArrayBuffer`) by extension or header magic into

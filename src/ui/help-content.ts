@@ -5,7 +5,7 @@
  * Help dialog summary, attribution, external resource links, and keyboard shortcut catalog.
  */
 
-import type { HelpResourceLink, HelpShortcutItem } from 'stagebus/ui';
+import type { HelpResourceLink, HelpShortcutItem } from 'stagebus/ui/help-modal';
 
 /** Canonical GitHub repository URL for WebSpeakerSim. */
 export const WSS_GITHUB_REPO_URL = 'https://github.com/mkruisselbrink/WebSpeakerSim';

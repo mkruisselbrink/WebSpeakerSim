@@ -1,6 +1,7 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // SPDX-License-Identifier: MIT
 
+import { formatFrequencyLabel, normXToValue, valueToNormX } from 'stagebus/charts';
 import { describe, expect, it } from 'vitest';
 import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
 import { DEMO_VENUE_PRESETS } from '../library/demo-presets.js';
@@ -12,9 +13,6 @@ import {
   buildWssCursorReadoutModel,
   computeAdaptivePlotBounds,
   computeAudienceSplHistogram,
-  formatFrequencyLabel,
-  normXToValue,
-  valueToNormX,
 } from './wss-chart-adapter.js';
 
 describe('wss-chart-adapter & SPL histogram', () => {

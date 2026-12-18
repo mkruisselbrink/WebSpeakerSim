@@ -2,10 +2,15 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Property inspector for DSP Processor Groups using `stagebus/audio-ui` `renderDspChainEditor`.
+ * Property inspector for DSP Processor Groups using `<sbus-dsp-chain-editor>`.
  */
 
-import { renderDspChainEditor } from 'stagebus/audio-ui';
+import 'stagebus/define/sbus-dsp-chain-editor';
+import type {
+  DspPatchEventDetail,
+  EqBandPatchEventDetail,
+  EqBandRemoveEventDetail,
+} from 'stagebus/audio-ui/dsp-chain-editor';
 import type { ParametricEqBand } from 'stagebus/dsp';
 import { createId } from 'stagebus/utils';
 import { html, nothing, type TemplateResult } from 'lit';
@@ -96,13 +101,13 @@ export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): Tem
         </div>
       </div>
 
-      ${renderDspChainEditor({
-        entityId: grp.id,
-        dsp,
-        maxEqBands: 8,
-        muteLabel: 'Mute Group',
-        tipText: 'Tip: Drag EQ handles on Magnitude chart; Shift + Drag or Wheel for Q.',
-        testIds: {
+      <sbus-dsp-chain-editor
+        .entityId=${grp.id}
+        .dsp=${dsp}
+        .maxEqBands=${8}
+        .muteLabel=${'Mute Group'}
+        .tipText=${'Tip: Drag EQ handles on Magnitude chart; Shift + Drag or Wheel for Q.'}
+        .testIds=${{
           gainDb: 'grp-gain-db',
           delayMs: 'grp-delay-ms',
           invertPolarity: 'grp-polarity-checkbox',
@@ -110,15 +115,22 @@ export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): Tem
           lpfTopology: 'grp-lpf-topology',
           addEqBand: 'btn-add-eq-band',
           eqBandCardPrefix: 'eq-band-',
-        },
-        onPatchDsp: (patch, txKey) => store.updateDspGroup(grp.id, { dsp: patch }, txKey),
-        onPatchEqBand: patchEqBand,
-        onAddEqBand: addEqBand,
-        onRemoveEqBand: (_idx, bandId) =>
+        }}
+        @dsp-patch=${(ev: CustomEvent<DspPatchEventDetail>) =>
+          store.updateDspGroup(grp.id, { dsp: ev.detail.patch }, ev.detail.transactionKey)}
+        @eq-band-patch=${(ev: CustomEvent<EqBandPatchEventDetail>) =>
+          patchEqBand(
+            ev.detail.bandIndex,
+            ev.detail.bandId,
+            ev.detail.patch,
+            ev.detail.transactionKey,
+          )}
+        @eq-band-add=${() => addEqBand()}
+        @eq-band-remove=${(ev: CustomEvent<EqBandRemoveEventDetail>) =>
           store.updateDspGroup(grp.id, {
-            dsp: { eqBands: dsp.eqBands.filter((b) => b.id !== bandId) },
-          }),
-      })}
+            dsp: { eqBands: dsp.eqBands.filter((b) => b.id !== ev.detail.bandId) },
+          })}
+      ></sbus-dsp-chain-editor>
     </div>
   `;
 }

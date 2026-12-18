@@ -6,11 +6,8 @@
  * + portable `.wss-project.json` project bundle I/O (`src/model/session-storage.ts`).
  */
 
-import {
-  validateWssProjectV1,
-  type WssProjectBundle,
-  type WssSpeakerJson,
-} from 'stagebus/contracts';
+import type { WssProjectBundle, WssSpeakerJson } from 'stagebus/contracts/wss';
+import { validateWssProjectV1 } from 'stagebus/contracts/wss/validate-project';
 import {
   IdbRepository,
   type IdbFactoryLike,
@@ -19,9 +16,9 @@ import {
 import {
   deserializeSpeakerFromJson,
   serializeSpeakerToJson,
-} from '../library/importers/frd-importer.js';
+} from '../library/speaker-json-codec.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
-import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from './project-store.js';
+import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from './colormap-config.js';
 import type { ProjectScene } from './project-types.js';
 
 /** IndexedDB database name used by WebSpeakerSim. */

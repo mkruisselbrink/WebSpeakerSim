@@ -10,17 +10,10 @@ import type { AtmosphericConditions } from 'stagebus/acoustics';
 import { DEFAULT_SOURCE_DSP_CONFIG, type SourceDspConfigPatch } from 'stagebus/dsp';
 import { ReactiveUndoStore } from 'stagebus/state';
 import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
-import { getDemoPresetById } from '../library/demo-presets.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
-import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
-import {
-  DEFAULT_COLORMAP_CONFIG,
-  resolveEffectiveSplRange,
-  type ColormapConfig,
-  type ColormapPaletteId,
-  type ColormapRangeMode,
-  type IsolineStepDb,
-} from './colormap-config.js';
+import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from './colormap-config.js';
+import { createEmptyProjectScene } from './default-scene.js';
+import { DEFAULT_GROUND_REFLECTOR, findGroundReflector } from './ground-reflector.js';
 import type {
   AnalysisBandSelection,
   AudienceSurface,
@@ -30,15 +23,6 @@ import type {
   SubArrayInstance,
   VirtualMicInstance,
 } from './project-types.js';
-
-export {
-  DEFAULT_COLORMAP_CONFIG,
-  resolveEffectiveSplRange,
-  type ColormapConfig,
-  type ColormapPaletteId,
-  type ColormapRangeMode,
-  type IsolineStepDb,
-};
 
 /** Discriminated union identifying the currently selected scene entity or environment panel. */
 export type SelectedEntity =
@@ -68,7 +52,7 @@ export class ProjectStore {
   private idCounter = 1;
 
   constructor(initialScene?: ProjectScene, maxHistory: number = 60) {
-    const startScene = initialScene ?? getDemoPresetById('club-cardioid-pa').createScene();
+    const startScene = initialScene ?? createEmptyProjectScene();
     this.sceneStore = new ReactiveUndoStore<ProjectScene>(startScene, { maxHistory });
     this.sceneStore.subscribe((_state, isInteractive) => {
       this.emit('scene', isInteractive);
@@ -195,11 +179,6 @@ export class ProjectStore {
     this.sceneStore.replace(scene, recordUndo);
   }
 
-  public loadPreset(presetId: string): void {
-    const preset = getDemoPresetById(presetId);
-    this.replaceProject(preset.createScene(), true);
-  }
-
   public undo(): boolean {
     return this.sceneStore.undo();
   }
@@ -224,7 +203,7 @@ export class ProjectStore {
 
   public setGroundReflection(enabled: boolean, reflectionFactor?: number, txKey?: string): void {
     this.updateScene((s) => {
-      const existing = s.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
+      const existing = findGroundReflector(s);
       const updated = existing
         ? s.reflectors.map((r) =>
             r.id === DEFAULT_GROUND_REFLECTOR.id

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { getDemoPresetById } from '../library/demo-presets.js';
 import { buildSpeakerFromSpec } from '../library/spec-builder.js';
-import { DEFAULT_COLORMAP_CONFIG } from './project-store.js';
+import { DEFAULT_COLORMAP_CONFIG } from './colormap-config.js';
 import {
   IDB_DATABASE_NAME,
   IDB_DATABASE_VERSION,

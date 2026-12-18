@@ -9,10 +9,6 @@
 import {
   computeAdaptiveGroupDelayBounds,
   computeAdaptiveMagnitudeBounds,
-  formatFrequencyLabel,
-  normXToValue,
-  valueToNormX,
-  valueToNormY,
   type ChartAxisBounds,
   type ChartScene,
   type CursorReadoutModel,
@@ -23,10 +19,8 @@ import {
   type TraceSeries,
 } from 'stagebus/charts';
 import type { DspGroup, VirtualMicInstance } from '../model/project-types.js';
-import { CELL_MASK_AUDIENCE, type PlanGridResult } from '../physics/summation-solver.js';
-import type { VirtualMicResponse } from '../physics/virtual-mic-solver.js';
-
-export { formatFrequencyLabel, normXToValue, valueToNormX, valueToNormY, type MagnitudeSpanMode };
+import { CELL_MASK_AUDIENCE } from '../physics/coverage-stats.js';
+import type { PlanGridResult, VirtualMicResponse } from '../physics/sim-types.js';
 
 /** Accent color for interactive EQ handles & legend dot (distinct from Mic #2 green). */
 export const EQ_OVERLAY_ACCENT_COLOR = '#f59e0b';

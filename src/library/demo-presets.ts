@@ -7,8 +7,8 @@
 
 import { DEFAULT_ATMOSPHERE } from 'stagebus/acoustics';
 import { DEFAULT_SOURCE_DSP_CONFIG } from 'stagebus/dsp';
+import { DEFAULT_GROUND_REFLECTOR } from '../model/ground-reflector.js';
 import type { ProjectScene } from '../model/project-types.js';
-import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 
 /** Identifier of a built-in demo venue preset. */
 export type VenuePresetId =

@@ -234,12 +234,3 @@ export function reflectPoseAcrossPlane(
 
   return { position, basis };
 }
-
-/** Default hard ground reflector at Z = 0. */
-export const DEFAULT_GROUND_REFLECTOR: PlanarReflector = {
-  id: 'ground-plane',
-  normal: { x: 0, y: 0, z: 1 },
-  offset: 0,
-  reflectionFactor: 0.9,
-  enabled: true,
-};

@@ -6,15 +6,16 @@
  * and interactive inter-group Auto Time-Alignment.
  */
 
-import { downloadTextFile, numVal, slugifyFilename } from 'stagebus/ui';
+import { numVal } from 'stagebus/ui/inspector';
+import { downloadTextFile, slugifyFilename } from 'stagebus/utils';
 import { html, type TemplateResult } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { VirtualMicInstance } from '../../model/project-types.js';
+import { exportVirtualMicToFrd } from '../../physics/frd-export.js';
 import { computeGroupAlignmentPreview } from '../../physics/group-alignment.js';
 import type { SimulationSnapshot } from '../../physics/sim-controller.js';
-import { exportVirtualMicToFrd } from '../../physics/virtual-mic-solver.js';
 
 /** State and callbacks driving inter-group auto-alignment inside the mic inspector. */
 export interface AlignmentUiState {

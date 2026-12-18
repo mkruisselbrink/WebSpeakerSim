@@ -6,7 +6,8 @@
  * local workspace autosave resets.
  */
 
-import { sbusControlsCss, sbusTokensCss } from 'stagebus/ui';
+import 'stagebus/define/sbus-modal';
+import { sbusControlsCss, sbusTokensCss } from 'stagebus/ui/styles';
 import { LitElement, css, html, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { SavedProjectRecord } from '../../model/session-storage.js';

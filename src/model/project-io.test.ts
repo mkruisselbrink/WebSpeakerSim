@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
+import { getDemoPresetById } from '../library/demo-presets.js';
 import { buildSpeakerFromSpec } from '../library/spec-builder.js';
 import {
   buildProjectBundleDownload,
@@ -42,7 +43,7 @@ function createMemoryRepo(): ProjectPersistenceRepositoryLike & {
 
 describe('project-io helpers', () => {
   it('serializes and re-imports project bundles including custom speakers and colormap', async () => {
-    const srcStore = new ProjectStore();
+    const srcStore = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
     srcStore.updateScene((s) => ({ ...s, name: 'Arena Main Hang #2' }));
     srcStore.setColormap({ palette: 'viridis', rangeMode: 'auto-12' });
 
@@ -62,7 +63,7 @@ describe('project-io helpers', () => {
     const download = buildProjectBundleDownload(srcStore);
     expect(download.filename).toBe('arena-main-hang-2.wss-project.json');
 
-    const dstStore = new ProjectStore();
+    const dstStore = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
     const repo = createMemoryRepo();
     const importedScene = await importProjectBundleText(download.json, dstStore, repo);
 
@@ -75,7 +76,7 @@ describe('project-io helpers', () => {
   });
 
   it('saves scene snapshots to the repository with normalized proj-* identifiers', async () => {
-    const store = new ProjectStore();
+    const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
     store.updateScene((s) => ({ ...s, name: 'Festival Delay Tower' }));
     const repo = createMemoryRepo();
 
@@ -90,7 +91,7 @@ describe('project-io helpers', () => {
   });
 
   it('supports showSaveFilePicker, direct saveProjectToHandle, and showOpenFilePicker round-trips', async () => {
-    const store = new ProjectStore();
+    const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
     store.updateScene((s) => ({ ...s, name: 'Touring Theater Rig' }));
     const repo = createMemoryRepo();
 
@@ -143,7 +144,7 @@ describe('project-io helpers', () => {
     expect(diskContent).toContain('Touring Theater Rig v2');
 
     // Re-open into a fresh store via showOpenFilePicker
-    const reopenedStore = new ProjectStore();
+    const reopenedStore = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
     const openRes = await openProjectViaFilePicker(reopenedStore, repo, {
       async showOpenFilePicker() {
         return [mockHandle];
@@ -154,7 +155,7 @@ describe('project-io helpers', () => {
   });
 
   it('throws a plain-language error on corrupt JSON project bundle import', async () => {
-    const store = new ProjectStore();
+    const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
     const repo = createMemoryRepo();
     await expect(importProjectBundleText('{ broken-json', store, repo)).rejects.toThrow(
       'File is not valid JSON.',

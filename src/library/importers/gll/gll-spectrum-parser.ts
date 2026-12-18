@@ -7,7 +7,7 @@
  * `BalloonData` pole-deduplicated spherical grid indexing, and complex-pressure interpolation.
  */
 
-import { GllByteReader, decompressBitArray } from './gll-binary-reader.js';
+import { decompressBitArray, type GllByteReader } from './gll-binary-reader.js';
 
 /** Scale factor converting GLL `int16` level values to decibels. */
 export const LEVEL_SCALE_FACTOR = 0.01; // int16 * 0.01 = dB

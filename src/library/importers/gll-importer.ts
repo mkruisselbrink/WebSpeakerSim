@@ -22,20 +22,10 @@ import {
   GLL_FORMAT_ID,
   GLL_MAGIC,
   GllByteReader,
-  decompressBitArray,
   inflateZlibBlock,
 } from './gll/gll-binary-reader.js';
-import { type GllContainer, parseGllContainer } from './gll/gll-container-parser.js';
+import { parseGllContainer } from './gll/gll-container-parser.js';
 import { buildSpeakersFromGllContainer } from './gll/gll-speaker-builder.js';
-
-export {
-  GLL_FORMAT_ID,
-  GLL_MAGIC,
-  decompressBitArray,
-  inflateZlibBlock,
-  parseGllContainer,
-  type GllContainer,
-};
 
 function isLikelyZlibHeader(b0: number, b1: number): boolean {
   if ((b0 & 0x0f) !== 8) return false;

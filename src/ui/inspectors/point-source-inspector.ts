@@ -5,7 +5,7 @@
  * Property inspector for Point Source loudspeaker enclosures.
  */
 
-import { numVal } from 'stagebus/ui';
+import { numVal } from 'stagebus/ui/inspector';
 import { html, type TemplateResult } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';

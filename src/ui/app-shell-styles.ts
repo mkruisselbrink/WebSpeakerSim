@@ -5,7 +5,7 @@
  * Application shell layout styles composing `stagebus/ui` design tokens, controls, and panels.
  */
 
-import { sbusControlsCss, sbusPanelsCss, sbusTokensCss } from 'stagebus/ui';
+import { sbusControlsCss, sbusPanelsCss, sbusTokensCss } from 'stagebus/ui/styles';
 import { css } from 'lit';
 
 /** Lit CSS stylesheet array for `<web-speaker-sim-app>` workspace and inspector layout. */
@@ -100,6 +100,9 @@ export const appShellStyles = [
     }
 
     .scene-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
       flex: 0 0 42%;
       min-height: 180px;
       max-height: 46%;
@@ -107,15 +110,6 @@ export const appShellStyles = [
       scrollbar-width: thin;
       border-bottom: 1px solid var(--_sbus-border-subtle);
       padding: 6px 8px;
-    }
-
-    .scene-sidebar .sbus-btn.sbus-tree-toggle-btn {
-      min-inline-size: 64px;
-      justify-content: center;
-    }
-
-    .scene-sidebar .sbus-badge {
-      text-transform: none;
     }
 
     .inspector-pane {

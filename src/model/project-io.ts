@@ -6,7 +6,7 @@
  * `showSaveFilePicker` + direct `Cmd/Ctrl + S` save-in-place), and IndexedDB scene snapshots.
  */
 
-import { downloadTextFile, slugifyFilename } from 'stagebus/ui';
+import { downloadTextFile, slugifyFilename } from 'stagebus/utils';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { ProjectStore } from './project-store.js';
 import type { ProjectScene } from './project-types.js';
@@ -79,15 +79,6 @@ export function buildProjectBundleDownload(store: ProjectStore): SerializedProje
     filename: `${slug}.wss-project.json`,
     json,
   };
-}
-
-/**
- * Triggers a browser download of the active project's `.wss-project.json` bundle.
- */
-export function exportProjectBundleToFile(store: ProjectStore): SerializedProjectDownload {
-  const payload = buildProjectBundleDownload(store);
-  downloadTextFile(payload.json, payload.filename, 'application/json');
-  return payload;
 }
 
 /**

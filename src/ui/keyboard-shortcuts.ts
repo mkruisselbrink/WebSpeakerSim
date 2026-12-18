@@ -9,7 +9,7 @@ import {
   dispatchKeyboardShortcut,
   isEditableShortcutTarget,
   type ShortcutEventLike,
-} from 'stagebus/ui';
+} from 'stagebus/ui/keyboard';
 import type { ViewportLayoutMode } from '../model/url-state.js';
 
 /** Action callbacks invoked by global keyboard shortcuts in WebSpeakerSim. */

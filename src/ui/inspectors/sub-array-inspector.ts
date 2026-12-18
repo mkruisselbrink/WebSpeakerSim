@@ -6,7 +6,7 @@
  */
 
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
-import { numVal } from 'stagebus/ui';
+import { numVal } from 'stagebus/ui/inspector';
 import { html, nothing, type TemplateResult } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';

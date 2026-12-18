@@ -13,49 +13,18 @@ import {
   computeCWeightingDb,
   computeSpeedOfSoundMpS,
   createLogFrequencyGrid,
-  serializeFrdText,
 } from 'stagebus/acoustics';
 import { computeGroupDelayFromPhasorsMs, evaluateCompiledDspAtFrequency } from 'stagebus/dsp';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { ProjectScene, VirtualMicInstance } from '../model/project-types.js';
 import { sampleDirectivityBalloon } from './directivity-balloon.js';
-import { expandSceneRadiators, type ActiveRadiator } from './summation-solver.js';
+import { expandSceneRadiators, type ActiveRadiator } from './radiator-expander.js';
+import {
+  DEFAULT_VIRTUAL_MIC_BIN_COUNT,
+  type DiscreteArrivalImpulse,
+  type VirtualMicResponse,
+} from './sim-types.js';
 import { RAD_TO_DEG, computeLocalDirection } from './transform3d.js';
-
-/** Single direct or reflected ray arrival impulse recorded at a virtual microphone. */
-export interface DiscreteArrivalImpulse {
-  readonly radiatorId: string;
-  readonly label: string;
-  readonly dspGroupId: string;
-  readonly isReflection: boolean;
-  readonly arrivalTimeMs: number;
-  readonly distanceM: number;
-  /** Broadband 1 kHz / passband arrival level in dB SPL. */
-  readonly levelDbSpl: number;
-  readonly polaritySign: 1 | -1;
-}
-
-/** Full complex transfer response, arrival impulses, and weighted broadband SPLs for a virtual mic. */
-export interface VirtualMicResponse {
-  readonly micId: string;
-  readonly micName: string;
-  readonly frequenciesHz: Float32Array;
-  /** Predicted SPL per bin in dB. */
-  readonly magnitudeDbSpl: Float32Array;
-  /** Phase in [-180, 180] degrees compensated for `referenceDelayMs` (first arrival time) so curves are readable without steep flight-time wrap! */
-  readonly phaseDeg: Float32Array;
-  /** Group delay in ms relative to `referenceDelayMs`. */
-  readonly groupDelayMs: Float32Array;
-  /** Time-of-flight + electronic delay of the earliest arriving wave in ms (used as phase reference t = 0). */
-  readonly referenceDelayMs: number;
-  readonly broadbandSplZDb: number;
-  readonly broadbandSplADb: number;
-  readonly broadbandSplCDb: number;
-  readonly arrivals: readonly DiscreteArrivalImpulse[];
-}
-
-/** Default number of log-spaced frequency bins evaluated for virtual microphone plots. */
-export const DEFAULT_VIRTUAL_MIC_BIN_COUNT = 241;
 
 /** Expands `scene` radiators and evaluates the full frequency-domain response at `mic`. */
 export function evaluateVirtualMic(
@@ -278,17 +247,4 @@ export function evaluateVirtualMicFromRadiators(
     broadbandSplCDb: sumC > 1e-18 ? 10 * Math.log10(sumC) : -120,
     arrivals,
   };
-}
-
-/**
- * Exports a `VirtualMicResponse` as standard 3-column `.frd` text (`FreqHz\tMagDb\tPhaseDeg`)
- * so predicted responses can be imported directly into WebSoundMeter as Stored Traces.
- */
-export function exportVirtualMicToFrd(micResponse: VirtualMicResponse): string {
-  return serializeFrdText(
-    micResponse.frequenciesHz,
-    micResponse.magnitudeDbSpl,
-    micResponse.phaseDeg,
-    `WebSpeakerSim Predicted Response — ${micResponse.micName} (ref arrival ${micResponse.referenceDelayMs.toFixed(2)} ms, ${micResponse.broadbandSplADb.toFixed(1)} dBA)`,
-  );
 }

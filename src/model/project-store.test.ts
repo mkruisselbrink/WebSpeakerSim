@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
+import { getDemoPresetById } from '../library/demo-presets.js';
 import { buildSpeakerFromSpec } from '../library/spec-builder.js';
 import { ProjectStore } from './project-store.js';
 import { SimulationController } from '../physics/sim-controller.js';
 
 describe('ProjectStore & SimulationController', () => {
   it('supports CRUD on sources, sub arrays, surfaces, DSP groups, and virtual mics', () => {
-    const store = new ProjectStore();
+    const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
     const initialSources = store.scene.pointSources.length;
 
     const ps = store.addPointSource({ name: 'Outfill L' });
@@ -31,7 +32,7 @@ describe('ProjectStore & SimulationController', () => {
   });
 
   it('coalesces continuous drag transactions into a single Undo/Redo history step', () => {
-    const store = new ProjectStore();
+    const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
     const psId = store.scene.pointSources[0].id;
     const startX = store.scene.pointSources[0].position.x;
 
@@ -57,7 +58,7 @@ describe('ProjectStore & SimulationController', () => {
   });
 
   it('synchronizes custom speakers and computes snapshots via SimulationController in Node fallback', () => {
-    const store = new ProjectStore();
+    const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
     const controller = new SimulationController(store, false);
 
     expect(controller.snapshot.planGrid).not.toBeNull();

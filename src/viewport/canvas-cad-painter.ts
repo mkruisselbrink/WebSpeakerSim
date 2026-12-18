@@ -7,10 +7,11 @@
 
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
-import type { ColormapConfig, SelectedEntity } from '../model/project-store.js';
+import type { ColormapConfig } from '../model/colormap-config.js';
+import type { SelectedEntity } from '../model/project-store.js';
 import type { ProjectScene } from '../model/project-types.js';
+import type { VirtualMicResponse } from '../physics/sim-types.js';
 import { expandSubwooferArray } from '../physics/sub-array-designer.js';
-import type { VirtualMicResponse } from '../physics/virtual-mic-solver.js';
 import {
   drawPointSources,
   drawSubArrays,
@@ -29,8 +30,6 @@ import {
 } from './cad-grid-ruler.js';
 import { drawSurfaces } from './cad-zone-painter.js';
 import { worldToScreen, type ViewportCamera2D } from './viewport-coords.js';
-
-export { getAimHandleWorldPoint, type RulerOverlayState, type ViewportMode };
 
 /** Input snapshot and configuration options for `paintViewportCadOverlay`. */
 export interface CadPaintOptions {

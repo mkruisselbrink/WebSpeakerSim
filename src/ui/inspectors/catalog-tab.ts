@@ -7,9 +7,9 @@
  */
 
 import { html, nothing, type TemplateResult } from 'lit';
-import 'stagebus/audio-ui';
-import { buildAcousticProfileSummary } from 'stagebus/contracts';
-import { toWssSpeakerJson } from '../../library/importers/frd-importer.js';
+import 'stagebus/define/sbus-speaker-acoustics-card';
+import { buildAcousticProfileSummary } from 'stagebus/contracts/wss';
+import { toWssSpeakerJson } from '../../library/speaker-json-codec.js';
 import type { SpeakerDefinition } from '../../library/speaker-schema.js';
 
 const ORIGIN_LABELS: Record<string, string> = {

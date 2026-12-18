@@ -5,7 +5,7 @@
  * Property inspector for Audience Listening Planes and Stage Rejection Surfaces.
  */
 
-import { numVal } from 'stagebus/ui';
+import { numVal } from 'stagebus/ui/inspector';
 import { html, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { AudienceSurface } from '../../model/project-types.js';

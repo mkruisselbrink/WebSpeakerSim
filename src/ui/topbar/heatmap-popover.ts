@@ -6,14 +6,14 @@
  * (`#wss-heatmap-popover`) rendered inside `<wss-topbar>`.
  */
 
-import { syncAnchoredPopoverToggle, type PopoverParentRootLike } from 'stagebus/ui';
+import { syncAnchoredPopoverToggle, type PopoverParentRootLike } from 'stagebus/ui/popover';
 import { html, nothing, type TemplateResult } from 'lit';
 import type {
   ColormapPaletteId,
   ColormapRangeMode,
   IsolineStepDb,
-  ProjectStore,
-} from '../../model/project-store.js';
+} from '../../model/colormap-config.js';
+import type { ProjectStore } from '../../model/project-store.js';
 
 /** Compact toolbar pill labels for each `ColormapRangeMode`. */
 export const SHORT_RANGE_LABELS: Record<ColormapRangeMode, string> = {

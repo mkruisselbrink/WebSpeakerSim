@@ -1,19 +1,16 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // SPDX-License-Identifier: MIT
 
+import { parseFrdCurveText } from 'stagebus/acoustics';
 import { describe, expect, it } from 'vitest';
 import { sampleDirectivityBalloon } from '../../physics/directivity-balloon.js';
+import { deserializeSpeakerFromJson, serializeSpeakerToJson } from '../speaker-json-codec.js';
 import { buildSpeakerFromSpec } from '../spec-builder.js';
-import {
-  buildSpeakerFromFrdText,
-  deserializeSpeakerFromJson,
-  importSpeakerArrayBuffer,
-  inflateZlibBlock,
-  parseClfText,
-  parseFrdCurveText,
-  parseGllBuffer,
-  serializeSpeakerToJson,
-} from './index.js';
+import { parseClfText } from './clf-importer.js';
+import { buildSpeakerFromFrdText } from './frd-importer.js';
+import { parseGllBuffer } from './gll-importer.js';
+import { inflateZlibBlock } from './gll/gll-binary-reader.js';
+import { importSpeakerArrayBuffer } from './index.js';
 
 async function deflateZlibBlock(raw: Uint8Array): Promise<Uint8Array> {
   const cs = new CompressionStream('deflate');

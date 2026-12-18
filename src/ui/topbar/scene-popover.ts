@@ -10,7 +10,7 @@ import {
   closePopoverById,
   syncAnchoredPopoverToggle,
   type PopoverParentRootLike,
-} from 'stagebus/ui';
+} from 'stagebus/ui/popover';
 import { html, nothing, type TemplateResult } from 'lit';
 import { DEMO_VENUE_PRESETS } from '../../library/demo-presets.js';
 

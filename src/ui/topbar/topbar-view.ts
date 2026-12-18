@@ -6,41 +6,27 @@
  * composing `scene-popover.ts`, `heatmap-popover.ts`, and `analysis-band-options.ts`.
  */
 
+import { type WcoSafeInsets } from 'stagebus/ui/controllers';
 import {
-  type PopoverParentRootLike,
-  type WcoSafeInsets,
   renderChevronDownSvg,
-  renderGroundBounceIconSvg,
   renderHelpQuestionSvg,
   renderRedoIconSvg,
-  renderSpeakerCabinetIconSvg,
   renderUndoIconSvg,
-  renderWssAppMarkSvg,
-} from 'stagebus/ui';
+} from 'stagebus/ui/icons';
+import { type PopoverParentRootLike } from 'stagebus/ui/popover';
 import { html, nothing, type TemplateResult } from 'lit';
+import { findGroundReflector } from '../../model/ground-reflector.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { ViewportLayoutMode } from '../../model/url-state.js';
 import type { SimulationSnapshot } from '../../physics/sim-controller.js';
-import { DEFAULT_GROUND_REFLECTOR } from '../../physics/transform3d.js';
-import {
-  ANALYSIS_BAND_OPTIONS,
-  SINGLE_BAND_FREQUENCIES_HZ,
-  matchBandOptionKey,
-  type BandOptionEntry,
-  type BandOptionKey,
-  type SingleBandHz,
-} from './analysis-band-options.js';
+import { ANALYSIS_BAND_OPTIONS, matchBandOptionKey } from './analysis-band-options.js';
 import { PALETTE_SWATCH_CSS, SHORT_RANGE_LABELS, renderHeatmapPopover } from './heatmap-popover.js';
 import { renderScenePopover } from './scene-popover.js';
-
-export {
-  ANALYSIS_BAND_OPTIONS,
-  SINGLE_BAND_FREQUENCIES_HZ,
-  matchBandOptionKey,
-  type BandOptionEntry,
-  type BandOptionKey,
-  type SingleBandHz,
-};
+import {
+  renderGroundBounceIconSvg,
+  renderSpeakerCabinetIconSvg,
+  renderWssAppMarkSvg,
+} from './wss-icons.js';
 
 /** Callbacks and window-chrome state consumed by `renderTopbar`. */
 export interface TopbarRenderCallbacks {
@@ -77,7 +63,7 @@ export function renderTopbar(
   const cmap = store.colormap;
   const stats = snapshot?.planGrid?.stats;
   const hasStats = Boolean(stats && stats.audienceSampleCount > 0);
-  const groundRef = scene.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
+  const groundRef = findGroundReflector(scene);
   const groundEnabled = groundRef?.enabled ?? false;
   const activeBandKey = matchBandOptionKey(scene.bandSelection);
 

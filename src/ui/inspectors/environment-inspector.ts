@@ -7,22 +7,22 @@
  */
 
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
-import { numVal } from 'stagebus/ui';
+import { numVal } from 'stagebus/ui/inspector';
 import { html, nothing, type TemplateResult } from 'lit';
 import type {
   ColormapPaletteId,
   ColormapRangeMode,
   IsolineStepDb,
-  ProjectStore,
-} from '../../model/project-store.js';
-import { DEFAULT_GROUND_REFLECTOR } from '../../physics/transform3d.js';
+} from '../../model/colormap-config.js';
+import { findGroundReflector } from '../../model/ground-reflector.js';
+import type { ProjectStore } from '../../model/project-store.js';
 
 /** Renders the atmosphere, ground reflection, colormap, and venue bounds inspector. */
 export function renderEnvironmentInspector(store: ProjectStore): TemplateResult {
   const scene = store.scene;
   const cmap = store.colormap;
   const speedOfSound = computeSpeedOfSoundMpS(scene.atmosphere);
-  const ground = scene.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
+  const ground = findGroundReflector(scene);
 
   return html`
     <div data-testid="inspector-environment">

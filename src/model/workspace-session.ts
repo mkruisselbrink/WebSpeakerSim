@@ -11,7 +11,7 @@ import {
   removeStorageKey,
   writeStorageJson,
 } from 'stagebus/state';
-import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from './project-store.js';
+import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from './colormap-config.js';
 import type { ProjectScene } from './project-types.js';
 import type { ViewportLayoutMode } from './url-state.js';
 

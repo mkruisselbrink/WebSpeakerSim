@@ -10,13 +10,17 @@
 
 import { observeServiceWorkerUpdate, observeWindowControlsOverlay } from 'stagebus/pwa/client';
 import { DebouncedAutosave } from 'stagebus/state';
-import 'stagebus/ui';
-import { ShellWindowController, hasOpenPopover, type SbusToastVariant } from 'stagebus/ui';
+import 'stagebus/define/sbus-help-modal';
+import 'stagebus/define/sbus-toast';
+import { ShellWindowController } from 'stagebus/ui/controllers';
+import { hasOpenPopover } from 'stagebus/ui/popover';
+import { ToastController } from 'stagebus/ui/toast-controller';
 import { LitElement, html } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import '../charts/chart-panel.js';
 import { DEMO_VENUE_PRESETS, getDemoPresetById } from '../library/demo-presets.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import { findGroundReflector } from '../model/ground-reflector.js';
 import {
   importProjectBundleFile,
   openProjectViaFilePicker,
@@ -38,7 +42,6 @@ import {
   saveWorkspaceSession,
 } from '../model/workspace-session.js';
 import { SimulationController, type SimulationSnapshot } from '../physics/sim-controller.js';
-import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 import '../viewport/viewport-panel.js';
 import { appShellStyles } from './app-shell-styles.js';
 import {
@@ -64,9 +67,10 @@ export class WebSpeakerSimApp extends LitElement {
 
   public readonly store: ProjectStore;
   public readonly simController: SimulationController;
+  public readonly toast = new ToastController(this);
   public readonly repository = new SessionStorageRepository({
     onError: (err) => {
-      this.showToast(
+      this.toast.show(
         err.isQuotaExceeded
           ? 'Browser storage quota exceeded; delete old saved projects or export to disk.'
           : `Local storage error: ${err.message}`,
@@ -86,9 +90,6 @@ export class WebSpeakerSimApp extends LitElement {
   @state() private activeFileHandle: ProjectFileHandleLike | null = null;
   @state() private hasUnsavedFileChanges = false;
   @state() private isOffline = typeof navigator !== 'undefined' ? !navigator.onLine : false;
-  @state() private toastMessage = '';
-  @state() private toastVariant: SbusToastVariant = 'info';
-  @state() private toastSeq = 0;
 
   // Alignment UI state for Virtual Mic inspector
   @state() private alignRefGroupId = '';
@@ -223,7 +224,7 @@ export class WebSpeakerSimApp extends LitElement {
       addSubArray: () => this.store.addSubArray(),
       addVirtualMic: () => this.store.addVirtualMic(),
       toggleGroundReflection: () => {
-        const g = this.store.scene.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
+        const g = findGroundReflector(this.store.scene);
         this.store.setGroundReflection(!(g?.enabled ?? false));
       },
       setLayoutMode: (m) => this.setLayoutMode(m),
@@ -288,12 +289,6 @@ export class WebSpeakerSimApp extends LitElement {
     });
   }
 
-  private showToast(msg: string, variant: SbusToastVariant = 'info'): void {
-    this.toastMessage = msg;
-    this.toastVariant = variant;
-    this.toastSeq++;
-  }
-
   private setLayoutMode(mode: ViewportLayoutMode): void {
     this.layoutMode = mode;
     this.scheduleAutosave();
@@ -308,13 +303,13 @@ export class WebSpeakerSimApp extends LitElement {
     void this.repository.clearActiveFileHandle().catch(() => {});
     this.isLoadingPreset = true;
     try {
-      this.store.loadPreset(presetId);
+      this.store.replaceProject(getDemoPresetById(presetId).createScene(), true);
     } finally {
       this.isLoadingPreset = false;
     }
     this.syncUrlBar();
     this.scheduleAutosave();
-    this.showToast(`Loaded venue preset: ${this.store.scene.name}`);
+    this.toast.show(`Loaded venue preset: ${this.store.scene.name}`);
   }
 
   private async handleSaveProjectFile(): Promise<void> {
@@ -323,11 +318,11 @@ export class WebSpeakerSimApp extends LitElement {
       if (res.ok) {
         this.hasUnsavedFileChanges = false;
         this.flushAutosave();
-        this.showToast(`Saved directly to "${res.fileName}".`, 'success');
+        this.toast.show(`Saved directly to "${res.fileName}".`, 'success');
         return;
       }
       if (res.reason === 'permission-denied') {
-        this.showToast(res.message, 'error');
+        this.toast.show(res.message, 'error');
         return;
       }
     }
@@ -342,13 +337,13 @@ export class WebSpeakerSimApp extends LitElement {
         this.activeFileHandle = res.handle;
         this.hasUnsavedFileChanges = false;
         this.flushAutosave();
-        this.showToast(`Saved project to "${res.fileName}".`, 'success');
+        this.toast.show(`Saved project to "${res.fileName}".`, 'success');
         return;
       }
       this.hasUnsavedFileChanges = false;
-      this.showToast(`Exported "${res.fileName}".`, 'success');
+      this.toast.show(`Exported "${res.fileName}".`, 'success');
     } catch (err) {
-      this.showToast(
+      this.toast.show(
         `Project save failed: ${err instanceof Error ? err.message : String(err)}`,
         'error',
       );
@@ -364,11 +359,11 @@ export class WebSpeakerSimApp extends LitElement {
         this.isSceneModified = true;
         this.hasUnsavedFileChanges = false;
         this.flushAutosave();
-        this.showToast(`Opened "${res.handle.name}".`, 'success');
+        this.toast.show(`Opened "${res.handle.name}".`, 'success');
         return;
       }
     } catch (err) {
-      this.showToast(
+      this.toast.show(
         `Project open failed: ${err instanceof Error ? err.message : String(err)}`,
         'error',
       );
@@ -386,9 +381,9 @@ export class WebSpeakerSimApp extends LitElement {
       this.isSceneModified = true;
       this.hasUnsavedFileChanges = false;
       this.scheduleAutosave();
-      this.showToast(`Imported project "${importedScene.name}".`, 'success');
+      this.toast.show(`Imported project "${importedScene.name}".`, 'success');
     } catch (err) {
-      this.showToast(
+      this.toast.show(
         `Project import failed: ${err instanceof Error ? err.message : String(err)}`,
         'error',
       );
@@ -403,7 +398,7 @@ export class WebSpeakerSimApp extends LitElement {
     const { record, projects } = await saveSceneSnapshotToDb(this.store, this.repository);
     this.savedProjects = projects;
     this.isSceneModified = false;
-    this.showToast(`Saved "${record.name}" to browser library.`, 'success');
+    this.toast.show(`Saved "${record.name}" to browser library.`, 'success');
   }
 
   protected render() {
@@ -425,7 +420,7 @@ export class WebSpeakerSimApp extends LitElement {
         .isOffline=${this.isOffline}
         .onSelectPreset=${(id: string) => this.handleSelectPreset(id)}
         .onOpenProjectsModal=${() => {
-          this.toastMessage = '';
+          this.toast.clear();
           this.projectsModalOpen = true;
         }}
         .onSaveSnapshot=${() => {
@@ -441,7 +436,7 @@ export class WebSpeakerSimApp extends LitElement {
           void this.handleOpenProjectPickerOrFallback();
         }}
         .onOpenSpeakerLibrary=${() => {
-          this.toastMessage = '';
+          this.toast.clear();
           this.speakerLibraryOpen = true;
         }}
         .onSetLayoutMode=${(m: ViewportLayoutMode) => this.setLayoutMode(m)}
@@ -450,7 +445,7 @@ export class WebSpeakerSimApp extends LitElement {
           this.scheduleAutosave();
         }}
         .onOpenHelp=${() => {
-          this.toastMessage = '';
+          this.toast.clear();
           this.helpModalOpen = true;
         }}
       ></wss-topbar>
@@ -544,7 +539,7 @@ export class WebSpeakerSimApp extends LitElement {
                   this.alignTargetGroupId = patch.targetGroupId;
                 if (patch.alignFreqHz !== undefined) this.alignFreqHz = patch.alignFreqHz;
               },
-              onNotify: (msg) => this.showToast(msg, 'success'),
+              onNotify: (msg) => this.toast.show(msg, 'success'),
             })}
           </div>
         </aside>
@@ -583,7 +578,7 @@ export class WebSpeakerSimApp extends LitElement {
           this.store.replaceProject(proj.scene, true);
           this.hasUnsavedFileChanges = false;
           this.projectsModalOpen = false;
-          this.showToast(`Loaded "${proj.name}".`);
+          this.toast.show(`Loaded "${proj.name}".`);
         }}
         .onDeleteProject=${async (projectId: string) => {
           await this.repository.deleteProject(projectId);
@@ -613,12 +608,12 @@ export class WebSpeakerSimApp extends LitElement {
 
       <sbus-toast
         data-testid="toast-banner"
-        .message=${this.toastMessage}
-        .variant=${this.toastVariant}
-        .seq=${this.toastSeq}
+        .message=${this.toast.message}
+        .variant=${this.toast.variant}
+        .seq=${this.toast.seq}
         .durationMs=${3200}
         @dismiss-toast=${() => {
-          this.toastMessage = '';
+          this.toast.clear();
         }}
       ></sbus-toast>
     `;

@@ -6,10 +6,9 @@
  * and SPL colorbar legend painters for the 2D CAD viewport.
  */
 
-import type { ColormapConfig } from '../model/project-store.js';
+import { evaluateSplLutRgb, type ColormapConfig } from '../model/colormap-config.js';
+import { findGroundReflector } from '../model/ground-reflector.js';
 import type { ProjectScene } from '../model/project-types.js';
-import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
-import { evaluateSplLutRgb } from './gl-heatmap-renderer.js';
 import {
   chooseMetricGridStepM,
   screenToWorld,
@@ -200,7 +199,7 @@ export function drawDatumOrSliceLine(
   occupiedPills: OccupiedPillRect[],
 ): void {
   if (mode === 'section') {
-    const groundRef = scene.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
+    const groundRef = findGroundReflector(scene);
     const y0 = worldToScreen(camera, cssWidth, cssHeight, 0, 0).py;
     ctx.save();
     ctx.strokeStyle = groundRef?.enabled ? 'rgba(16, 185, 129, 0.7)' : 'rgba(148, 163, 184, 0.35)';

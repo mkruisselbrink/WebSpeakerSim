@@ -6,14 +6,26 @@
  * coarse-to-fine progressive worker evaluation with zero-backlog request coalescing.
  */
 
-import type { ProjectStore } from '../model/project-store.js';
+import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import type { ProjectScene } from '../model/project-types.js';
+import type { PlanGridResult, SectionGridResult, VirtualMicResponse } from './sim-types.js';
 import {
   SimulationWorkerEngine,
   type SimulationWorkerRequest,
   type SimulationWorkerResponse,
 } from './sim-worker-core.js';
-import type { PlanGridResult, SectionGridResult } from './summation-solver.js';
-import type { VirtualMicResponse } from './virtual-mic-solver.js';
+
+/** Structural store interface consumed by `SimulationController` (avoids state-layer coupling). */
+export interface SimulationStoreSource {
+  readonly scene: ProjectScene;
+  getCustomSpeakers(): readonly SpeakerDefinition[];
+  subscribe(
+    listener: (
+      changeKind: 'scene' | 'selection' | 'colormap' | 'speakers',
+      isInteractive: boolean,
+    ) => void,
+  ): () => void;
+}
 
 /** Latest evaluated plan grid, side section grid, virtual mic responses, and timing metadata. */
 export interface SimulationSnapshot {
@@ -27,9 +39,9 @@ export interface SimulationSnapshot {
 /** Callback invoked whenever `SimulationController` publishes a new `SimulationSnapshot`. */
 export type SimulationSnapshotListener = (snapshot: SimulationSnapshot) => void;
 
-/** Coordinates coarse-to-fine simulation worker evaluation with request coalescing for `ProjectStore`. */
+/** Coordinates coarse-to-fine simulation worker evaluation with request coalescing for `SimulationStoreSource`. */
 export class SimulationController {
-  private readonly store: ProjectStore;
+  private readonly store: SimulationStoreSource;
   private worker: Worker | null = null;
   private fallbackEngine: SimulationWorkerEngine | null = null;
   private unsubscribeStore: (() => void) | null = null;
@@ -49,7 +61,7 @@ export class SimulationController {
     isRefining: false,
   };
 
-  constructor(store: ProjectStore, preferWebWorker: boolean = true) {
+  constructor(store: SimulationStoreSource, preferWebWorker: boolean = true) {
     this.store = store;
 
     if (preferWebWorker && typeof Worker !== 'undefined') {

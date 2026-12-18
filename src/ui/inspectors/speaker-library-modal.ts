@@ -6,10 +6,13 @@
  * and client-side `.gll` / `.clf` / `.frd` / `.csv` / `.json` Loudspeaker File Importer.
  */
 
-import { downloadTextFile, sbusControlsCss, sbusTokensCss } from 'stagebus/ui';
+import 'stagebus/define/sbus-modal';
+import { sbusControlsCss, sbusTokensCss } from 'stagebus/ui/styles';
+import { downloadTextFile } from 'stagebus/utils';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import { importSpeakerArrayBuffer, serializeSpeakerToJson } from '../../library/importers/index.js';
+import { importSpeakerArrayBuffer } from '../../library/importers/index.js';
+import { serializeSpeakerToJson } from '../../library/speaker-json-codec.js';
 import type { SpeakerDefinition } from '../../library/speaker-schema.js';
 import { buildSpeakerFromSpec } from '../../library/spec-builder.js';
 import type { ProjectStore } from '../../model/project-store.js';
