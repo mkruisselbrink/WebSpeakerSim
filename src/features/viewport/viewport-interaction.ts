@@ -3,7 +3,7 @@
 
 /**
  * Hit-testing and interactive drag/aim/pan/ruler gesture state machine for
- * Plan and Side Section viewports (`src/viewport/viewport-interaction.ts`).
+ * Plan and Side Section viewports (`src/features/viewport/viewport-interaction.ts`).
  */
 
 import type { ProjectStore } from '../../state/project-store.js';
@@ -149,11 +149,19 @@ export class ViewportGestureController {
   public rulerOverlay: RulerOverlayState | null = null;
 
   constructor(
-    private readonly mode: ViewportMode,
-    private readonly store: ProjectStore,
+    private mode: ViewportMode,
+    private store: ProjectStore,
     private readonly onCameraChange: (nextCam: ViewportCamera2D) => void,
     private readonly onOverlayDirty: () => void,
   ) {}
+
+  /** Updates the bound store and viewport mode when host properties change. */
+  public updateContext(store: ProjectStore, mode: ViewportMode): void {
+    if (this.store === store && this.mode === mode) return;
+    this.gesture = null;
+    this.store = store;
+    this.mode = mode;
+  }
 
   public get isDragging(): boolean {
     return this.gesture !== null;
@@ -190,12 +198,12 @@ export class ViewportGestureController {
 
     switch (hit.kind) {
       case 'aim-handle': {
-        this.store.setSelection({ kind: 'point-source', id: hit.sourceId });
+        this.store.view.setSelection({ kind: 'point-source', id: hit.sourceId });
         this.gesture = { kind: 'aim-point-source', id: hit.sourceId };
         return;
       }
       case 'point-source': {
-        this.store.setSelection({ kind: 'point-source', id: hit.id });
+        this.store.view.setSelection({ kind: 'point-source', id: hit.id });
         const ps = this.store.scene.pointSources.find((p) => p.id === hit.id);
         if (!ps) return;
         const vCoord = this.mode === 'plan' ? ps.position.y : ps.position.z;
@@ -208,7 +216,7 @@ export class ViewportGestureController {
         return;
       }
       case 'sub-array': {
-        this.store.setSelection({ kind: 'sub-array', id: hit.id });
+        this.store.view.setSelection({ kind: 'sub-array', id: hit.id });
         const sa = this.store.scene.subArrays.find((s) => s.id === hit.id);
         if (!sa) return;
         const vCoord = this.mode === 'plan' ? sa.origin.y : sa.origin.z;
@@ -221,7 +229,7 @@ export class ViewportGestureController {
         return;
       }
       case 'virtual-mic': {
-        this.store.setSelection({ kind: 'virtual-mic', id: hit.id });
+        this.store.view.setSelection({ kind: 'virtual-mic', id: hit.id });
         const mic = this.store.scene.virtualMics.find((m) => m.id === hit.id);
         if (!mic) return;
         const vCoord = this.mode === 'plan' ? mic.position.y : mic.position.z;
@@ -238,7 +246,7 @@ export class ViewportGestureController {
         return;
       }
       case 'surface': {
-        this.store.setSelection({ kind: 'surface', id: hit.id });
+        this.store.view.setSelection({ kind: 'surface', id: hit.id });
         this.gesture = { kind: 'pan', lastPx: px, lastPy: py };
         return;
       }
@@ -274,7 +282,7 @@ export class ViewportGestureController {
       }
       case 'drag-slice': {
         const y = roundStep(worldPt.v, 0.1);
-        this.store.setSliceYM(y, 'drag-slice-y');
+        this.store.venue.setSliceYM(y, 'drag-slice-y');
         return;
       }
       case 'drag-point-source': {
@@ -286,7 +294,7 @@ export class ViewportGestureController {
           this.mode === 'plan'
             ? { x: u, y: v, z: ps.position.z }
             : { x: u, y: ps.position.y, z: Math.max(0.05, v) };
-        this.store.updatePointSource(g.id, { position }, `drag-ps-${g.id}`);
+        this.store.entities.updatePointSource(g.id, { position }, `drag-ps-${g.id}`);
         return;
       }
       case 'aim-point-source': {
@@ -300,7 +308,7 @@ export class ViewportGestureController {
           this.mode === 'plan'
             ? { ...ps.orientation, azimuthDeg: angleDeg }
             : { ...ps.orientation, tiltDeg: Math.max(-85, Math.min(85, angleDeg)) };
-        this.store.updatePointSource(g.id, { orientation }, `aim-ps-${g.id}`);
+        this.store.entities.updatePointSource(g.id, { orientation }, `aim-ps-${g.id}`);
         return;
       }
       case 'drag-sub-array': {
@@ -312,7 +320,7 @@ export class ViewportGestureController {
           this.mode === 'plan'
             ? { x: u, y: v, z: sa.origin.z }
             : { x: u, y: sa.origin.y, z: Math.max(0.05, v) };
-        this.store.updateSubArray(g.id, { origin }, `drag-sa-${g.id}`);
+        this.store.entities.updateSubArray(g.id, { origin }, `drag-sa-${g.id}`);
         return;
       }
       case 'drag-mic': {
@@ -324,7 +332,7 @@ export class ViewportGestureController {
           this.mode === 'plan'
             ? { x: u, y: v, z: mic.position.z }
             : { x: u, y: mic.position.y, z: Math.max(0.05, v) };
-        this.store.updateVirtualMic(g.id, { position }, `drag-mic-${g.id}`);
+        this.store.entities.updateVirtualMic(g.id, { position }, `drag-mic-${g.id}`);
         return;
       }
     }

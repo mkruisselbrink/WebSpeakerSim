@@ -8,7 +8,7 @@
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import type { SpeakerDefinition } from '../../domain/speaker/speaker-schema.js';
 import type { ColormapConfig } from '../../domain/acoustics/colormap.js';
-import type { SelectedEntity } from '../../state/project-store.js';
+import type { SelectedEntity } from '../../state/workspace-view-state.js';
 import type { ProjectScene } from '../../domain/scene/project-types.js';
 import type { VirtualMicResponse } from '../../domain/acoustics/sim-types.js';
 import { expandSubwooferArray } from '../../domain/acoustics/sub-array-designer.js';

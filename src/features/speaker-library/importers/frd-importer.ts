@@ -3,7 +3,7 @@
 
 /**
  * `.frd` / `.csv` frequency & polar response importer
- * (`src/library/importers/frd-importer.ts`).
+ * (`src/features/speaker-library/importers/frd-importer.ts`).
  */
 
 import { interpolateFrdCurveLogFreq, parseFrdCurveText } from 'stagebus/acoustics';

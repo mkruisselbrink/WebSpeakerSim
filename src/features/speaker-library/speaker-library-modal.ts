@@ -24,7 +24,13 @@ import { renderSpecBuilderTab, type SpecBuilderDraft } from './spec-builder-tab.
 type LibraryModalTab = 'catalog' | 'spec-builder' | 'import';
 
 @customElement('wss-speaker-library-modal')
-/** Modal dialog for browsing, synthesizing, and importing loudspeaker definitions. */
+/**
+ * Modal dialog for browsing, synthesizing, and importing loudspeaker definitions.
+ *
+ * @fires wss-save-custom-speaker - Fired when a custom speaker is created or imported (`detail: { speaker }`).
+ * @fires wss-delete-custom-speaker - Fired when a custom speaker is deleted (`detail: { speakerId }`).
+ * @fires close-modal - Fired when the modal closes.
+ */
 export class WssSpeakerLibraryModal extends LitElement {
   static styles = [sbusTokensCss, sbusControlsCss, speakerLibraryModalStyles];
 
@@ -33,12 +39,6 @@ export class WssSpeakerLibraryModal extends LitElement {
 
   @property({ attribute: false })
   public store!: ProjectStore;
-
-  @property({ attribute: false })
-  public onSaveCustomSpeaker?: (spk: SpeakerDefinition) => void;
-
-  @property({ attribute: false })
-  public onDeleteCustomSpeaker?: (speakerId: string) => void;
 
   @state()
   private activeTab: LibraryModalTab = 'catalog';
@@ -100,8 +100,14 @@ export class WssSpeakerLibraryModal extends LitElement {
       maxContinuousSpl1mDb: d.maxSplDb,
       lfPattern: d.lfPattern,
     });
-    this.store.upsertCustomSpeaker(spk);
-    this.onSaveCustomSpeaker?.(spk);
+    this.store.speakers.upsert(spk);
+    this.dispatchEvent(
+      new CustomEvent('wss-save-custom-speaker', {
+        detail: { speaker: spk },
+        bubbles: true,
+        composed: true,
+      }),
+    );
     this.statusTone = 'success';
     this.statusMessage = `Added "${spk.name}" to Loudspeaker Library.`;
     this.expandedSpeakerId = null;
@@ -122,8 +128,14 @@ export class WssSpeakerLibraryModal extends LitElement {
           maxContinuousSpl1mDb: this.frdMaxSplDb,
         });
         for (const spk of parsedList) {
-          this.store.upsertCustomSpeaker(spk);
-          this.onSaveCustomSpeaker?.(spk);
+          this.store.speakers.upsert(spk);
+          this.dispatchEvent(
+            new CustomEvent('wss-save-custom-speaker', {
+              detail: { speaker: spk },
+              bubbles: true,
+              composed: true,
+            }),
+          );
           importedCount++;
           names.push(spk.name);
         }
@@ -150,7 +162,7 @@ export class WssSpeakerLibraryModal extends LitElement {
 
   protected render() {
     if (!this.open || !this.store) return html``;
-    const allSpeakers = this.store.getAllSpeakers();
+    const allSpeakers = this.store.speakers.getAll();
 
     return html`
       <sbus-modal
@@ -262,8 +274,14 @@ export class WssSpeakerLibraryModal extends LitElement {
                   },
                   onDeleteCustom: (speakerId) => {
                     this.pendingDeleteSpeakerId = null;
-                    this.store.removeCustomSpeaker(speakerId);
-                    this.onDeleteCustomSpeaker?.(speakerId);
+                    this.store.speakers.remove(speakerId);
+                    this.dispatchEvent(
+                      new CustomEvent('wss-delete-custom-speaker', {
+                        detail: { speakerId },
+                        bubbles: true,
+                        composed: true,
+                      }),
+                    );
                   },
                 })
               : this.activeTab === 'spec-builder'

@@ -5,7 +5,7 @@
  * Post-build bundle budget verifier.
  *
  * Parses the production entry script from `dist/index.html`, asserts it stays
- * within the 380 kB initial JS budget, verifies at least 6 lazy JS chunks are
+ * within the 320 kB initial JS budget, verifies at least 6 lazy JS chunks are
  * emitted alongside the entry and worker bundles, and asserts lazy symbols do
  * not leak into the entry bundle.
  */
@@ -13,7 +13,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
-const MAX_ENTRY_BYTES = 380 * 1024;
+const MAX_ENTRY_BYTES = 320 * 1024;
 const MIN_LAZY_CHUNKS = 6;
 const FORBIDDEN_ENTRY_SYMBOLS = ['SimulationWorkerEngine', 'EASE_GLL', 'validateWssProjectV1'];
 

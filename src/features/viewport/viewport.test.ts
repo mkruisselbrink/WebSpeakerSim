@@ -85,10 +85,10 @@ describe('viewport coordinates, LUT, and hit-testing', () => {
 
     // Editing minSplDb directly without rangeMode switches store colormap to manual
     const store = new ProjectStore(createClubCardioidPaScene());
-    expect(store.colormap.rangeMode).toBe('auto-21');
-    store.setColormap({ minSplDb: 90, maxSplDb: 108 });
-    expect(store.colormap.rangeMode).toBe('manual');
-    const manual = resolveEffectiveSplRange(store.colormap, stats);
+    expect(store.view.colormap.rangeMode).toBe('auto-21');
+    store.view.setColormap({ minSplDb: 90, maxSplDb: 108 });
+    expect(store.view.colormap.rangeMode).toBe('manual');
+    const manual = resolveEffectiveSplRange(store.view.colormap, stats);
     expect(manual).toEqual({ minSplDb: 90, maxSplDb: 108 });
   });
 
@@ -125,8 +125,8 @@ describe('viewport coordinates, LUT, and hit-testing', () => {
     expect(formatMirroredSourceLabel('Delay Tower')).toBe('Delay Tower (Mirror)');
 
     const store = new ProjectStore(createClubCardioidPaScene());
-    store.setSliceYM(6.5);
-    store.setVenueBounds({ xMin: -6, xMax: 34, yMin: -12, yMax: 4, zMax: 9.5 });
+    store.venue.setSliceYM(6.5);
+    store.venue.setVenueBounds({ xMin: -6, xMax: 34, yMin: -12, yMax: 4, zMax: 9.5 });
     expect(store.scene.planBounds).toEqual({ xMin: -6, xMax: 34, yMin: -12, yMax: 4 });
     expect(store.scene.sectionBounds.xMin).toBe(-6);
     expect(store.scene.sectionBounds.xMax).toBe(34);

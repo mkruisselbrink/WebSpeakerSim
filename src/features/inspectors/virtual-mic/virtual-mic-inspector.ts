@@ -50,7 +50,21 @@ export class WssVirtualMicInspector extends LitElement {
   @property({ attribute: false }) public snapshot: SimulationSnapshot | null = null;
   @property({ attribute: false }) public mic!: VirtualMicInstance;
 
-  protected readonly storeSub = new StoreSubscriptionController(this, null);
+  protected readonly storeSub = new StoreSubscriptionController(this, null, {
+    select: () =>
+      this.store
+        ? {
+            dspGroups: this.store.scene.dspGroups,
+            pointSources: this.store.scene.pointSources,
+            subArrays: this.store.scene.subArrays,
+            reflectors: this.store.scene.reflectors,
+            atmosphere: this.store.scene.atmosphere,
+            alignmentUi: this.store.view.alignmentUi,
+            mic: this.store.scene.virtualMics.find((m) => m.id === this.mic?.id) ?? null,
+            customSpeakers: this.store.speakers.getCustom(),
+          }
+        : null,
+  });
   private previewCache: AlignmentPreviewCache | null = null;
 
   protected willUpdate(changed: PropertyValues<this>): void {
@@ -72,9 +86,9 @@ export class WssVirtualMicInspector extends LitElement {
   private getAlignmentPreview(): GroupAlignmentPreview {
     const scene = this.store.scene;
     const mic = this.mic;
-    const { refGroupId, targetGroupId, freqHz } = this.store.alignmentUi;
-    const speakersKey = this.store
-      .getCustomSpeakers()
+    const { refGroupId, targetGroupId, freqHz } = this.store.view.alignmentUi;
+    const speakersKey = this.store.speakers
+      .getCustom()
       .map((s) => s.id)
       .join(',');
 
@@ -95,7 +109,7 @@ export class WssVirtualMicInspector extends LitElement {
 
     const preview = computeGroupAlignmentPreview(
       scene,
-      this.store.getSpeakerMap(),
+      this.store.speakers.getMap(),
       refGroupId,
       targetGroupId,
       mic.position,
@@ -118,12 +132,7 @@ export class WssVirtualMicInspector extends LitElement {
   private applyAutoAlignment(preview: GroupAlignmentPreview): void {
     const plan = planAlignmentPatch(preview, this.mic.name);
     if (!plan) return;
-    if (plan.refDelayPatchMs !== null) {
-      this.store.updateDspGroup(plan.refGroupId, { dsp: { delayMs: plan.refDelayPatchMs } });
-    }
-    this.store.updateDspGroup(plan.targetGroupId, {
-      dsp: { delayMs: plan.targetDelayMs, invertPolarity: plan.targetInvertPolarity },
-    });
+    this.store.entities.applyDspAlignment(plan);
     this.emitNotify(plan.summaryMessage, 'success');
   }
 
@@ -134,7 +143,7 @@ export class WssVirtualMicInspector extends LitElement {
     const micRes = this.snapshot?.virtualMics.find((m) => m.micId === mic.id);
     const groups = scene.dspGroups;
 
-    const alignFreqHz = this.store.alignmentUi.freqHz;
+    const alignFreqHz = this.store.view.alignmentUi.freqHz;
     const preview = this.getAlignmentPreview();
     const {
       refGroup,
@@ -162,7 +171,7 @@ export class WssVirtualMicInspector extends LitElement {
             type="button"
             class="sbus-btn sbus-btn-xs sbus-btn-danger"
             data-testid="btn-delete-entity"
-            @click=${() => this.store.removeVirtualMic(mic.id)}
+            @click=${() => this.store.entities.removeVirtualMic(mic.id)}
           >
             Delete
           </button>
@@ -178,7 +187,7 @@ export class WssVirtualMicInspector extends LitElement {
               name="mic-name"
               .value=${mic.name}
               @change=${(ev: Event) =>
-                this.store.updateVirtualMic(mic.id, {
+                this.store.entities.updateVirtualMic(mic.id, {
                   name: (ev.target as HTMLInputElement).value,
                 })}
             />
@@ -194,7 +203,7 @@ export class WssVirtualMicInspector extends LitElement {
                 data-testid="mic-pos-x"
                 .value=${String(Number(mic.position.x.toFixed(2)))}
                 @input=${(ev: Event) =>
-                  this.store.updateVirtualMic(
+                  this.store.entities.updateVirtualMic(
                     mic.id,
                     { position: { ...mic.position, x: numVal(ev, mic.position.x) } },
                     `mic-pos-${mic.id}`,
@@ -210,7 +219,7 @@ export class WssVirtualMicInspector extends LitElement {
                 data-testid="mic-pos-y"
                 .value=${String(Number(mic.position.y.toFixed(2)))}
                 @input=${(ev: Event) =>
-                  this.store.updateVirtualMic(
+                  this.store.entities.updateVirtualMic(
                     mic.id,
                     { position: { ...mic.position, y: numVal(ev, mic.position.y) } },
                     `mic-pos-${mic.id}`,
@@ -226,7 +235,7 @@ export class WssVirtualMicInspector extends LitElement {
                 data-testid="mic-pos-z"
                 .value=${String(Number(mic.position.z.toFixed(2)))}
                 @input=${(ev: Event) =>
-                  this.store.updateVirtualMic(
+                  this.store.entities.updateVirtualMic(
                     mic.id,
                     {
                       position: { ...mic.position, z: Math.max(0.05, numVal(ev, mic.position.z)) },
@@ -287,7 +296,7 @@ export class WssVirtualMicInspector extends LitElement {
                   data-testid="align-ref-select"
                   .value=${live(refGroupId)}
                   @change=${(ev: Event) => {
-                    this.store.setAlignmentUi({
+                    this.store.view.setAlignmentUi({
                       refGroupId: (ev.target as HTMLSelectElement).value,
                     });
                   }}
@@ -314,7 +323,7 @@ export class WssVirtualMicInspector extends LitElement {
                   data-testid="align-target-select"
                   .value=${live(targetGroupId)}
                   @change=${(ev: Event) => {
-                    this.store.setAlignmentUi({
+                    this.store.view.setAlignmentUi({
                       targetGroupId: (ev.target as HTMLSelectElement).value,
                     });
                   }}
@@ -341,7 +350,7 @@ export class WssVirtualMicInspector extends LitElement {
               step="5"
               .value=${String(alignFreqHz)}
               @input=${(ev: Event) => {
-                this.store.setAlignmentUi({
+                this.store.view.setAlignmentUi({
                   freqHz: Math.max(30, numVal(ev, alignFreqHz)),
                 });
               }}

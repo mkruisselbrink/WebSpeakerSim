@@ -53,7 +53,19 @@ export class WssTopbar extends LitElement {
   @property({ type: Boolean }) public hasUnsavedFileChanges = false;
   @property({ type: Boolean }) public isOffline = false;
 
-  protected readonly storeSub = new StoreSubscriptionController(this, null);
+  protected readonly storeSub = new StoreSubscriptionController(this, null, {
+    select: () =>
+      this.store
+        ? {
+            sceneName: this.store.scene.name,
+            bandSelection: this.store.scene.bandSelection,
+            reflectors: this.store.scene.reflectors,
+            colormap: this.store.view.colormap,
+            canUndo: this.store.canUndo,
+            canRedo: this.store.canRedo,
+          }
+        : null,
+  });
 
   private readonly emitEvent = <K extends keyof WssTopbarEventMap>(
     name: K,

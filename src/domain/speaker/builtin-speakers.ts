@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Built-in parametric PA loudspeaker library (`src/library/builtin-speakers.ts`).
+ * Built-in parametric PA loudspeaker library (`src/domain/speaker/builtin-speakers.ts`).
  */
 
 import type { SpeakerDefinition } from './speaker-schema.js';

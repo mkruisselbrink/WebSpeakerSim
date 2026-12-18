@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Datasheet Spec Builder (`src/library/spec-builder.ts`) — synthesizes a complete
+ * Datasheet Spec Builder (`src/domain/speaker/spec-builder.ts`) — synthesizes a complete
  * `SpeakerDefinition` with 3D `DirectivityBalloon` from published loudspeaker specifications.
  */
 

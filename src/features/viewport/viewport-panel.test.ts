@@ -43,8 +43,22 @@ describe('<wss-viewport-panel> lifecycle and controls (happy-dom)', () => {
     await panel.updateComplete;
 
     // Triggering store update after reconnect continues working
-    store.setSliceYM(2.5);
+    store.venue.setSliceYM(2.5);
     await panel.updateComplete;
     expect(panel.renderRoot.textContent).toContain('Y = 2.5 m');
+
+    // Rebinding panel.store and panel.mode updates ViewportGestureController context in willUpdate()
+    const nextStore = new ProjectStore(createClubCardioidPaScene());
+    panel.store = nextStore;
+    panel.mode = 'plan';
+    await panel.updateComplete;
+    const gestures = (
+      panel as unknown as {
+        gestures: { store: ProjectStore; mode: string } | null;
+      }
+    ).gestures;
+    expect(gestures).not.toBeNull();
+    expect(gestures!.store).toBe(nextStore);
+    expect(gestures!.mode).toBe('plan');
   });
 });

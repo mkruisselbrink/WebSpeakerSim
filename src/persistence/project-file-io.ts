@@ -69,7 +69,7 @@ export async function buildProjectBundleDownload(
   store: ProjectStore,
 ): Promise<SerializedProjectDownload> {
   const { serializeProjectBundle } = await import('./project-bundle-codec.js');
-  const json = serializeProjectBundle(store.scene, store.colormap, store.getCustomSpeakers());
+  const json = serializeProjectBundle(store.scene, store.view.colormap, store.speakers.getCustom());
   const slug = slugifyFilename(store.scene.name, 'project');
   return {
     filename: `${slug}.wss-project.json`,
@@ -89,10 +89,10 @@ export async function importProjectBundleText(
   const { deserializeProjectBundle } = await import('./project-bundle-codec.js');
   const bundle = await deserializeProjectBundle(jsonText);
   for (const spk of bundle.customSpeakers) {
-    store.upsertCustomSpeaker(spk);
+    store.speakers.upsert(spk);
     await repository.saveSpeaker(spk);
   }
-  store.setColormap(bundle.colormap);
+  store.view.setColormap(bundle.colormap);
   store.replaceProject(bundle.scene, store.scene.id !== 'empty-scene');
   return bundle.scene;
 }
@@ -263,7 +263,7 @@ export async function saveSceneSnapshotToDb(
       ...scene,
       id: projectId,
     },
-    colormap: store.colormap,
+    colormap: store.view.colormap,
   };
   await repository.saveProject(record);
   const projects = await repository.listProjects();

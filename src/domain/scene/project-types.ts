@@ -3,7 +3,7 @@
 
 /**
  * Core project scene types: audience surfaces, point sources, subwoofer arrays,
- * DSP groups, virtual measurement microphones, and simulation settings (`src/model/project-types.ts`).
+ * DSP groups, virtual measurement microphones, and simulation settings (`src/domain/scene/project-types.ts`).
  */
 
 import type { AtmosphericConditions, FrequencyWeighting } from 'stagebus/acoustics';

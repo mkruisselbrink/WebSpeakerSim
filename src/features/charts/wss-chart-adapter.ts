@@ -19,7 +19,10 @@ import {
   type TraceSeries,
 } from 'stagebus/charts';
 import type { DspGroup, VirtualMicInstance } from '../../domain/scene/project-types.js';
-import { CELL_MASK_AUDIENCE } from '../../domain/acoustics/coverage-stats.js';
+import {
+  CELL_MASK_AUDIENCE,
+  SILENCE_FLOOR_THRESHOLD_DB,
+} from '../../domain/acoustics/coverage-stats.js';
 import type { PlanGridResult, VirtualMicResponse } from '../../domain/acoustics/sim-types.js';
 
 /** Accent color for interactive EQ handles & legend dot (distinct from Mic #2 green). */
@@ -128,7 +131,7 @@ export function computeAudienceSplHistogram(
   if (planGrid) {
     const { splDb, surfaceMask } = planGrid;
     for (let i = 0; i < splDb.length; i++) {
-      if (surfaceMask[i] !== CELL_MASK_AUDIENCE || splDb[i] <= -110) continue;
+      if (surfaceMask[i] !== CELL_MASK_AUDIENCE || splDb[i] <= SILENCE_FLOOR_THRESHOLD_DB) continue;
       total++;
       const idx = Math.min(binCount - 1, Math.max(0, Math.floor((splDb[i] - minDb) / binWidthDb)));
       counts[idx]++;

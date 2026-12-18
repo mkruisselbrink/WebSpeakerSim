@@ -53,7 +53,9 @@ export class WssDspGroupInspector extends LitElement {
       gainDb: -3,
       q: 2.0,
     };
-    this.store.updateDspGroup(this.group.id, { dsp: { eqBands: [...dsp.eqBands, nextBand] } });
+    this.store.entities.updateDspGroup(this.group.id, {
+      dsp: { eqBands: [...dsp.eqBands, nextBand] },
+    });
   }
 
   private patchEqBand(
@@ -63,7 +65,7 @@ export class WssDspGroupInspector extends LitElement {
     txKey?: string,
   ): void {
     const dsp = this.group.dsp;
-    this.store.updateDspGroup(
+    this.store.entities.updateDspGroup(
       this.group.id,
       {
         dsp: {
@@ -89,7 +91,7 @@ export class WssDspGroupInspector extends LitElement {
             class="sbus-btn sbus-btn-xs sbus-btn-danger"
             ?disabled=${!canDelete}
             title=${canDelete ? 'Delete DSP group' : 'At least one DSP group is required'}
-            @click=${() => this.store.removeDspGroup(grp.id)}
+            @click=${() => this.store.entities.removeDspGroup(grp.id)}
           >
             Delete
           </button>
@@ -112,7 +114,9 @@ export class WssDspGroupInspector extends LitElement {
               name="dsp-group-name"
               .value=${grp.name}
               @change=${(ev: Event) =>
-                this.store.updateDspGroup(grp.id, { name: (ev.target as HTMLInputElement).value })}
+                this.store.entities.updateDspGroup(grp.id, {
+                  name: (ev.target as HTMLInputElement).value,
+                })}
             />
           </div>
         </div>
@@ -133,7 +137,11 @@ export class WssDspGroupInspector extends LitElement {
             eqBandCardPrefix: 'eq-band-',
           }}
           @dsp-patch=${(ev: CustomEvent<DspPatchEventDetail>) =>
-            this.store.updateDspGroup(grp.id, { dsp: ev.detail.patch }, ev.detail.transactionKey)}
+            this.store.entities.updateDspGroup(
+              grp.id,
+              { dsp: ev.detail.patch },
+              ev.detail.transactionKey,
+            )}
           @eq-band-patch=${(ev: CustomEvent<EqBandPatchEventDetail>) =>
             this.patchEqBand(
               ev.detail.bandIndex,
@@ -143,7 +151,7 @@ export class WssDspGroupInspector extends LitElement {
             )}
           @eq-band-add=${() => this.addEqBand()}
           @eq-band-remove=${(ev: CustomEvent<EqBandRemoveEventDetail>) =>
-            this.store.updateDspGroup(grp.id, {
+            this.store.entities.updateDspGroup(grp.id, {
               dsp: { eqBands: dsp.eqBands.filter((b) => b.id !== ev.detail.bandId) },
             })}
         ></sbus-dsp-chain-editor>

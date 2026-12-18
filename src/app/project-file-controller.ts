@@ -81,7 +81,7 @@ export class ProjectFileController implements ReactiveController {
     ]);
     if (!this.connected) return;
     if (speakers.length > 0) {
-      this.opts.store.setCustomSpeakers(speakers);
+      this.opts.store.speakers.setAll(speakers);
     }
     this.savedProjects = projects;
     if (savedHandle) {
@@ -217,7 +217,7 @@ export class ProjectFileController implements ReactiveController {
   public loadSavedProject(proj: SavedProjectRecord): void {
     this.opts.onProjectLoaded?.();
     this.clearActiveFileHandle();
-    this.opts.store.setColormap(proj.colormap);
+    this.opts.store.view.setColormap(proj.colormap);
     this.opts.store.replaceProject(proj.scene, this.opts.store.scene.id !== 'empty-scene');
     this.hasUnsavedFileChanges = false;
     this.opts.toast.show(`Loaded "${proj.name}".`);

@@ -28,8 +28,8 @@ const SUB_ARRAY_MODES: readonly { readonly value: SubArrayMode; readonly label: 
 export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstance): TemplateResult {
   const scene = store.scene;
   const speedOfSound = computeSpeedOfSoundMpS(scene.atmosphere);
-  const subSpeakers = store.getAllSpeakers().filter((s) => s.category === 'subwoofer');
-  const allSpeakers = subSpeakers.length > 0 ? subSpeakers : store.getAllSpeakers();
+  const subSpeakers = store.speakers.getAll().filter((s) => s.category === 'subwoofer');
+  const allSpeakers = subSpeakers.length > 0 ? subSpeakers : store.speakers.getAll();
   const expanded = expandSubwooferArray(sa, speedOfSound);
   const usesQuarterWaveTuning = sa.mode === 'cardioid-csa' || sa.mode === 'end-fire';
   const quarterWaveM = computeQuarterWaveSpacingM(sa.tuningFrequencyHz, speedOfSound);
@@ -54,7 +54,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
         <button
           class="sbus-btn sbus-btn-xs sbus-btn-danger"
           data-testid="btn-delete-entity"
-          @click=${() => store.removeSubArray(sa.id)}
+          @click=${() => store.entities.removeSubArray(sa.id)}
         >
           Delete
         </button>
@@ -70,7 +70,9 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
             name="sa-name"
             .value=${sa.name}
             @change=${(ev: Event) =>
-              store.updateSubArray(sa.id, { name: (ev.target as HTMLInputElement).value })}
+              store.entities.updateSubArray(sa.id, {
+                name: (ev.target as HTMLInputElement).value,
+              })}
           />
         </div>
 
@@ -82,7 +84,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
             data-testid="sa-mode-select"
             .value=${sa.mode}
             @change=${(ev: Event) =>
-              store.updateSubArray(sa.id, {
+              store.entities.updateSubArray(sa.id, {
                 mode: (ev.target as HTMLSelectElement).value as SubArrayMode,
               })}
           >
@@ -104,7 +106,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                 data-testid="sa-speaker-select"
                 .value=${live(sa.speakerId)}
                 @change=${(ev: Event) =>
-                  store.updateSubArray(sa.id, {
+                  store.entities.updateSubArray(sa.id, {
                     speakerId: (ev.target as HTMLSelectElement).value,
                   })}
               >
@@ -130,7 +132,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                 name="sa-dsp-group"
                 .value=${live(sa.dspGroupId)}
                 @change=${(ev: Event) =>
-                  store.updateSubArray(sa.id, {
+                  store.entities.updateSubArray(sa.id, {
                     dspGroupId: (ev.target as HTMLSelectElement).value,
                   })}
               >
@@ -156,7 +158,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
               data-testid="sa-box-count"
               .value=${String(sa.boxCount)}
               @input=${(ev: Event) =>
-                store.updateSubArray(
+                store.entities.updateSubArray(
                   sa.id,
                   { boxCount: Math.max(1, Math.min(24, Math.round(numVal(ev, sa.boxCount)))) },
                   `sa-cnt-${sa.id}`,
@@ -177,7 +179,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                       data-testid="sa-tuning-hz"
                       .value=${String(sa.tuningFrequencyHz)}
                       @input=${(ev: Event) =>
-                        store.updateSubArray(
+                        store.entities.updateSubArray(
                           sa.id,
                           {
                             tuningFrequencyHz: Math.max(
@@ -206,7 +208,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                     data-testid="btn-sa-quarter-wave"
                     title="Set spacing to quarter-wavelength at Tune Freq (${quarterWaveM.toFixed(2)} m)"
                     @click=${() =>
-                      store.updateSubArray(sa.id, {
+                      store.entities.updateSubArray(sa.id, {
                         spacingM: Number(quarterWaveM.toFixed(2)),
                         cardioidDepthOffsetM:
                           sa.mode === 'cardioid-csa'
@@ -230,7 +232,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
               step="0.1"
               .value=${String(Number(sa.origin.x.toFixed(2)))}
               @input=${(ev: Event) =>
-                store.updateSubArray(
+                store.entities.updateSubArray(
                   sa.id,
                   { origin: { ...sa.origin, x: numVal(ev, sa.origin.x) } },
                   `sa-pos-${sa.id}`,
@@ -245,7 +247,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
               step="0.1"
               .value=${String(Number(sa.origin.y.toFixed(2)))}
               @input=${(ev: Event) =>
-                store.updateSubArray(
+                store.entities.updateSubArray(
                   sa.id,
                   { origin: { ...sa.origin, y: numVal(ev, sa.origin.y) } },
                   `sa-pos-${sa.id}`,
@@ -260,7 +262,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
               step="0.05"
               .value=${String(Number(sa.origin.z.toFixed(2)))}
               @input=${(ev: Event) =>
-                store.updateSubArray(
+                store.entities.updateSubArray(
                   sa.id,
                   { origin: { ...sa.origin, z: Math.max(0.05, numVal(ev, sa.origin.z)) } },
                   `sa-pos-${sa.id}`,
@@ -279,7 +281,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
               min="0.3"
               .value=${String(sa.spacingM)}
               @input=${(ev: Event) =>
-                store.updateSubArray(
+                store.entities.updateSubArray(
                   sa.id,
                   { spacingM: Math.max(0.2, numVal(ev, sa.spacingM)) },
                   `sa-spc-${sa.id}`,
@@ -294,7 +296,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
               step="1"
               .value=${String(sa.azimuthDeg)}
               @input=${(ev: Event) =>
-                store.updateSubArray(
+                store.entities.updateSubArray(
                   sa.id,
                   { azimuthDeg: numVal(ev, sa.azimuthDeg) },
                   `sa-az-${sa.id}`,
@@ -313,7 +315,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                       min="0.3"
                       .value=${String(sa.cardioidDepthOffsetM)}
                       @input=${(ev: Event) =>
-                        store.updateSubArray(
+                        store.entities.updateSubArray(
                           sa.id,
                           {
                             cardioidDepthOffsetM: Math.max(
@@ -338,7 +340,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                         max="160"
                         .value=${String(sa.arcAngleDeg)}
                         @input=${(ev: Event) =>
-                          store.updateSubArray(
+                          store.entities.updateSubArray(
                             sa.id,
                             { arcAngleDeg: Math.max(0, Math.min(160, numVal(ev, sa.arcAngleDeg))) },
                             `sa-arc-${sa.id}`,

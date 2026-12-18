@@ -29,12 +29,12 @@ export function handleAppShortcutKeyDown(ev: KeyboardEvent, targets: AppShortcut
     undo: () => targets.store.undo(),
     redo: () => targets.store.redo(),
     save: targets.onSave,
-    addPointSource: () => targets.store.addPointSource(),
-    addSubArray: () => targets.store.addSubArray(),
-    addVirtualMic: () => targets.store.addVirtualMic(),
+    addPointSource: () => targets.store.entities.addPointSource(),
+    addSubArray: () => targets.store.entities.addSubArray(),
+    addVirtualMic: () => targets.store.entities.addVirtualMic(),
     toggleGroundReflection: () => {
       const g = findGroundReflector(targets.store.scene);
-      targets.store.setGroundReflection(!(g?.enabled ?? false));
+      targets.store.venue.setGroundReflection(!(g?.enabled ?? false));
     },
     setLayoutMode: targets.onSetLayoutMode,
     openSpeakerLibrary: targets.onOpenSpeakerLibrary,
@@ -42,7 +42,7 @@ export function handleAppShortcutKeyDown(ev: KeyboardEvent, targets: AppShortcut
     onEscape: () => {
       if (hasOpenPopover(targets.renderRoot)) return;
       if (!targets.onCloseTopModal()) {
-        targets.store.setSelection(null);
+        targets.store.view.setSelection(null);
       }
     },
   });

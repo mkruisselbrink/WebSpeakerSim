@@ -50,7 +50,17 @@ export class WssViewportPanel extends LitElement {
   @state()
   private rulerActive = false;
 
-  protected readonly storeSub = new StoreSubscriptionController(this, null);
+  protected readonly storeSub = new StoreSubscriptionController(this, null, {
+    select: () =>
+      this.store
+        ? {
+            scene: this.store.scene,
+            selectedEntity: this.store.view.selectedEntity,
+            colormap: this.store.view.colormap,
+            customSpeakers: this.store.speakers.getCustom(),
+          }
+        : null,
+  });
 
   private glRenderer: GlHeatmapRenderer | null = null;
   private gestures: ViewportGestureController | null = null;
@@ -168,6 +178,9 @@ export class WssViewportPanel extends LitElement {
     if (changed.has('store')) {
       this.storeSub.setSource(this.store ?? null);
     }
+    if ((changed.has('store') || changed.has('mode')) && this.gestures && this.store) {
+      this.gestures.updateContext(this.store, this.mode);
+    }
   }
 
   protected updated(): void {
@@ -242,14 +255,14 @@ export class WssViewportPanel extends LitElement {
 
     const gridInput = this.getActiveHeatmapInput();
     const effectiveRange = resolveEffectiveSplRange(
-      this.store.colormap,
+      this.store.view.colormap,
       this.snapshot?.planGrid?.stats,
     );
     if (!this.stageController.isContextLost) {
       this.glRenderer?.render(
         gridInput,
         this.camera,
-        this.store.colormap,
+        this.store.view.colormap,
         effectiveRange,
         cssWidth,
         cssHeight,
@@ -265,14 +278,14 @@ export class WssViewportPanel extends LitElement {
         paintViewportCadOverlay(ctx, {
           mode: this.mode,
           scene: this.store.scene,
-          speakerMap: this.store.getSpeakerMap(),
-          selected: this.store.selectedEntity,
+          speakerMap: this.store.speakers.getMap(),
+          selected: this.store.view.selectedEntity,
           virtualMicResponses: this.snapshot?.virtualMics ?? [],
           camera: this.camera,
           cssWidth,
           cssHeight,
           ruler: this.gestures?.rulerOverlay ?? null,
-          colormap: this.store.colormap,
+          colormap: this.store.view.colormap,
           effectiveSplRange: effectiveRange,
         });
         ctx.restore();

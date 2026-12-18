@@ -1,6 +1,6 @@
 # Third-Party Notice — `cwBudde/gll-tools`
 
-The TypeScript binary `.gll` (`EGLL` / `EASE_GLL`) container parser, bit-packed spectrum decompressor, and balloon grid indexing in this directory (`src/library/importers/gll/`) are ported from [`cwBudde/gll-tools`](https://github.com/cwBudde/gll-tools):
+The TypeScript binary `.gll` (`EGLL` / `EASE_GLL`) container parser, bit-packed spectrum decompressor, and balloon grid indexing in this directory (`src/features/speaker-library/importers/gll/`) are ported from [`cwBudde/gll-tools`](https://github.com/cwBudde/gll-tools):
 
 ```text
 MIT License

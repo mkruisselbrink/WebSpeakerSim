@@ -3,7 +3,8 @@
 
 /**
  * Root application shell `<web-speaker-sim-app>` (`src/app/app-shell.ts`),
- * composing `ProjectStore`, `SimAutosaveController`, `ProjectFileController`,
+ * composing `ProjectStore`, `SimulationRunner`, `WorkspaceSyncController`,
+ * `PresetBootController`, `ProjectFileController`,
  * `<wss-topbar>`, `<wss-viewport-panel>`, `<wss-chart-panel>`, `<wss-projects-modal>`,
  * and `<wss-speaker-library-modal>`.
  */
@@ -45,8 +46,10 @@ import {
   getLazyFeatureRetryOptions,
   type WssLazyFeatureKey,
 } from './lazy-features.js';
+import { PresetBootController } from './preset-boot-controller.js';
 import { ProjectFileController } from './project-file-controller.js';
-import { SimAutosaveController } from './sim-autosave-controller.js';
+import { SimulationRunner } from './simulation-runner.js';
+import { WorkspaceSyncController } from './workspace-sync-controller.js';
 
 @customElement('web-speaker-sim-app')
 /** Root `<web-speaker-sim-app>` application shell custom element. */
@@ -56,7 +59,9 @@ export class WebSpeakerSimApp extends LitElement {
   public readonly store: ProjectStore;
   public readonly toast = new ToastController(this);
   public readonly fileController: ProjectFileController;
-  private readonly session: SimAutosaveController;
+  private readonly simRunner: SimulationRunner;
+  private readonly workspaceSync: WorkspaceSyncController;
+  private readonly presetBoot: PresetBootController;
 
   @state() private speakerLibraryOpen = false;
   @state() private projectsModalOpen = false;
@@ -72,7 +77,7 @@ export class WebSpeakerSimApp extends LitElement {
     observeWco: observeWindowControlsOverlay,
     observeSwUpdate: observeServiceWorkerUpdate,
     onFlushPersistence: () => {
-      this.session.flushAutosave();
+      this.workspaceSync.flushAutosave();
     },
     onKeyDown: (ev) => this.handleKeyDown(ev),
   });
@@ -82,9 +87,26 @@ export class WebSpeakerSimApp extends LitElement {
     const boot = resolveInitialShellBootState();
     this.store = boot.store;
 
-    this.session = new SimAutosaveController(this, {
+    this.simRunner = new SimulationRunner(this, {
+      store: this.store,
+      deferInitialStart: Boolean(boot.pendingInitialPresetId),
+    });
+
+    this.workspaceSync = new WorkspaceSyncController(this, {
       boot,
+      getActivePresetId: () => this.presetBoot.activePresetId,
+      isBulkLoading: () => this.presetBoot.isLoadingPreset,
       onMarkFileUnsaved: () => this.fileController.markUnsaved(),
+    });
+
+    this.presetBoot = new PresetBootController(this, {
+      boot,
+      onEnsureSimulation: () => this.simRunner.start(),
+      onSyncAfterPreset: (modified) => {
+        this.workspaceSync.setSceneModified(modified);
+        this.workspaceSync.syncUrlBar();
+        this.workspaceSync.scheduleAutosave();
+      },
       onClearActiveFileHandle: () => this.fileController.clearActiveFileHandle(),
       onShowToast: (message) => this.toast.show(message),
     });
@@ -92,16 +114,16 @@ export class WebSpeakerSimApp extends LitElement {
     this.fileController = new ProjectFileController(this, {
       store: this.store,
       toast: this.toast,
-      onFlushAutosave: () => this.session.flushAutosave(),
-      onScheduleAutosave: () => this.session.scheduleAutosave(),
-      onDirtyChanged: (modifiedScene) => this.session.setSceneModified(modifiedScene),
-      onProjectLoaded: () => this.session.markExternalProjectLoaded(),
+      onFlushAutosave: () => this.workspaceSync.flushAutosave(),
+      onScheduleAutosave: () => this.workspaceSync.scheduleAutosave(),
+      onDirtyChanged: (modifiedScene) => this.workspaceSync.setSceneModified(modifiedScene),
+      onProjectLoaded: () => this.presetBoot.cancelPendingBoot(),
     });
   }
 
   /** Active simulation controller instance while connected, or `null` when disconnected. */
   public get simController(): SimulationController | null {
-    return this.session.simController;
+    return this.simRunner.simController;
   }
 
   private openSpeakerLibrary(): void {
@@ -123,24 +145,24 @@ export class WebSpeakerSimApp extends LitElement {
   }
 
   protected willUpdate(): void {
-    if (this.store.selectedEntity?.kind === 'dsp-group') {
+    if (this.store.view.selectedEntity?.kind === 'dsp-group') {
       void this.lazy.ensure('dsp-group');
     }
   }
 
   /** Resolves once the acoustic chart drawer chunk (if expanded) is loaded and rendered. */
   public async whenChartsReady(): Promise<void> {
-    if (!this.session.chartDrawerExpanded) return;
+    if (!this.workspaceSync.chartDrawerExpanded) return;
     await this.lazy.ensure('chart-panel');
     await this.updateComplete;
   }
 
   public connectedCallback(): void {
     super.connectedCallback();
-    if (this.session.chartDrawerExpanded) {
+    if (this.workspaceSync.chartDrawerExpanded) {
       this.cancelChartPrefetch = scheduleIdleTask(() => {
         this.cancelChartPrefetch = null;
-        if (this.isConnected && this.session.chartDrawerExpanded) {
+        if (this.isConnected && this.workspaceSync.chartDrawerExpanded) {
           void this.lazy.ensure('chart-panel');
         }
       });
@@ -162,7 +184,7 @@ export class WebSpeakerSimApp extends LitElement {
       onSave: () => {
         void this.fileController.saveProjectFile();
       },
-      onSetLayoutMode: (m) => this.session.setLayoutMode(m),
+      onSetLayoutMode: (m) => this.workspaceSync.setLayoutMode(m),
       onOpenSpeakerLibrary: () => this.openSpeakerLibrary(),
       onToggleHelp: () => {
         if (this.helpModalOpen) {
@@ -190,7 +212,7 @@ export class WebSpeakerSimApp extends LitElement {
   }
 
   private async handleSelectPreset(presetId: string): Promise<void> {
-    await this.session.selectPreset(presetId);
+    await this.presetBoot.selectPreset(presetId);
   }
 
   private renderLazyModalFallback(key: WssLazyFeatureKey, testId: string, onClose: () => void) {
@@ -207,21 +229,22 @@ export class WebSpeakerSimApp extends LitElement {
   }
 
   protected render() {
-    const s = this.session;
+    const sync = this.workspaceSync;
+    const snap = this.simRunner.snapshot;
     return html`
       <wss-topbar
         .store=${this.store}
-        .snapshot=${s.snapshot}
-        .activePresetId=${s.activePresetId}
-        .layoutMode=${s.layoutMode}
-        .chartDrawerExpanded=${s.chartDrawerExpanded}
+        .snapshot=${snap}
+        .activePresetId=${this.presetBoot.activePresetId}
+        .layoutMode=${sync.layoutMode}
+        .chartDrawerExpanded=${sync.chartDrawerExpanded}
         .wcoVisible=${this.shellWindow.wcoVisible}
         .wcoInsets=${this.shellWindow.wcoInsets}
         .updateReady=${this.shellWindow.swUpdateReady}
-        .isSceneModified=${s.isSceneModified}
+        .isSceneModified=${sync.isSceneModified}
         .activeFileName=${this.fileController.activeFileHandle?.name ?? ''}
         .hasUnsavedFileChanges=${this.fileController.hasUnsavedFileChanges}
-        .isOffline=${s.isOffline}
+        .isOffline=${sync.isOffline}
         @select-preset=${(ev: CustomEvent<{ readonly presetId: string }>) =>
           void this.handleSelectPreset(ev.detail.presetId)}
         @open-projects=${() => this.openProjectsModal()}
@@ -238,9 +261,9 @@ export class WebSpeakerSimApp extends LitElement {
         @open-speaker-library=${() => this.openSpeakerLibrary()}
         @prefetch-speaker-library=${() => this.lazy.prefetchHover('speaker-library')}
         @set-layout-mode=${(ev: CustomEvent<{ readonly mode: ViewportLayoutMode }>) =>
-          s.setLayoutMode(ev.detail.mode)}
+          sync.setLayoutMode(ev.detail.mode)}
         @toggle-chart-drawer=${() => {
-          if (s.toggleChartDrawer()) void this.lazy.ensure('chart-panel');
+          if (sync.toggleChartDrawer()) void this.lazy.ensure('chart-panel');
         }}
         @prefetch-charts=${() => this.lazy.prefetchHover('chart-panel')}
         @open-help=${() => this.openHelpModal()}
@@ -271,7 +294,7 @@ export class WebSpeakerSimApp extends LitElement {
         <div class="center-column">
           <div
             class="viewports-grid"
-            data-layout=${s.layoutMode}
+            data-layout=${sync.layoutMode}
             @open-heatmap-popover=${() => {
               (
                 this.renderRoot.querySelector('wss-topbar') as WssTopbar | null
@@ -279,27 +302,27 @@ export class WebSpeakerSimApp extends LitElement {
             }}
           >
             ${
-              s.layoutMode !== 'section'
+              sync.layoutMode !== 'section'
                 ? html`
                     <wss-viewport-panel
                       data-testid="viewport-plan"
                       data-doc-region="viewport-plan"
                       mode="plan"
                       .store=${this.store}
-                      .snapshot=${s.snapshot}
+                      .snapshot=${snap}
                     ></wss-viewport-panel>
                   `
                 : ''
             }
             ${
-              s.layoutMode !== 'plan'
+              sync.layoutMode !== 'plan'
                 ? html`
                     <wss-viewport-panel
                       data-testid="viewport-section"
                       data-doc-region="viewport-section"
                       mode="section"
                       .store=${this.store}
-                      .snapshot=${s.snapshot}
+                      .snapshot=${snap}
                     ></wss-viewport-panel>
                   `
                 : ''
@@ -307,7 +330,7 @@ export class WebSpeakerSimApp extends LitElement {
           </div>
 
           ${
-            s.chartDrawerExpanded
+            sync.chartDrawerExpanded
               ? html`
                   <div
                     class="chart-drawer"
@@ -319,7 +342,7 @@ export class WebSpeakerSimApp extends LitElement {
                         ? html`
                             <wss-chart-panel
                               .store=${this.store}
-                              .snapshot=${s.snapshot}
+                              .snapshot=${snap}
                             ></wss-chart-panel>
                           `
                         : this.lazy.hasError('chart-panel')
@@ -335,7 +358,7 @@ export class WebSpeakerSimApp extends LitElement {
         <aside class="right-dock" data-doc-region="right-dock">
           ${renderSceneSidebar(this.store)}
           <div class="inspector-pane" data-testid="inspector-pane" data-doc-region="inspector-pane">
-            ${renderEntityInspector(this.store, s.snapshot, {
+            ${renderEntityInspector(this.store, snap, {
               dspGroupInspectorLoaded: this.lazy.isReady('dsp-group'),
               dspGroupInspectorFallback: this.lazy.hasError('dsp-group')
                 ? this.lazy.renderFallback('dsp-group', { testId: 'inspector-dsp-group-error' })
@@ -355,10 +378,11 @@ export class WebSpeakerSimApp extends LitElement {
                 <wss-speaker-library-modal
                   .open=${this.speakerLibraryOpen}
                   .store=${this.store}
-                  .onSaveCustomSpeaker=${(spk: SpeakerDefinition) =>
-                    this.fileController.saveCustomSpeaker(spk)}
-                  .onDeleteCustomSpeaker=${(speakerId: string) =>
-                    this.fileController.deleteCustomSpeaker(speakerId)}
+                  @wss-save-custom-speaker=${(
+                    ev: CustomEvent<{ readonly speaker: SpeakerDefinition }>,
+                  ) => this.fileController.saveCustomSpeaker(ev.detail.speaker)}
+                  @wss-delete-custom-speaker=${(ev: CustomEvent<{ readonly speakerId: string }>) =>
+                    this.fileController.deleteCustomSpeaker(ev.detail.speakerId)}
                   @close-modal=${() => {
                     this.speakerLibraryOpen = false;
                   }}
@@ -377,19 +401,21 @@ export class WebSpeakerSimApp extends LitElement {
                   .open=${this.projectsModalOpen}
                   .sceneName=${this.store.scene.name}
                   .savedProjects=${this.fileController.savedProjects}
-                  .onSaveCurrent=${(name?: string) =>
-                    void this.fileController.saveCurrentProjectToDb(name)}
-                  .onResetAutosave=${() => {
+                  @wss-save-project=${(ev: CustomEvent<{ readonly name?: string }>) =>
+                    void this.fileController.saveCurrentProjectToDb(ev.detail.name)}
+                  @wss-reset-autosave=${() => {
                     clearWorkspaceSession();
                     void this.handleSelectPreset('club-cardioid-pa');
                     this.projectsModalOpen = false;
                   }}
-                  .onLoadProject=${(proj: SavedProjectRecord) => {
-                    this.fileController.loadSavedProject(proj);
+                  @wss-load-project=${(
+                    ev: CustomEvent<{ readonly project: SavedProjectRecord }>,
+                  ) => {
+                    this.fileController.loadSavedProject(ev.detail.project);
                     this.projectsModalOpen = false;
                   }}
-                  .onDeleteProject=${(projectId: string) =>
-                    this.fileController.deleteProject(projectId)}
+                  @wss-delete-project=${(ev: CustomEvent<{ readonly projectId: string }>) =>
+                    this.fileController.deleteProject(ev.detail.projectId)}
                   @close-modal=${() => {
                     this.projectsModalOpen = false;
                   }}

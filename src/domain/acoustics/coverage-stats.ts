@@ -29,6 +29,8 @@ export const CELL_MASK_BACKGROUND = 0;
 export const CELL_MASK_AUDIENCE = 1;
 /** Surface classification code for stage rejection zone grid cells. */
 export const CELL_MASK_STAGE = 2;
+/** Acoustic silence sentinel floor (dB) below which unexcited cells are excluded from stats and histograms. */
+export const SILENCE_FLOOR_THRESHOLD_DB = -110;
 
 /** Resolves listener ear height `z` and surface classification `mask` at world `(x, y)`. */
 export function resolvePlanPointSurface(
@@ -76,7 +78,7 @@ export function computeCoverageStatistics(
 
   for (let i = 0; i < splDb.length; i++) {
     const val = splDb[i];
-    if (val <= -115) continue;
+    if (val <= SILENCE_FLOOR_THRESHOLD_DB) continue;
     const mask = surfaceMask[i];
     if (mask === CELL_MASK_AUDIENCE) {
       audCount++;
@@ -108,7 +110,7 @@ export function computeCoverageStatistics(
   let within3Db = 0;
 
   for (let i = 0; i < splDb.length; i++) {
-    if (surfaceMask[i] !== CELL_MASK_AUDIENCE || splDb[i] <= -115) continue;
+    if (surfaceMask[i] !== CELL_MASK_AUDIENCE || splDb[i] <= SILENCE_FLOOR_THRESHOLD_DB) continue;
     const diff = splDb[i] - meanAud;
     sqDiffSum += diff * diff;
     if (Math.abs(diff) <= 3.0) {

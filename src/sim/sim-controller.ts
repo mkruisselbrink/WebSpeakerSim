@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Main-thread Simulation Controller (`src/physics/sim-controller.ts`) coordinating
+ * Main-thread Simulation Controller (`src/sim/sim-controller.ts`) coordinating
  * coarse-to-fine progressive worker evaluation with zero-backlog request coalescing.
  */
 
@@ -22,7 +22,7 @@ import type {
 /** Structural store interface consumed by `SimulationController` (avoids state-layer coupling). */
 export interface SimulationStoreSource {
   readonly scene: ProjectScene;
-  getCustomSpeakers(): readonly SpeakerDefinition[];
+  readonly speakers: { getCustom(): readonly SpeakerDefinition[] };
   subscribe(
     listener: (
       changeKind: 'scene' | 'selection' | 'colormap' | 'speakers',
@@ -191,7 +191,7 @@ export class SimulationController {
       .then((mod) => {
         if (this.disposed) return;
         this.fallbackEngine = mod.createFallbackEngine();
-        const allCustom = this.store.getCustomSpeakers();
+        const allCustom = this.store.speakers.getCustom();
         if (allCustom.length > 0) {
           this.fallbackEngine.handleMessage({
             type: 'UPSERT_SPEAKERS',
@@ -229,7 +229,7 @@ export class SimulationController {
   }
 
   private syncCustomSpeakers(): void {
-    const allCustom = this.store.getCustomSpeakers();
+    const allCustom = this.store.speakers.getCustom();
     if (allCustom.length > 0) {
       this.postToEngine({
         type: 'UPSERT_SPEAKERS',

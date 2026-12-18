@@ -10,7 +10,7 @@ Operational rules and architectural invariants for coding agents modifying the s
 - **Lint:** `npm run lint`
 - **Format / Check:** `npm run format` / `npm run format:check`
 - **Unit & integration tests:** `npm test` (`stagebus/vitest` dual `node` + `happy-dom` projects; watch: `npm run test:watch`)
-- **Production build & bundle budget:** `npm run build` && `npm run check:bundle` (`dist/index.html` entry `<= 380 kB` minified, `>= 6` lazy chunks)
+- **Production build & bundle budget:** `npm run build` && `npm run check:bundle` (`dist/index.html` entry `<= 320 kB` minified, `>= 6` lazy chunks)
 - **Playwright E2E tests (port `5174`):** `npm run test:e2e`
 - **Regenerate Retina documentation screenshots:** `npm run docs:screenshots`
 - **Run full Critical User Journey (CUJ) suite & capture screenshots:** `npm run build && npm run docs:cujs`
@@ -89,9 +89,9 @@ Renaming any of these constants will break saved venue projects, imported `.gll`
   - `parseClfText()` reconstructs quadrant-symmetric 3D balloons from 2D H/V tables, `buildSpeakerFromFrdText()` normalizes on-axis passband peaks to `0 dB`, and `DatasheetSpecInput` uses `low3dBHz` / `high3dBHz` mapped to `lowCutHz` / `highCutHz`.
   - `serializeSpeakerToJson()` / `deserializeSpeakerFromJson()` (`format: 'wss-speaker-v1'`) must explicitly convert all `DirectivityBalloon` `Float32Array` fields to/from plain JS `number[]` arrays (`JSON.stringify` on raw `Float32Array` produces `{ "0": ... }` objects and breaks IndexedDB hydration).
 - **Viewport `StoreSubscriptionController`, Plan-Anchored Colormap & `occupiedPills` (`src/features/viewport/`):**
-  - `<wss-viewport-panel>`, `<wss-chart-panel>`, and `<wss-topbar>` use `stagebus/ui/controllers`'s `StoreSubscriptionController` in `willUpdate()` when `store` changes so colormap, contour, and selection mutations trigger `requestUpdate()`/`requestRepaint()` directly without parent revision props.
-  - Both Plan and Section viewports resolve `effectiveRange = resolveEffectiveSplRange(store.colormap, snapshot?.planGrid?.stats)` against **`planGrid.stats`** (rounded to `0.5 dB` anchors to prevent coarse-to-fine color flicker) so colors match across views. Direct edits to `minSplDb`/`maxSplDb` without an explicit `rangeMode` automatically switch `rangeMode` to `'manual'`.
+  - `<wss-viewport-panel>`, `<wss-chart-panel>`, `<wss-virtual-mic-inspector>`, and `<wss-topbar>` use `stagebus/ui/controllers`'s `StoreSubscriptionController` with `select` slice selectors in `willUpdate()` when `store` changes so colormap, contour, and selection mutations trigger `requestUpdate()`/`requestRepaint()` only for relevant state slices.
+  - Both Plan and Section viewports resolve `effectiveRange = resolveEffectiveSplRange(store.view.colormap, snapshot?.planGrid?.stats)` against **`planGrid.stats`** (rounded to `0.5 dB` anchors to prevent coarse-to-fine color flicker) so colors match across views. Direct edits to `minSplDb`/`maxSplDb` without an explicit `rangeMode` automatically switch `rangeMode` to `'manual'`.
   - In `gl-heatmap-renderer.ts`, keep `gl.NEAREST` (`UNPACK_ALIGNMENT = 1`) + manual 4-texel `sampleSplBilinear()` in GLSL for `R32F` textures (`OES_texture_float_linear` is optional), `u_stepped` quantization, and luminance-adaptive `fwidth` contour ink.
   - In `canvas-cad-painter.ts`, pass the shared `occupiedPills` array through `drawSlicePlaneOrGroundLine()` and `drawVirtualMics()` so Virtual Mic badges and the `Section Y = ...` pill never overlap or clip off viewport borders.
-- **URL `?preset=` vs. `localStorage` Reload Precedence (`src/app/app-shell.ts`):**
-  - Track `isSceneModified = true` whenever the user mutates the scene (or when hydrating from `localStorage`), and omit `presetId` in `syncUrlBar()` (`presetId: this.isSceneModified ? undefined : this.activePresetId`). Keeping `?preset=` in the URL after scene edits causes browser reloads to re-initialize a fresh preset and overwrite the user's `localStorage` autosave.
+- **URL `?preset=` vs. `localStorage` Reload Precedence (`src/app/workspace-sync-controller.ts`):**
+  - Track `isSceneModified = true` whenever the user mutates the scene (or when hydrating from `localStorage`), and omit `presetId` in `syncUrlBar()` (`presetId: this.isSceneModified ? undefined : this.opts.getActivePresetId()`). Keeping `?preset=` in the URL after scene edits causes browser reloads to re-initialize a fresh preset and overwrite the user's `localStorage` autosave.

@@ -12,7 +12,7 @@ describe('<wss-speaker-library-modal> (happy-dom)', () => {
     document.body.innerHTML = '';
   });
 
-  it('switches tabs, synthesizes a custom speaker via Spec Builder, and saves/deletes it', async () => {
+  it('switches tabs, synthesizes a custom speaker via Spec Builder, and dispatches save/delete events', async () => {
     const store = new ProjectStore(createEmptyProjectScene());
     const onSaveCustomSpeaker = vi.fn();
     const onDeleteCustomSpeaker = vi.fn();
@@ -20,8 +20,12 @@ describe('<wss-speaker-library-modal> (happy-dom)', () => {
     const modal = document.createElement('wss-speaker-library-modal') as WssSpeakerLibraryModal;
     modal.open = true;
     modal.store = store;
-    modal.onSaveCustomSpeaker = onSaveCustomSpeaker;
-    modal.onDeleteCustomSpeaker = onDeleteCustomSpeaker;
+    modal.addEventListener('wss-save-custom-speaker', (ev) =>
+      onSaveCustomSpeaker((ev as CustomEvent).detail),
+    );
+    modal.addEventListener('wss-delete-custom-speaker', (ev) =>
+      onDeleteCustomSpeaker((ev as CustomEvent).detail),
+    );
 
     document.body.appendChild(modal);
     await modal.updateComplete;
@@ -38,10 +42,10 @@ describe('<wss-speaker-library-modal> (happy-dom)', () => {
     createBtn.click();
     await modal.updateComplete;
 
-    expect(store.getCustomSpeakers().length).toBeGreaterThanOrEqual(1);
+    expect(store.speakers.getCustom().length).toBeGreaterThanOrEqual(1);
     expect(onSaveCustomSpeaker).toHaveBeenCalledTimes(1);
 
-    const savedId = store.getCustomSpeakers()[0].id;
+    const savedId = store.speakers.getCustom()[0].id;
     const deleteBtn = root.querySelector(
       `[data-testid="btn-delete-speaker-${savedId}"]`,
     ) as HTMLButtonElement | null;
@@ -56,7 +60,7 @@ describe('<wss-speaker-library-modal> (happy-dom)', () => {
     confirmBtn!.click();
     await modal.updateComplete;
 
-    expect(onDeleteCustomSpeaker).toHaveBeenCalledWith(savedId);
-    expect(store.getCustomSpeakers()).toHaveLength(0);
+    expect(onDeleteCustomSpeaker).toHaveBeenCalledWith({ speakerId: savedId });
+    expect(store.speakers.getCustom()).toHaveLength(0);
   });
 });

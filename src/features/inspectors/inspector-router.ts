@@ -27,7 +27,7 @@ export function renderEntityInspector(
   snapshot: SimulationSnapshot | null,
   lazyState: InspectorLazyState,
 ): TemplateResult {
-  const sel = store.selectedEntity;
+  const sel = store.view.selectedEntity;
   const scene = store.scene;
 
   if (!sel) {

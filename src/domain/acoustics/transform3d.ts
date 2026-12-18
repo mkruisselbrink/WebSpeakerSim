@@ -3,7 +3,7 @@
 
 /**
  * 3D right-handed Cartesian geometry, loudspeaker Euler orientation matrices,
- * local spherical balloon coordinates, and planar image-source reflection (`src/physics/transform3d.ts`).
+ * local spherical balloon coordinates, and planar image-source reflection (`src/domain/acoustics/transform3d.ts`).
  *
  * Coordinate convention:
  *   +X: Stage-to-audience depth (throw direction)

@@ -37,7 +37,7 @@ describe('<wss-chart-panel> (happy-dom)', () => {
     expect(panel.renderRoot.textContent).toContain('Inverted Ø');
 
     // Store updates reflect cleanly and disconnect cleans up
-    store.updateVirtualMic(store.scene.virtualMics[0].id, { name: 'Renamed FOH' });
+    store.entities.updateVirtualMic(store.scene.virtualMics[0].id, { name: 'Renamed FOH' });
     await panel.updateComplete;
     document.body.removeChild(panel);
   });

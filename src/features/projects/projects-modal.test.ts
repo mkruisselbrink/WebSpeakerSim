@@ -12,7 +12,7 @@ describe('<wss-projects-modal> (happy-dom)', () => {
     document.body.innerHTML = '';
   });
 
-  it('invokes save, load, two-step delete, and reset-autosave callbacks', async () => {
+  it('dispatches save, load, two-step delete, and reset-autosave custom events', async () => {
     const onSaveCurrent = vi.fn();
     const onLoadProject = vi.fn();
     const onDeleteProject = vi.fn();
@@ -30,17 +30,19 @@ describe('<wss-projects-modal> (happy-dom)', () => {
         colormap: DEFAULT_COLORMAP_CONFIG,
       },
     ];
-    modal.onSaveCurrent = onSaveCurrent;
-    modal.onLoadProject = onLoadProject;
-    modal.onDeleteProject = onDeleteProject;
-    modal.onResetAutosave = onResetAutosave;
+    modal.addEventListener('wss-save-project', (ev) => onSaveCurrent((ev as CustomEvent).detail));
+    modal.addEventListener('wss-load-project', (ev) => onLoadProject((ev as CustomEvent).detail));
+    modal.addEventListener('wss-delete-project', (ev) =>
+      onDeleteProject((ev as CustomEvent).detail),
+    );
+    modal.addEventListener('wss-reset-autosave', onResetAutosave);
 
     document.body.appendChild(modal);
     await modal.updateComplete;
 
     const root = modal.renderRoot;
     (root.querySelector('[data-testid="btn-save-project-db"]') as HTMLButtonElement).click();
-    expect(onSaveCurrent).toHaveBeenCalledWith('Arena Main');
+    expect(onSaveCurrent).toHaveBeenCalledWith({ name: 'Arena Main' });
 
     const loadBtn = root.querySelector('[data-testid="btn-load-proj-proj-1"]') as HTMLButtonElement;
     loadBtn.click();
@@ -55,6 +57,6 @@ describe('<wss-projects-modal> (happy-dom)', () => {
       (b) => b.textContent?.trim() === 'Confirm',
     ) as HTMLButtonElement;
     confirmDelBtn.click();
-    expect(onDeleteProject).toHaveBeenCalledWith('proj-1');
+    expect(onDeleteProject).toHaveBeenCalledWith({ projectId: 'proj-1' });
   });
 });

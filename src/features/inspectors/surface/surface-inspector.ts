@@ -19,7 +19,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
         <button
           class="sbus-btn sbus-btn-xs sbus-btn-danger"
           data-testid="btn-delete-entity"
-          @click=${() => store.removeSurface(surf.id)}
+          @click=${() => store.entities.removeSurface(surf.id)}
         >
           Delete
         </button>
@@ -35,7 +35,9 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
             name="surf-name"
             .value=${surf.name}
             @change=${(ev: Event) =>
-              store.updateSurface(surf.id, { name: (ev.target as HTMLInputElement).value })}
+              store.entities.updateSurface(surf.id, {
+                name: (ev.target as HTMLInputElement).value,
+              })}
           />
         </div>
         <div class="field-row">
@@ -45,7 +47,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
             name="surf-role"
             .value=${surf.role}
             @change=${(ev: Event) =>
-              store.updateSurface(surf.id, {
+              store.entities.updateSurface(surf.id, {
                 role: (ev.target as HTMLSelectElement).value as AudienceSurface['role'],
               })}
           >
@@ -68,7 +70,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               step="0.5"
               .value=${String(surf.xStart)}
               @input=${(ev: Event) =>
-                store.updateSurface(
+                store.entities.updateSurface(
                   surf.id,
                   { xStart: numVal(ev, surf.xStart) },
                   `sf-x-${surf.id}`,
@@ -83,7 +85,11 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               step="0.5"
               .value=${String(surf.xEnd)}
               @input=${(ev: Event) =>
-                store.updateSurface(surf.id, { xEnd: numVal(ev, surf.xEnd) }, `sf-x-${surf.id}`)}
+                store.entities.updateSurface(
+                  surf.id,
+                  { xEnd: numVal(ev, surf.xEnd) },
+                  `sf-x-${surf.id}`,
+                )}
             />
           </label>
         </div>
@@ -97,7 +103,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               step="0.5"
               .value=${String(surf.yCenter)}
               @input=${(ev: Event) =>
-                store.updateSurface(
+                store.entities.updateSurface(
                   surf.id,
                   { yCenter: numVal(ev, surf.yCenter) },
                   `sf-w-${surf.id}`,
@@ -113,7 +119,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               min="1"
               .value=${String(surf.widthStart)}
               @input=${(ev: Event) =>
-                store.updateSurface(
+                store.entities.updateSurface(
                   surf.id,
                   { widthStart: Math.max(1, numVal(ev, surf.widthStart)) },
                   `sf-w-${surf.id}`,
@@ -129,7 +135,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               min="1"
               .value=${String(surf.widthEnd)}
               @input=${(ev: Event) =>
-                store.updateSurface(
+                store.entities.updateSurface(
                   surf.id,
                   { widthEnd: Math.max(1, numVal(ev, surf.widthEnd)) },
                   `sf-w-${surf.id}`,
@@ -147,7 +153,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               step="0.2"
               .value=${String(surf.zStart)}
               @input=${(ev: Event) =>
-                store.updateSurface(
+                store.entities.updateSurface(
                   surf.id,
                   { zStart: numVal(ev, surf.zStart) },
                   `sf-z-${surf.id}`,
@@ -162,7 +168,11 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               step="0.2"
               .value=${String(surf.zEnd)}
               @input=${(ev: Event) =>
-                store.updateSurface(surf.id, { zEnd: numVal(ev, surf.zEnd) }, `sf-z-${surf.id}`)}
+                store.entities.updateSurface(
+                  surf.id,
+                  { zEnd: numVal(ev, surf.zEnd) },
+                  `sf-z-${surf.id}`,
+                )}
             />
           </label>
           <label class="sbus-mini-field">
@@ -174,7 +184,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               min="0"
               .value=${String(surf.earHeightM)}
               @input=${(ev: Event) =>
-                store.updateSurface(
+                store.entities.updateSurface(
                   surf.id,
                   { earHeightM: Math.max(0, numVal(ev, surf.earHeightM)) },
                   `sf-z-${surf.id}`,

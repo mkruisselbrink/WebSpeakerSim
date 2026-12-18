@@ -18,8 +18,8 @@ export function renderPointSourceInspector(
   ps: PointSourceInstance,
 ): TemplateResult {
   const scene = store.scene;
-  const speakers = store.getAllSpeakers();
-  const activeSpk = store.getSpeakerById(ps.speakerId);
+  const speakers = store.speakers.getAll();
+  const activeSpk = store.speakers.getById(ps.speakerId);
   const speakerOptionsKey = speakers.map((s) => s.id).join(',');
   const groupOptionsKey = scene.dspGroups.map((g) => g.id).join(',');
 
@@ -30,7 +30,7 @@ export function renderPointSourceInspector(
         <button
           class="sbus-btn sbus-btn-xs sbus-btn-danger"
           data-testid="btn-delete-entity"
-          @click=${() => store.removePointSource(ps.id)}
+          @click=${() => store.entities.removePointSource(ps.id)}
         >
           Delete
         </button>
@@ -47,7 +47,9 @@ export function renderPointSourceInspector(
             data-testid="ps-name-input"
             .value=${ps.name}
             @change=${(ev: Event) =>
-              store.updatePointSource(ps.id, { name: (ev.target as HTMLInputElement).value })}
+              store.entities.updatePointSource(ps.id, {
+                name: (ev.target as HTMLInputElement).value,
+              })}
           />
         </div>
 
@@ -62,7 +64,7 @@ export function renderPointSourceInspector(
                 data-testid="ps-speaker-select"
                 .value=${live(ps.speakerId)}
                 @change=${(ev: Event) =>
-                  store.updatePointSource(ps.id, {
+                  store.entities.updatePointSource(ps.id, {
                     speakerId: (ev.target as HTMLSelectElement).value,
                   })}
               >
@@ -104,7 +106,7 @@ export function renderPointSourceInspector(
                 data-testid="ps-group-select"
                 .value=${live(ps.dspGroupId)}
                 @change=${(ev: Event) =>
-                  store.updatePointSource(ps.id, {
+                  store.entities.updatePointSource(ps.id, {
                     dspGroupId: (ev.target as HTMLSelectElement).value,
                   })}
               >
@@ -126,7 +128,7 @@ export function renderPointSourceInspector(
               data-testid="ps-mirror-checkbox"
               .checked=${ps.mirrorLeftRight}
               @change=${(ev: Event) =>
-                store.updatePointSource(ps.id, {
+                store.entities.updatePointSource(ps.id, {
                   mirrorLeftRight: (ev.target as HTMLInputElement).checked,
                 })}
             />
@@ -138,7 +140,7 @@ export function renderPointSourceInspector(
               name="ps-muted"
               .checked=${ps.muted}
               @change=${(ev: Event) =>
-                store.updatePointSource(ps.id, {
+                store.entities.updatePointSource(ps.id, {
                   muted: (ev.target as HTMLInputElement).checked,
                 })}
             />
@@ -159,7 +161,7 @@ export function renderPointSourceInspector(
               data-testid="ps-pos-x"
               .value=${String(Number(ps.position.x.toFixed(2)))}
               @input=${(ev: Event) =>
-                store.updatePointSource(
+                store.entities.updatePointSource(
                   ps.id,
                   { position: { ...ps.position, x: numVal(ev, ps.position.x) } },
                   `ps-pos-${ps.id}`,
@@ -175,7 +177,7 @@ export function renderPointSourceInspector(
               data-testid="ps-pos-y"
               .value=${String(Number(ps.position.y.toFixed(2)))}
               @input=${(ev: Event) =>
-                store.updatePointSource(
+                store.entities.updatePointSource(
                   ps.id,
                   { position: { ...ps.position, y: numVal(ev, ps.position.y) } },
                   `ps-pos-${ps.id}`,
@@ -191,7 +193,7 @@ export function renderPointSourceInspector(
               data-testid="ps-pos-z"
               .value=${String(Number(ps.position.z.toFixed(2)))}
               @input=${(ev: Event) =>
-                store.updatePointSource(
+                store.entities.updatePointSource(
                   ps.id,
                   { position: { ...ps.position, z: Math.max(0.05, numVal(ev, ps.position.z)) } },
                   `ps-pos-${ps.id}`,
@@ -210,7 +212,7 @@ export function renderPointSourceInspector(
               data-testid="ps-azimuth"
               .value=${String(Number(ps.orientation.azimuthDeg.toFixed(1)))}
               @input=${(ev: Event) =>
-                store.updatePointSource(
+                store.entities.updatePointSource(
                   ps.id,
                   {
                     orientation: {
@@ -231,7 +233,7 @@ export function renderPointSourceInspector(
               data-testid="ps-tilt"
               .value=${String(Number(ps.orientation.tiltDeg.toFixed(1)))}
               @input=${(ev: Event) =>
-                store.updatePointSource(
+                store.entities.updatePointSource(
                   ps.id,
                   {
                     orientation: {
@@ -251,7 +253,7 @@ export function renderPointSourceInspector(
               step="5"
               .value=${String(Number(ps.orientation.rollDeg.toFixed(1)))}
               @input=${(ev: Event) =>
-                store.updatePointSource(
+                store.entities.updatePointSource(
                   ps.id,
                   {
                     orientation: {
@@ -277,7 +279,7 @@ export function renderPointSourceInspector(
               step="0.5"
               .value=${String(ps.trimGainDb)}
               @input=${(ev: Event) =>
-                store.updatePointSource(
+                store.entities.updatePointSource(
                   ps.id,
                   { trimGainDb: numVal(ev, ps.trimGainDb) },
                   `ps-trim-${ps.id}`,
@@ -293,7 +295,7 @@ export function renderPointSourceInspector(
               min="0"
               .value=${String(ps.trimDelayMs)}
               @input=${(ev: Event) =>
-                store.updatePointSource(
+                store.entities.updatePointSource(
                   ps.id,
                   { trimDelayMs: Math.max(0, numVal(ev, ps.trimDelayMs)) },
                   `ps-trim-${ps.id}`,
@@ -308,7 +310,7 @@ export function renderPointSourceInspector(
               name="ps-invert-polarity"
               .checked=${ps.invertPolarity}
               @change=${(ev: Event) =>
-                store.updatePointSource(ps.id, {
+                store.entities.updatePointSource(ps.id, {
                   invertPolarity: (ev.target as HTMLInputElement).checked,
                 })}
             />

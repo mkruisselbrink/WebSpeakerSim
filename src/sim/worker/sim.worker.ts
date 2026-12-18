@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Dedicated Simulation Web Worker entrypoint (`src/physics/sim.worker.ts`).
+ * Dedicated Simulation Web Worker entrypoint (`src/sim/worker/sim.worker.ts`).
  */
 
 import {

@@ -33,13 +33,13 @@ describe('scene-sidebar & <wss-entity-tree> (happy-dom)', () => {
     const prevMicCount = store.scene.virtualMics.length;
     addMicBtn.click();
     expect(store.scene.virtualMics).toHaveLength(prevMicCount + 1);
-    expect(store.selectedEntity?.kind).toBe('virtual-mic');
+    expect(store.view.selectedEntity?.kind).toBe('virtual-mic');
 
     // Empty scene fallback also adds a point source cleanly
     const emptyStore = new ProjectStore(createEmptyProjectScene());
     render(html`${renderSceneSidebar(emptyStore)}`, container);
     (container.querySelector('[data-testid="btn-add-point-source"]') as HTMLButtonElement).click();
     expect(emptyStore.scene.pointSources).toHaveLength(1);
-    expect(emptyStore.selectedEntity?.kind).toBe('point-source');
+    expect(emptyStore.view.selectedEntity?.kind).toBe('point-source');
   });
 });

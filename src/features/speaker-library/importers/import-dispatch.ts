@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Loudspeaker file import dispatcher (`src/library/importers/index.ts`).
+ * Loudspeaker file import dispatcher (`src/features/speaker-library/importers/import-dispatch.ts`).
  */
 
 import { deserializeSpeakerFromJson } from '../../../domain/speaker/speaker-json-codec.js';

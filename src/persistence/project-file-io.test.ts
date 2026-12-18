@@ -45,7 +45,7 @@ describe('project-io helpers', () => {
   it('serializes and re-imports project bundles including custom speakers and colormap', async () => {
     const srcStore = new ProjectStore(createClubCardioidPaScene());
     srcStore.updateScene((s) => ({ ...s, name: 'Arena Main Hang #2' }));
-    srcStore.setColormap({ palette: 'viridis', rangeMode: 'auto-12' });
+    srcStore.view.setColormap({ palette: 'viridis', rangeMode: 'auto-12' });
 
     const customSpk = buildSpeakerFromSpec({
       name: 'Custom 15" Wedge',
@@ -58,7 +58,7 @@ describe('project-io helpers', () => {
       maxContinuousSpl1mDb: 133,
       lfPattern: 'omni',
     });
-    srcStore.upsertCustomSpeaker(customSpk);
+    srcStore.speakers.upsert(customSpk);
 
     const download = await buildProjectBundleDownload(srcStore);
     expect(download.filename).toBe('arena-main-hang-2.wss-project.json');
@@ -69,9 +69,9 @@ describe('project-io helpers', () => {
 
     expect(importedScene.name).toBe('Arena Main Hang #2');
     expect(dstStore.scene.name).toBe('Arena Main Hang #2');
-    expect(dstStore.colormap.palette).toBe('viridis');
-    expect(dstStore.colormap.rangeMode).toBe('auto-12');
-    expect(dstStore.getSpeakerById(customSpk.id)?.name).toBe('Custom 15" Wedge');
+    expect(dstStore.view.colormap.palette).toBe('viridis');
+    expect(dstStore.view.colormap.rangeMode).toBe('auto-12');
+    expect(dstStore.speakers.getById(customSpk.id)?.name).toBe('Custom 15" Wedge');
     expect(repo.speakers.has(customSpk.id)).toBe(true);
   });
 

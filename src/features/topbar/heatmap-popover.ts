@@ -34,7 +34,7 @@ export interface HeatmapPopoverProps {
 /** Renders the anchored SPL heatmap and isoline configuration popover. */
 export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult {
   const { store, computeTimeMs, popoverRoot } = props;
-  const cmap = store.colormap;
+  const cmap = store.view.colormap;
 
   return html`
     <div
@@ -58,7 +58,7 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
             .value=${cmap.rangeMode}
             @change=${(ev: Event) => {
               const rangeMode = (ev.target as HTMLSelectElement).value as ColormapRangeMode;
-              store.setColormap({ rangeMode });
+              store.view.setColormap({ rangeMode });
             }}
           >
             <option value="auto-6" ?selected=${cmap.rangeMode === 'auto-6'}>
@@ -92,7 +92,7 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
                       @input=${(ev: Event) => {
                         const v = Number((ev.target as HTMLInputElement).value);
                         if (Number.isFinite(v)) {
-                          store.setColormap({ minSplDb: v, rangeMode: 'manual' });
+                          store.view.setColormap({ minSplDb: v, rangeMode: 'manual' });
                         }
                       }}
                     />
@@ -110,7 +110,7 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
                       @input=${(ev: Event) => {
                         const v = Number((ev.target as HTMLInputElement).value);
                         if (Number.isFinite(v)) {
-                          store.setColormap({ maxSplDb: v, rangeMode: 'manual' });
+                          store.view.setColormap({ maxSplDb: v, rangeMode: 'manual' });
                         }
                       }}
                     />
@@ -130,7 +130,7 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
               .value=${cmap.palette}
               @change=${(ev: Event) => {
                 const palette = (ev.target as HTMLSelectElement).value as ColormapPaletteId;
-                store.setColormap({ palette });
+                store.view.setColormap({ palette });
               }}
             >
               <option value="turbo" ?selected=${cmap.palette === 'turbo'}>Rainbow</option>
@@ -148,7 +148,7 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
               .value=${String(cmap.isolineStepDb)}
               @change=${(ev: Event) => {
                 const step = Number((ev.target as HTMLSelectElement).value) as IsolineStepDb;
-                store.setColormap({ isolineStepDb: step });
+                store.view.setColormap({ isolineStepDb: step });
               }}
             >
               <option value="1" ?selected=${cmap.isolineStepDb === 1}>1 dB</option>
@@ -167,7 +167,7 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
             data-testid="btn-colormap-stepped"
             aria-pressed=${String(cmap.stepped)}
             title="Toggle discrete dB isobar color bands vs. smooth gradient"
-            @click=${() => store.setColormap({ stepped: !cmap.stepped })}
+            @click=${() => store.view.setColormap({ stepped: !cmap.stepped })}
           >
             Stepped Isobars: ${cmap.stepped ? 'ON' : 'OFF'}
           </button>

@@ -3,7 +3,7 @@
 
 /**
  * 3D spherical loudspeaker directivity balloon representation, fast bilinear/log-frequency
- * complex interpolation, and analytical piston + horn synthesis (`src/physics/directivity-balloon.ts`).
+ * complex interpolation, and analytical piston + horn synthesis (`src/domain/acoustics/directivity-balloon.ts`).
  */
 
 import { ISO_THIRD_OCTAVE_BANDS_HZ } from 'stagebus/acoustics';

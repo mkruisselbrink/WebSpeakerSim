@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Pure simulation worker message protocol & stateful handler (`src/physics/sim-worker-core.ts`).
+ * Pure simulation worker message protocol & stateful handler (`src/sim/worker/sim-worker-core.ts`).
  * Decoupled from `WorkerGlobalScope` so unit and integration tests can exercise the exact
  * worker state machine synchronously in Node.
  */

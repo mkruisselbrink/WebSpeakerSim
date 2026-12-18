@@ -136,7 +136,7 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
     });
 
     // Trigger DSP group inspector load failure without retry storms on subsequent store updates
-    app.store.setSelection({ kind: 'dsp-group', id: app.store.scene.dspGroups[0].id });
+    app.store.view.setSelection({ kind: 'dsp-group', id: app.store.scene.dspGroups[0].id });
     await vi.waitFor(async () => {
       await app.updateComplete;
       expect(
@@ -144,7 +144,7 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
       ).not.toBeNull();
     });
     expect(dspLoader).toHaveBeenCalledTimes(1);
-    app.store.setSelection({ kind: 'dsp-group', id: app.store.scene.dspGroups[1].id });
+    app.store.view.setSelection({ kind: 'dsp-group', id: app.store.scene.dspGroups[1].id });
     await app.updateComplete;
     expect(dspLoader).toHaveBeenCalledTimes(1);
 

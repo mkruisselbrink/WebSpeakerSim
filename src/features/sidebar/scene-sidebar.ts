@@ -12,7 +12,8 @@ import type {
   EntityTreeItem,
 } from 'stagebus/ui/entity-tree';
 import { html, type TemplateResult } from 'lit';
-import type { ProjectStore, SelectedEntity } from '../../state/project-store.js';
+import type { ProjectStore } from '../../state/project-store.js';
+import type { SelectedEntity } from '../../state/workspace-view-state.js';
 import type { SubArrayMode } from '../../domain/scene/project-types.js';
 import './wss-entity-tree.js';
 
@@ -32,7 +33,7 @@ function isSel(sel: SelectedEntity | null, kind: SelectedEntity['kind'], id?: st
 /** Renders the right-hand scene hierarchy tree for all venue entities. */
 export function renderSceneSidebar(store: ProjectStore): TemplateResult {
   const scene = store.scene;
-  const sel = store.selectedEntity;
+  const sel = store.view.selectedEntity;
   const groupColor = (groupId: string): string =>
     scene.dspGroups.find((g) => g.id === groupId)?.color ?? '#38bdf8';
 
@@ -130,16 +131,16 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
         .sectionTitle=${`Point Sources (${scene.pointSources.length})`}
         .items=${pointSourceItems}
         @entity-select=${(ev: CustomEvent<EntitySelectEventDetail>) =>
-          store.setSelection({ kind: 'point-source', id: ev.detail.id })}
+          store.view.setSelection({ kind: 'point-source', id: ev.detail.id })}
         @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) =>
-          store.updatePointSource(ev.detail.id, { muted: !ev.detail.active })}
+          store.entities.updatePointSource(ev.detail.id, { muted: !ev.detail.active })}
       >
         <button
           slot="header-actions"
           class="sbus-btn sbus-btn-xs"
           data-testid="btn-add-point-source"
           title="Add Point Source (P)"
-          @click=${() => store.addPointSource()}
+          @click=${() => store.entities.addPointSource()}
         >
           + Top
         </button>
@@ -149,16 +150,16 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
         .sectionTitle=${`Subwoofer Arrays (${scene.subArrays.length})`}
         .items=${subArrayItems}
         @entity-select=${(ev: CustomEvent<EntitySelectEventDetail>) =>
-          store.setSelection({ kind: 'sub-array', id: ev.detail.id })}
+          store.view.setSelection({ kind: 'sub-array', id: ev.detail.id })}
         @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) =>
-          store.updateSubArray(ev.detail.id, { muted: !ev.detail.active })}
+          store.entities.updateSubArray(ev.detail.id, { muted: !ev.detail.active })}
       >
         <button
           slot="header-actions"
           class="sbus-btn sbus-btn-xs"
           data-testid="btn-add-sub-array"
           title="Add Subwoofer Array (S)"
-          @click=${() => store.addSubArray()}
+          @click=${() => store.entities.addSubArray()}
         >
           + Sub
         </button>
@@ -168,15 +169,15 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
         .sectionTitle=${`DSP Groups (${scene.dspGroups.length})`}
         .items=${dspGroupItems}
         @entity-select=${(ev: CustomEvent<EntitySelectEventDetail>) =>
-          store.setSelection({ kind: 'dsp-group', id: ev.detail.id })}
+          store.view.setSelection({ kind: 'dsp-group', id: ev.detail.id })}
         @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) =>
-          store.updateDspGroup(ev.detail.id, { dsp: { muted: !ev.detail.active } })}
+          store.entities.updateDspGroup(ev.detail.id, { dsp: { muted: !ev.detail.active } })}
       >
         <button
           slot="header-actions"
           class="sbus-btn sbus-btn-xs"
           data-testid="btn-add-dsp-group"
-          @click=${() => store.addDspGroup()}
+          @click=${() => store.entities.addDspGroup()}
         >
           + Group
         </button>
@@ -186,15 +187,15 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
         .sectionTitle=${`Audience & Stage Zones (${scene.surfaces.length})`}
         .items=${surfaceItems}
         @entity-select=${(ev: CustomEvent<EntitySelectEventDetail>) =>
-          store.setSelection({ kind: 'surface', id: ev.detail.id })}
+          store.view.setSelection({ kind: 'surface', id: ev.detail.id })}
         @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) =>
-          store.updateSurface(ev.detail.id, { enabled: ev.detail.active })}
+          store.entities.updateSurface(ev.detail.id, { enabled: ev.detail.active })}
       >
         <button
           slot="header-actions"
           class="sbus-btn sbus-btn-xs"
           data-testid="btn-add-surface"
-          @click=${() => store.addSurface()}
+          @click=${() => store.entities.addSurface()}
         >
           + Zone
         </button>
@@ -204,16 +205,16 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
         .sectionTitle=${`Virtual Mics (${scene.virtualMics.length})`}
         .items=${virtualMicItems}
         @entity-select=${(ev: CustomEvent<EntitySelectEventDetail>) =>
-          store.setSelection({ kind: 'virtual-mic', id: ev.detail.id })}
+          store.view.setSelection({ kind: 'virtual-mic', id: ev.detail.id })}
         @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) =>
-          store.updateVirtualMic(ev.detail.id, { enabled: ev.detail.active })}
+          store.entities.updateVirtualMic(ev.detail.id, { enabled: ev.detail.active })}
       >
         <button
           slot="header-actions"
           class="sbus-btn sbus-btn-xs"
           data-testid="btn-add-virtual-mic"
           title="Add Virtual Measurement Mic (M)"
-          @click=${() => store.addVirtualMic()}
+          @click=${() => store.entities.addVirtualMic()}
         >
           + Mic
         </button>
@@ -222,7 +223,7 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
       <wss-entity-tree
         .sectionTitle=${'Environment & Venue'}
         .items=${envItems}
-        @entity-select=${() => store.setSelection({ kind: 'environment' })}
+        @entity-select=${() => store.view.setSelection({ kind: 'environment' })}
       ></wss-entity-tree>
     </div>
   `;

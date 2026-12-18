@@ -7,7 +7,7 @@
  */
 
 import type { SpeakerDefinition } from '../../domain/speaker/speaker-schema.js';
-import type { SelectedEntity } from '../../state/project-store.js';
+import type { SelectedEntity } from '../../state/workspace-view-state.js';
 import type { ProjectScene } from '../../domain/scene/project-types.js';
 import { formatMirroredSourceLabel } from '../../domain/acoustics/radiator-expander.js';
 import { expandSubwooferArray } from '../../domain/acoustics/sub-array-designer.js';

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * High-resolution virtual measurement microphone solver (`src/physics/virtual-mic-solver.ts`).
+ * High-resolution virtual measurement microphone solver (`src/sim/worker/virtual-mic-solver.ts`).
  * Computes 20 Hz - 20 kHz complex pressure response, wrapped phase (normalized to first arrival),
  * group delay, broadband SPL, and discrete ray arrival impulses.
  */

@@ -14,18 +14,21 @@ import type { SavedProjectRecord } from '../../persistence/idb-repository.js';
 import { projectsModalStyles } from './projects-modal.css.js';
 
 @customElement('wss-projects-modal')
-/** Modal dialog for managing saved local projects and workspace session resets. */
+/**
+ * Modal dialog for managing saved local projects and workspace session resets.
+ *
+ * @fires wss-save-project - Fired when saving a snapshot (`detail: { name }`).
+ * @fires wss-load-project - Fired when loading a saved project (`detail: { project }`).
+ * @fires wss-delete-project - Fired when deleting a saved project (`detail: { projectId }`).
+ * @fires wss-reset-autosave - Fired when resetting workspace autosave to the default scene.
+ * @fires close-modal - Fired when the modal closes.
+ */
 export class WssProjectsModal extends LitElement {
   static styles = [sbusTokensCss, sbusControlsCss, projectsModalStyles];
 
   @property({ type: Boolean }) public open = false;
   @property({ type: String }) public sceneName = '';
   @property({ attribute: false }) public savedProjects: readonly SavedProjectRecord[] = [];
-  @property({ attribute: false }) public onSaveCurrent: (name?: string) => void = () => {};
-  @property({ attribute: false }) public onResetAutosave: () => void = () => {};
-  @property({ attribute: false }) public onLoadProject: (proj: SavedProjectRecord) => void =
-    () => {};
-  @property({ attribute: false }) public onDeleteProject: (projectId: string) => void = () => {};
 
   @state() private draftName = '';
   @state() private confirmingReset = false;
@@ -75,7 +78,14 @@ export class WssProjectsModal extends LitElement {
             type="button"
             class="sbus-btn sbus-btn-primary"
             data-testid="btn-save-project-db"
-            @click=${() => this.onSaveCurrent(this.draftName)}
+            @click=${() =>
+              this.dispatchEvent(
+                new CustomEvent('wss-save-project', {
+                  detail: { name: this.draftName },
+                  bubbles: true,
+                  composed: true,
+                }),
+              )}
           >
             Save Snapshot
           </button>
@@ -101,7 +111,14 @@ export class WssProjectsModal extends LitElement {
                             type="button"
                             class="sbus-btn sbus-btn-primary"
                             data-testid="btn-load-proj-${proj.id}"
-                            @click=${() => this.onLoadProject(proj)}
+                            @click=${() =>
+                              this.dispatchEvent(
+                                new CustomEvent('wss-load-project', {
+                                  detail: { project: proj },
+                                  bubbles: true,
+                                  composed: true,
+                                }),
+                              )}
                           >
                             Load
                           </button>
@@ -113,7 +130,13 @@ export class WssProjectsModal extends LitElement {
                                     class="sbus-btn sbus-btn-danger"
                                     @click=${() => {
                                       this.pendingDeleteProjectId = null;
-                                      this.onDeleteProject(proj.id);
+                                      this.dispatchEvent(
+                                        new CustomEvent('wss-delete-project', {
+                                          detail: { projectId: proj.id },
+                                          bubbles: true,
+                                          composed: true,
+                                        }),
+                                      );
                                     }}
                                   >
                                     Confirm
@@ -159,7 +182,12 @@ export class WssProjectsModal extends LitElement {
                       class="sbus-btn sbus-btn-danger"
                       @click=${() => {
                         this.confirmingReset = false;
-                        this.onResetAutosave();
+                        this.dispatchEvent(
+                          new CustomEvent('wss-reset-autosave', {
+                            bubbles: true,
+                            composed: true,
+                          }),
+                        );
                       }}
                     >
                       Confirm Reset

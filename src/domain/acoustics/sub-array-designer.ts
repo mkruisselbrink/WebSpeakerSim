@@ -3,7 +3,7 @@
 
 /**
  * Subwoofer array synthesis (Broadside, Cardioid CSA, End-Fire, Electronic Delay Arc)
- * and inter-group arrival / crossover phase alignment (`src/physics/sub-array-designer.ts`).
+ * and inter-group arrival / crossover phase alignment (`src/domain/acoustics/sub-array-designer.ts`).
  */
 
 import type { SubArrayInstance } from '../scene/project-types.js';

@@ -5,7 +5,7 @@
  * Audience Listening Plane and Stage Rejection Zone painter for Plan and Section views.
  */
 
-import type { SelectedEntity } from '../../state/project-store.js';
+import type { SelectedEntity } from '../../state/workspace-view-state.js';
 import type { ProjectScene } from '../../domain/scene/project-types.js';
 import {
   chooseBestRectPlacement,

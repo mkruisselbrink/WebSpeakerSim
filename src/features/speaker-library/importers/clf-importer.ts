@@ -3,7 +3,7 @@
 
 /**
  * Tab/whitespace-delimited `.clf` (Common Loudspeaker Format text) polar importer
- * (`src/library/importers/clf-importer.ts`).
+ * (`src/features/speaker-library/importers/clf-importer.ts`).
  */
 
 import type { DirectivityBalloon } from '../../../domain/acoustics/directivity-balloon.js';

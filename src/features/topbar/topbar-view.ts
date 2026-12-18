@@ -133,7 +133,7 @@ export function renderTopbarZone2(
   popoverRoot?: PopoverParentRootLike,
 ): TemplateResult {
   const scene = store.scene;
-  const cmap = store.colormap;
+  const cmap = store.view.colormap;
   const stats = snapshot?.planGrid?.stats;
   const hasStats = Boolean(stats && stats.audienceSampleCount > 0);
   const groundRef = findGroundReflector(scene);
@@ -156,7 +156,7 @@ export function renderTopbarZone2(
         @change=${(ev: Event) => {
           const key = (ev.target as HTMLSelectElement).value;
           const found = ANALYSIS_BAND_OPTIONS.find((o) => o.key === key);
-          if (found) store.setBandSelection(found.selection);
+          if (found) store.venue.setBandSelection(found.selection);
         }}
       >
         ${ANALYSIS_BAND_OPTIONS.map(
@@ -175,7 +175,7 @@ export function renderTopbarZone2(
           aria-label="Ground Bounce"
           aria-pressed=${String(groundEnabled)}
           title="Toggle 1st-Order Ground Reflection (G)"
-          @click=${() => store.setGroundReflection(!groundEnabled)}
+          @click=${() => store.venue.setGroundReflection(!groundEnabled)}
         >
           ${renderGroundBounceIconSvg()}
           <span class="sbus-hide-below-medium">Bounce</span>

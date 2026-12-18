@@ -78,7 +78,7 @@ export function resolveInitialShellBootState(): InitialShellBootState {
     savedSession?.colormap &&
     (!urlState.presetId || savedSession.activePresetId === urlState.presetId)
   ) {
-    store.setColormap(savedSession.colormap);
+    store.view.setColormap(savedSession.colormap);
   }
 
   return {

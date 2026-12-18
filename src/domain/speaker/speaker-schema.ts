@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Loudspeaker data structures (`src/library/speaker-schema.ts`).
+ * Loudspeaker data structures (`src/domain/speaker/speaker-schema.ts`).
  */
 
 import type {

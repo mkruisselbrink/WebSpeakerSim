@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * 1:1 aspect-locked 2D CAD camera transforms & bilinear SPL grid sampling (`src/viewport/viewport-coords.ts`).
+ * 1:1 aspect-locked 2D CAD camera transforms & bilinear SPL grid sampling (`src/features/viewport/viewport-coords.ts`).
  *
  * Both Plan View (world X horizontal, world Y vertical) and Section View (world X horizontal,
  * world Z vertical) map +X to screen right and +V (+Y or +Z) to screen up.

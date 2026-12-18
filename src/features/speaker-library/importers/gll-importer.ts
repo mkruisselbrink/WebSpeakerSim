@@ -4,12 +4,12 @@
 
 /**
  * Client-side binary `.gll` (`EGLL` / `EASE_GLL`) loudspeaker container importer
- * (`src/library/importers/gll-importer.ts`).
+ * (`src/features/speaker-library/importers/gll-importer.ts`).
  *
  * Decodes structured `EASE_GLL` v3–v6 containers (`GenSystem`, `Database`, `BoxTypes`,
  * `CaseGeometry`, `BoxInputConfig`, `SourceDefinitions`, bit-compressed & uncompressed
  * `BalloonData` / `OnAxisSpectrum` transfer functions, and `FilterGroups`) via
- * `src/library/importers/gll/*`, with fallback support for synthetic/minimal `EGLL` blobs.
+ * `src/features/speaker-library/importers/gll/*`, with fallback support for synthetic/minimal `EGLL` blobs.
  */
 
 import {

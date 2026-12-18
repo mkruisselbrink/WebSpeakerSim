@@ -57,7 +57,16 @@ export class WssChartPanel extends SbusChartPanelBase {
   @state()
   private magSpanMode: MagnitudeSpanMode = 'auto-60';
 
-  protected readonly storeSub = new StoreSubscriptionController(this, null);
+  protected readonly storeSub = new StoreSubscriptionController(this, null, {
+    select: () =>
+      this.store
+        ? {
+            virtualMics: this.store.scene.virtualMics,
+            selectedEntity: this.store.view.selectedEntity,
+            selectedDspGroup: this.getSelectedDspGroup(),
+          }
+        : null,
+  });
 
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has('store')) {
@@ -71,10 +80,10 @@ export class WssChartPanel extends SbusChartPanelBase {
   }
 
   private getSelectedDspGroup(): DspGroup | null {
-    if (!this.store || this.store.selectedEntity?.kind !== 'dsp-group') {
+    if (!this.store || this.store.view.selectedEntity?.kind !== 'dsp-group') {
       return null;
     }
-    const groupId = this.store.selectedEntity.id;
+    const groupId = this.store.view.selectedEntity.id;
     return this.store.scene.dspGroups.find((g) => g.id === groupId) ?? null;
   }
 
@@ -91,7 +100,7 @@ export class WssChartPanel extends SbusChartPanelBase {
           }
         : b,
     );
-    this.store.updateDspGroup(
+    this.store.entities.updateDspGroup(
       grp.id,
       { dsp: { eqBands: nextBands } },
       `chart-eq:${grp.id}:${detail.bandIndex}`,

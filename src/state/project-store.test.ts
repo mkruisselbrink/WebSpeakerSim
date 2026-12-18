@@ -12,23 +12,23 @@ describe('ProjectStore & SimulationController', () => {
     const store = new ProjectStore(createClubCardioidPaScene());
     const initialSources = store.scene.pointSources.length;
 
-    const ps = store.addPointSource({ name: 'Outfill L' });
+    const ps = store.entities.addPointSource({ name: 'Outfill L' });
     expect(store.scene.pointSources.length).toBe(initialSources + 1);
-    expect(store.selectedEntity).toEqual({ kind: 'point-source', id: ps.id });
+    expect(store.view.selectedEntity).toEqual({ kind: 'point-source', id: ps.id });
 
-    store.updatePointSource(ps.id, { trimGainDb: -3 });
+    store.entities.updatePointSource(ps.id, { trimGainDb: -3 });
     expect(store.scene.pointSources.find((p) => p.id === ps.id)?.trimGainDb).toBe(-3);
 
-    store.removePointSource(ps.id);
+    store.entities.removePointSource(ps.id);
     expect(store.scene.pointSources.length).toBe(initialSources);
 
-    const sa = store.addSubArray({ mode: 'end-fire', boxCount: 3 });
+    const sa = store.entities.addSubArray({ mode: 'end-fire', boxCount: 3 });
     expect(store.scene.subArrays.some((s) => s.id === sa.id)).toBe(true);
-    store.removeSubArray(sa.id);
+    store.entities.removeSubArray(sa.id);
 
-    const mic = store.addVirtualMic({ name: 'Balcony Probe' });
+    const mic = store.entities.addVirtualMic({ name: 'Balcony Probe' });
     expect(store.scene.virtualMics.some((m) => m.id === mic.id)).toBe(true);
-    store.removeVirtualMic(mic.id);
+    store.entities.removeVirtualMic(mic.id);
   });
 
   it('coalesces continuous drag transactions into a single Undo/Redo history step', () => {
@@ -38,7 +38,7 @@ describe('ProjectStore & SimulationController', () => {
 
     // Simulate 5 pointer-move updates with the same transaction key
     for (let step = 1; step <= 5; step++) {
-      store.updatePointSource(
+      store.entities.updatePointSource(
         psId,
         { position: { x: startX + step * 0.5, y: 4.5, z: 3.8 } },
         `drag-${psId}`,
@@ -55,6 +55,31 @@ describe('ProjectStore & SimulationController', () => {
 
     store.redo();
     expect(store.scene.pointSources[0].position.x).toBeCloseTo(startX + 2.5, 5);
+  });
+
+  it('applies inter-group DSP alignment (ref + target) as a single atomic Undo step', () => {
+    const store = new ProjectStore(createClubCardioidPaScene());
+    const refOrigDelay = store.scene.dspGroups[0].dsp.delayMs;
+    const tgtOrigDelay = store.scene.dspGroups[1].dsp.delayMs;
+    const tgtOrigPol = store.scene.dspGroups[1].dsp.invertPolarity;
+
+    store.entities.applyDspAlignment({
+      refGroupId: store.scene.dspGroups[0].id,
+      refDelayPatchMs: 4.25,
+      targetGroupId: store.scene.dspGroups[1].id,
+      targetDelayMs: 0,
+      targetInvertPolarity: !tgtOrigPol,
+    });
+
+    expect(store.scene.dspGroups[0].dsp.delayMs).toBe(4.25);
+    expect(store.scene.dspGroups[1].dsp.delayMs).toBe(0);
+    expect(store.scene.dspGroups[1].dsp.invertPolarity).toBe(!tgtOrigPol);
+
+    expect(store.undo()).toBe(true);
+    expect(store.scene.dspGroups[0].dsp.delayMs).toBe(refOrigDelay);
+    expect(store.scene.dspGroups[1].dsp.delayMs).toBe(tgtOrigDelay);
+    expect(store.scene.dspGroups[1].dsp.invertPolarity).toBe(tgtOrigPol);
+    expect(store.canUndo).toBe(false);
   });
 
   it('synchronizes custom speakers and computes snapshots via SimulationController in Node fallback', async () => {
@@ -77,8 +102,8 @@ describe('ProjectStore & SimulationController', () => {
       high3dBHz: 20000,
       maxContinuousSpl1mDb: 131,
     });
-    store.upsertCustomSpeaker(custom);
-    store.addPointSource({ speakerId: custom.id });
+    store.speakers.upsert(custom);
+    store.entities.addPointSource({ speakerId: custom.id });
     await controller.whenIdle();
 
     expect(controller.snapshot.planGrid!.stats.meanAudienceSplDb).toBeGreaterThan(80);
