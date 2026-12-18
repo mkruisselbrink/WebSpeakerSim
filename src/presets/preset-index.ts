@@ -6,10 +6,14 @@
  */
 
 import type { ProjectScene } from '../domain/scene/project-types.js';
+import { createClubCardioidPaScene } from './club-cardioid-pa.js';
 
 /** Identifier of a built-in demo venue preset. */
 export type VenuePresetId =
   'club-cardioid-pa' | 'festival-endfire-delays' | 'theater-raked-balcony';
+
+/** Default built-in preset ID booted synchronously on first visit. */
+export const DEFAULT_PRESET_ID: VenuePresetId = 'club-cardioid-pa';
 
 /** Stable entity IDs used across the built-in demo venue presets. */
 export const PRESET_ENTITY_IDS = {
@@ -68,7 +72,12 @@ export const DEMO_VENUE_PRESETS: readonly DemoVenuePresetMeta[] = [
   },
 ];
 
-/** Dynamically imports and constructs the `ProjectScene` for `presetId` (defaulting to club). */
+/** Synchronously constructs the default `'club-cardioid-pa'` venue scene to avoid double-fit flashes on boot. */
+export function createDefaultPresetScene(): ProjectScene {
+  return createClubCardioidPaScene();
+}
+
+/** Dynamically imports and constructs the `ProjectScene` for `presetId` (defaulting to club synchronously). */
 export async function loadDemoPresetScene(presetId: string): Promise<ProjectScene> {
   switch (presetId) {
     case 'festival-endfire-delays': {
@@ -81,7 +90,6 @@ export async function loadDemoPresetScene(presetId: string): Promise<ProjectScen
     }
     case 'club-cardioid-pa':
     default: {
-      const { createClubCardioidPaScene } = await import('./club-cardioid-pa.js');
       return createClubCardioidPaScene();
     }
   }

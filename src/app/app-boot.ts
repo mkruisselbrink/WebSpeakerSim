@@ -12,7 +12,11 @@ import type {
   ProjectScene,
   ViewportLayoutMode,
 } from '../domain/scene/project-types.js';
-import { DEMO_VENUE_PRESETS } from '../presets/preset-index.js';
+import {
+  createDefaultPresetScene,
+  DEFAULT_PRESET_ID,
+  DEMO_VENUE_PRESETS,
+} from '../presets/preset-index.js';
 import { ProjectStore } from '../state/project-store.js';
 import { parseUrlState } from '../state/url-state.js';
 import { loadWorkspaceSession } from '../state/workspace-session.js';
@@ -33,18 +37,23 @@ export function resolveInitialShellBootState(): InitialShellBootState {
   const urlState = typeof window !== 'undefined' ? parseUrlState(window.location.search) : {};
   const savedSession = loadWorkspaceSession();
 
-  let activePresetId = 'club-cardioid-pa';
+  let activePresetId: string = DEFAULT_PRESET_ID;
   let layoutMode: ViewportLayoutMode = 'split';
   let chartDrawerExpanded = true;
   let isSceneModified = false;
   let pendingInitialPresetId: string | null = null;
   let pendingBandSelection: AnalysisBandSelection | null = null;
-  let initialScene: ProjectScene = createEmptyProjectScene();
+  let initialScene: ProjectScene;
 
   if (urlState.presetId && DEMO_VENUE_PRESETS.some((p) => p.id === urlState.presetId)) {
     activePresetId = urlState.presetId;
-    pendingInitialPresetId = urlState.presetId;
-    pendingBandSelection = urlState.bandSelection ?? null;
+    if (urlState.presetId === DEFAULT_PRESET_ID) {
+      initialScene = createDefaultPresetScene();
+    } else {
+      initialScene = createEmptyProjectScene();
+      pendingInitialPresetId = urlState.presetId;
+      pendingBandSelection = urlState.bandSelection ?? null;
+    }
   } else if (savedSession) {
     initialScene = savedSession.scene;
     isSceneModified = true;
@@ -54,12 +63,14 @@ export function resolveInitialShellBootState(): InitialShellBootState {
     layoutMode = savedSession.layoutMode;
     chartDrawerExpanded = savedSession.chartDrawerExpanded;
   } else {
-    pendingInitialPresetId = 'club-cardioid-pa';
-    pendingBandSelection = urlState.bandSelection ?? null;
+    initialScene = createDefaultPresetScene();
   }
 
   if (urlState.layoutMode) {
     layoutMode = urlState.layoutMode;
+  }
+  if (!pendingInitialPresetId && urlState.bandSelection) {
+    initialScene = { ...initialScene, bandSelection: urlState.bandSelection };
   }
 
   const store = new ProjectStore(initialScene);
@@ -68,9 +79,6 @@ export function resolveInitialShellBootState(): InitialShellBootState {
     (!urlState.presetId || savedSession.activePresetId === urlState.presetId)
   ) {
     store.setColormap(savedSession.colormap);
-  }
-  if (!pendingInitialPresetId && urlState.bandSelection) {
-    store.setBandSelection(urlState.bandSelection);
   }
 
   return {

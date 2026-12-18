@@ -9,7 +9,11 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { DebouncedAutosave } from 'stagebus/state';
 import type { AnalysisBandSelection, ViewportLayoutMode } from '../domain/scene/project-types.js';
-import { loadDemoPresetScene } from '../presets/preset-index.js';
+import {
+  createDefaultPresetScene,
+  DEFAULT_PRESET_ID,
+  loadDemoPresetScene,
+} from '../presets/preset-index.js';
 import { SimulationController, type SimulationSnapshot } from '../sim/sim-controller.js';
 import type { ProjectStore } from '../state/project-store.js';
 import { replaceBrowserUrlState } from '../state/url-state.js';
@@ -185,13 +189,21 @@ export class SimAutosaveController implements ReactiveController {
   /** Loads a demo venue preset into the store without leaking `'empty-scene'` into undo history. */
   public async selectPreset(presetId: string): Promise<void> {
     const seq = ++this.presetLoadSeq;
+    let loadedScene;
+    try {
+      loadedScene = await loadDemoPresetScene(presetId);
+    } catch {
+      if (seq === this.presetLoadSeq && this.host.isConnected) {
+        this.opts.onShowToast(`Couldn't load venue preset "${presetId}". Reload to update.`);
+      }
+      return;
+    }
+    if (seq !== this.presetLoadSeq || !this.host.isConnected) return;
     this.pendingInitialPresetId = null;
     this.pendingBandSelection = null;
     this.activePresetId = presetId;
     this.isSceneModified = false;
     this.opts.onClearActiveFileHandle();
-    const loadedScene = await loadDemoPresetScene(presetId);
-    if (seq !== this.presetLoadSeq || !this.host.isConnected) return;
     const recordUndo = this.store.scene.id !== 'empty-scene';
     this.isLoadingPreset = true;
     try {
@@ -220,7 +232,15 @@ export class SimAutosaveController implements ReactiveController {
   private async bootInitialPreset(presetId: string): Promise<void> {
     const seq = ++this.presetLoadSeq;
     const bandSelection = this.pendingBandSelection;
-    const loadedScene = await loadDemoPresetScene(presetId);
+    let loadedScene;
+    try {
+      loadedScene = await loadDemoPresetScene(presetId);
+    } catch {
+      if (seq !== this.presetLoadSeq || !this.host.isConnected) return;
+      loadedScene = createDefaultPresetScene();
+      this.activePresetId = DEFAULT_PRESET_ID;
+      this.opts.onShowToast('Failed to load requested preset — loaded default venue.');
+    }
     if (seq !== this.presetLoadSeq || !this.host.isConnected) return;
     this.pendingInitialPresetId = null;
     this.pendingBandSelection = null;

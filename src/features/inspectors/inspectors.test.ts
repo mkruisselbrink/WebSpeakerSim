@@ -18,13 +18,10 @@ describe('Entity Inspectors & Router (happy-dom)', () => {
     const store = new ProjectStore(createClubCardioidPaScene());
     const container = document.createElement('div');
     document.body.appendChild(container);
-    const requestLoadDsp = vi.fn();
-
     const mountRoute = (dspLoaded: boolean) =>
       render(
         html`${renderEntityInspector(store, null, {
           dspGroupInspectorLoaded: dspLoaded,
-          onRequestLoadDspGroupInspector: requestLoadDsp,
         })}`,
         container,
       );
@@ -44,10 +41,11 @@ describe('Entity Inspectors & Router (happy-dom)', () => {
     mountRoute(false);
     expect(container.querySelector('[data-testid="inspector-sub-array"]')).not.toBeNull();
 
-    // Lazy DSP group inspector placeholder -> loaded custom element
+    // Lazy DSP group inspector placeholder (distinct testid) -> loaded custom element
     store.setSelection({ kind: 'dsp-group', id: store.scene.dspGroups[0].id });
     mountRoute(false);
-    expect(requestLoadDsp).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-testid="inspector-dsp-group-loading"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="inspector-dsp-group"]')).toBeNull();
     expect(container.querySelector('wss-dsp-group-inspector')).toBeNull();
 
     mountRoute(true);
@@ -90,5 +88,68 @@ describe('Entity Inspectors & Router (happy-dom)', () => {
     await micInsp.updateComplete;
     expect(applyBtn!.disabled).toBe(false);
     expect(applyBtn!.textContent?.trim()).toBe('Apply Delay & Polarity');
+  });
+
+  it('preserves virtual-mic alignment selections when switching to another entity and back', async () => {
+    const store = new ProjectStore(createClubCardioidPaScene());
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+
+    const mountRoute = () =>
+      render(
+        html`${renderEntityInspector(store, null, { dspGroupInspectorLoaded: true })}`,
+        container,
+      );
+
+    store.setSelection({ kind: 'virtual-mic', id: store.scene.virtualMics[0].id });
+    mountRoute();
+    const micInsp1 = container.querySelector('wss-virtual-mic-inspector') as HTMLElement & {
+      updateComplete: Promise<boolean>;
+    };
+    await micInsp1.updateComplete;
+
+    const refSel = micInsp1.shadowRoot?.querySelector(
+      '[data-testid="align-ref-select"]',
+    ) as HTMLSelectElement;
+    const tgtSel = micInsp1.shadowRoot?.querySelector(
+      '[data-testid="align-target-select"]',
+    ) as HTMLSelectElement;
+    const freqInput = micInsp1.shadowRoot?.querySelector('#align-freq-hz') as HTMLInputElement;
+
+    refSel.value = 'grp-fills';
+    refSel.dispatchEvent(new Event('change'));
+    tgtSel.value = 'grp-mains';
+    tgtSel.dispatchEvent(new Event('change'));
+    freqInput.value = '125';
+    freqInput.dispatchEvent(new Event('input'));
+    await micInsp1.updateComplete;
+
+    // Switch away to a point source (unmounts <wss-virtual-mic-inspector>)
+    store.setSelection({ kind: 'point-source', id: store.scene.pointSources[0].id });
+    mountRoute();
+    expect(container.querySelector('wss-virtual-mic-inspector')).toBeNull();
+
+    // Switch back to virtual mic -> alignment state is preserved via store
+    store.setSelection({ kind: 'virtual-mic', id: store.scene.virtualMics[0].id });
+    mountRoute();
+    const micInsp2 = container.querySelector('wss-virtual-mic-inspector') as HTMLElement & {
+      updateComplete: Promise<boolean>;
+    };
+    await micInsp2.updateComplete;
+
+    expect(
+      (micInsp2.shadowRoot?.querySelector('[data-testid="align-ref-select"]') as HTMLSelectElement)
+        .value,
+    ).toBe('grp-fills');
+    expect(
+      (
+        micInsp2.shadowRoot?.querySelector(
+          '[data-testid="align-target-select"]',
+        ) as HTMLSelectElement
+      ).value,
+    ).toBe('grp-mains');
+    expect((micInsp2.shadowRoot?.querySelector('#align-freq-hz') as HTMLInputElement).value).toBe(
+      '125',
+    );
   });
 });

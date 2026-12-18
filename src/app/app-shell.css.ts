@@ -124,5 +124,34 @@ export const appShellStyles = [
       scroll-padding-bottom: 24px;
       padding: 8px 10px 24px;
     }
+
+    .lazy-modal-fallback-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(2, 6, 23, 0.72);
+    }
+
+    .lazy-modal-fallback-card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 440px;
+      width: 100%;
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--_sbus-bg-panel);
+      border: 1px solid var(--_sbus-border-subtle);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
+    }
+
+    .lazy-modal-fallback-actions {
+      display: flex;
+      justify-content: flex-end;
+    }
   `,
 ];

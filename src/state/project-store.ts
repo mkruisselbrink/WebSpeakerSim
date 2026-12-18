@@ -50,12 +50,26 @@ export type StoreChangeKind = 'scene' | 'selection' | 'colormap' | 'speakers';
 /** Subscriber callback invoked whenever scene, selection, colormap, or speaker library state changes. */
 export type ProjectStoreListener = (changeKind: StoreChangeKind, isInteractive: boolean) => void;
 
+/** Persistent Virtual Mic inter-group alignment UI selection preserved across entity switches. */
+export interface AlignmentUiState {
+  readonly refGroupId: string;
+  readonly targetGroupId: string;
+  readonly freqHz: number;
+}
+
+const DEFAULT_ALIGNMENT_UI_STATE: AlignmentUiState = {
+  refGroupId: '',
+  targetGroupId: '',
+  freqHz: 80,
+};
+
 /** Reactive store managing the active `ProjectScene`, undo/redo history, selection, colormap, and custom speakers. */
 export class ProjectStore {
   private readonly sceneStore: ReactiveUndoStore<ProjectScene>;
 
   private selected: SelectedEntity | null = null;
   private colormapState: ColormapConfig = { ...DEFAULT_COLORMAP_CONFIG };
+  private alignmentUiState: AlignmentUiState = { ...DEFAULT_ALIGNMENT_UI_STATE };
   private readonly customSpeakers = new Map<string, SpeakerDefinition>();
   private readonly listeners = new Set<ProjectStoreListener>();
   private idCounter = 1;
@@ -81,6 +95,10 @@ export class ProjectStore {
 
   public get colormap(): ColormapConfig {
     return this.colormapState;
+  }
+
+  public get alignmentUi(): AlignmentUiState {
+    return this.alignmentUiState;
   }
 
   public get canUndo(): boolean {
@@ -152,6 +170,14 @@ export class ProjectStore {
     this.emit('selection', false);
   }
 
+  public setAlignmentUi(patch: Partial<AlignmentUiState>): void {
+    this.alignmentUiState = {
+      ...this.alignmentUiState,
+      ...patch,
+    };
+    this.emit('selection', false);
+  }
+
   public setColormap(patch: Partial<ColormapConfig>): void {
     const switchToManual =
       patch.rangeMode === undefined &&
@@ -178,6 +204,7 @@ export class ProjectStore {
 
   /** Replaces the entire active project (e.g. preset load or file open) and clears undo history. */
   public replaceProject(scene: ProjectScene, recordUndo: boolean = false): void {
+    this.alignmentUiState = { ...DEFAULT_ALIGNMENT_UI_STATE };
     if (scene.pointSources.length > 0) {
       this.selected = { kind: 'point-source', id: scene.pointSources[0].id };
     } else if (scene.subArrays.length > 0) {

@@ -39,4 +39,45 @@ describe('SimulationController.whenIdle', () => {
       vi.useRealTimers();
     }
   });
+
+  it('falls back to SimulationWorkerEngine and publishes a snapshot if worker.onerror fires', async () => {
+    const instances: Array<{
+      onmessage: ((ev: MessageEvent) => void) | null;
+      onerror: ((ev: Event) => void) | null;
+      postMessage: ReturnType<typeof vi.fn>;
+      terminate: ReturnType<typeof vi.fn>;
+    }> = [];
+
+    class FailingWorkerMock {
+      public onmessage: ((ev: MessageEvent) => void) | null = null;
+      public onerror: ((ev: Event) => void) | null = null;
+      public postMessage = vi.fn();
+      public terminate = vi.fn();
+      constructor() {
+        instances.push(this);
+      }
+    }
+
+    vi.stubGlobal('Worker', FailingWorkerMock);
+    try {
+      const store = new ProjectStore(createClubCardioidPaScene());
+      const controller = new SimulationController(store, true);
+      expect(instances).toHaveLength(1);
+      const mockWorker = instances[0];
+      expect(mockWorker.postMessage).toHaveBeenCalled();
+
+      // Simulate asynchronous module worker script load failure
+      mockWorker.onerror?.(new Event('error'));
+      expect(mockWorker.terminate).toHaveBeenCalledTimes(1);
+
+      await controller.whenIdle();
+      expect(controller.isIdle).toBe(true);
+      expect(controller.snapshot.planGrid).not.toBeNull();
+      expect(controller.snapshot.virtualMics.length).toBeGreaterThan(0);
+
+      controller.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

@@ -61,6 +61,7 @@ export const WSS_TEST_IDS = {
   pointSourceInspector: 'inspector-point-source',
   subArrayInspector: 'inspector-sub-array',
   dspGroupInspector: 'inspector-dsp-group',
+  dspGroupInspectorLoading: 'inspector-dsp-group-loading',
   surfaceInspector: 'inspector-surface',
   virtualMicInspector: 'inspector-virtual-mic',
   environmentInspector: 'inspector-environment',

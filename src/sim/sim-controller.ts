@@ -79,6 +79,9 @@ export class SimulationController {
         this.worker.onmessage = (ev: MessageEvent<SimulationWorkerResponse>) => {
           this.onWorkerResult(ev.data);
         };
+        this.worker.onerror = () => {
+          this.handleWorkerError();
+        };
       } catch {
         this.worker = null;
       }
@@ -163,6 +166,22 @@ export class SimulationController {
     this.idleWaiters.clear();
     for (const resolve of waiters) {
       resolve();
+    }
+  }
+
+  private handleWorkerError(): void {
+    if (this.disposed || !this.worker) return;
+    this.worker.onmessage = null;
+    this.worker.onerror = null;
+    this.worker.terminate();
+    this.worker = null;
+    const hadInFlight = this.inFlight;
+    this.inFlight = false;
+    this.ensureFallbackEngine();
+    if (hadInFlight || this.pendingQuality !== null || this.latestSnapshot.planGrid === null) {
+      const replayQuality = this.pendingQuality ?? 'fine';
+      this.pendingQuality = null;
+      this.dispatchNow(replayQuality);
     }
   }
 

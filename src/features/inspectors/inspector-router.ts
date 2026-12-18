@@ -15,17 +15,17 @@ import { renderSubArrayInspector } from './sub-array/sub-array-inspector.js';
 import { renderSurfaceInspector } from './surface/surface-inspector.js';
 import './virtual-mic/virtual-mic-inspector.js';
 
-/** Lazy inspector loading state and callback hooks passed into `renderEntityInspector`. */
-export interface InspectorLazyHooks {
+/** Lazy DSP Group inspector state passed into `renderEntityInspector`. */
+export interface InspectorLazyState {
   readonly dspGroupInspectorLoaded: boolean;
-  readonly onRequestLoadDspGroupInspector: () => void;
+  readonly dspGroupInspectorFallback?: TemplateResult | null;
 }
 
 /** Dispatches to the property inspector matching the currently selected scene entity. */
 export function renderEntityInspector(
   store: ProjectStore,
   snapshot: SimulationSnapshot | null,
-  lazyHooks: InspectorLazyHooks,
+  lazyState: InspectorLazyState,
 ): TemplateResult {
   const sel = store.selectedEntity;
   const scene = store.scene;
@@ -46,10 +46,12 @@ export function renderEntityInspector(
     case 'dsp-group': {
       const grp = scene.dspGroups.find((g) => g.id === sel.id);
       if (!grp) return renderEnvironmentInspector(store);
-      if (!lazyHooks.dspGroupInspectorLoaded) {
-        lazyHooks.onRequestLoadDspGroupInspector();
+      if (!lazyState.dspGroupInspectorLoaded) {
+        if (lazyState.dspGroupInspectorFallback) {
+          return lazyState.dspGroupInspectorFallback;
+        }
         return html`
-          <div data-testid="inspector-dsp-group" class="sbus-insp-subtitle">
+          <div data-testid="inspector-dsp-group-loading" class="sbus-insp-subtitle">
             Loading DSP inspector…
           </div>
         `;

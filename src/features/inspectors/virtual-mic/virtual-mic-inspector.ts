@@ -11,7 +11,7 @@ import { numVal } from 'stagebus/ui/inspector';
 import { sbusControlsCss, sbusPanelsCss, sbusTokensCss } from 'stagebus/ui/styles';
 import { downloadTextFile, slugifyFilename } from 'stagebus/utils';
 import { LitElement, html, nothing, type PropertyValues } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { customElement, property } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
 import { exportVirtualMicToFrd } from '../../../domain/acoustics/frd-export.js';
@@ -50,10 +50,6 @@ export class WssVirtualMicInspector extends LitElement {
   @property({ attribute: false }) public snapshot: SimulationSnapshot | null = null;
   @property({ attribute: false }) public mic!: VirtualMicInstance;
 
-  @state() private alignRefGroupId = '';
-  @state() private alignTargetGroupId = '';
-  @state() private alignFreqHz = 80;
-
   protected readonly storeSub = new StoreSubscriptionController(this, null);
   private previewCache: AlignmentPreviewCache | null = null;
 
@@ -76,6 +72,7 @@ export class WssVirtualMicInspector extends LitElement {
   private getAlignmentPreview(): GroupAlignmentPreview {
     const scene = this.store.scene;
     const mic = this.mic;
+    const { refGroupId, targetGroupId, freqHz } = this.store.alignmentUi;
     const speakersKey = this.store
       .getCustomSpeakers()
       .map((s) => s.id)
@@ -86,9 +83,9 @@ export class WssVirtualMicInspector extends LitElement {
       cached &&
       cached.scene === scene &&
       cached.speakersKey === speakersKey &&
-      cached.refGroupId === this.alignRefGroupId &&
-      cached.targetGroupId === this.alignTargetGroupId &&
-      cached.alignFreqHz === this.alignFreqHz &&
+      cached.refGroupId === refGroupId &&
+      cached.targetGroupId === targetGroupId &&
+      cached.alignFreqHz === freqHz &&
       cached.micX === mic.position.x &&
       cached.micY === mic.position.y &&
       cached.micZ === mic.position.z
@@ -99,17 +96,17 @@ export class WssVirtualMicInspector extends LitElement {
     const preview = computeGroupAlignmentPreview(
       scene,
       this.store.getSpeakerMap(),
-      this.alignRefGroupId,
-      this.alignTargetGroupId,
+      refGroupId,
+      targetGroupId,
       mic.position,
-      this.alignFreqHz,
+      freqHz,
     );
     this.previewCache = {
       scene,
       speakersKey,
-      refGroupId: this.alignRefGroupId,
-      targetGroupId: this.alignTargetGroupId,
-      alignFreqHz: this.alignFreqHz,
+      refGroupId,
+      targetGroupId,
+      alignFreqHz: freqHz,
       micX: mic.position.x,
       micY: mic.position.y,
       micZ: mic.position.z,
@@ -137,6 +134,7 @@ export class WssVirtualMicInspector extends LitElement {
     const micRes = this.snapshot?.virtualMics.find((m) => m.micId === mic.id);
     const groups = scene.dspGroups;
 
+    const alignFreqHz = this.store.alignmentUi.freqHz;
     const preview = this.getAlignmentPreview();
     const {
       refGroup,
@@ -289,7 +287,9 @@ export class WssVirtualMicInspector extends LitElement {
                   data-testid="align-ref-select"
                   .value=${live(refGroupId)}
                   @change=${(ev: Event) => {
-                    this.alignRefGroupId = (ev.target as HTMLSelectElement).value;
+                    this.store.setAlignmentUi({
+                      refGroupId: (ev.target as HTMLSelectElement).value,
+                    });
                   }}
                 >
                   ${groups.map(
@@ -314,7 +314,9 @@ export class WssVirtualMicInspector extends LitElement {
                   data-testid="align-target-select"
                   .value=${live(targetGroupId)}
                   @change=${(ev: Event) => {
-                    this.alignTargetGroupId = (ev.target as HTMLSelectElement).value;
+                    this.store.setAlignmentUi({
+                      targetGroupId: (ev.target as HTMLSelectElement).value,
+                    });
                   }}
                 >
                   ${groups.map(
@@ -337,9 +339,11 @@ export class WssVirtualMicInspector extends LitElement {
               min="30"
               max="4000"
               step="5"
-              .value=${String(this.alignFreqHz)}
+              .value=${String(alignFreqHz)}
               @input=${(ev: Event) => {
-                this.alignFreqHz = Math.max(30, numVal(ev, this.alignFreqHz));
+                this.store.setAlignmentUi({
+                  freqHz: Math.max(30, numVal(ev, alignFreqHz)),
+                });
               }}
             />
           </div>

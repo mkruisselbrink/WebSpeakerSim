@@ -11,6 +11,7 @@
 import 'stagebus/define/sbus-toast';
 import { observeServiceWorkerUpdate, observeWindowControlsOverlay } from 'stagebus/pwa/client';
 import {
+  LazyElementController,
   ShellWindowController,
   ToastController,
   type SbusToastVariant,
@@ -40,14 +41,9 @@ import { resolveInitialShellBootState, scheduleIdleTask } from './app-boot.js';
 import { handleAppShortcutKeyDown } from './app-shortcuts.js';
 import { appShellStyles } from './app-shell.css.js';
 import {
-  loadChartPanel,
-  loadDspGroupInspector,
-  loadHelpModal,
-  loadProjectsModal,
-  loadSpeakerLibraryModal,
-  prefetchChartPanel,
-  prefetchProjectsModal,
-  prefetchSpeakerLibraryModal,
+  WSS_LAZY_LOADERS,
+  getLazyFeatureRetryOptions,
+  type WssLazyFeatureKey,
 } from './lazy-features.js';
 import { ProjectFileController } from './project-file-controller.js';
 import { SimAutosaveController } from './sim-autosave-controller.js';
@@ -63,15 +59,14 @@ export class WebSpeakerSimApp extends LitElement {
   private readonly session: SimAutosaveController;
 
   @state() private speakerLibraryOpen = false;
-  @state() private speakerLibraryLoaded = false;
   @state() private projectsModalOpen = false;
-  @state() private projectsModalLoaded = false;
   @state() private helpModalOpen = false;
-  @state() private helpModalLoaded = false;
-  @state() private chartPanelLoaded = false;
-  @state() private dspGroupInspectorLoaded = false;
 
   private cancelChartPrefetch: (() => void) | null = null;
+  private readonly lazy = new LazyElementController<WssLazyFeatureKey>(this, {
+    loaders: WSS_LAZY_LOADERS,
+    retry: getLazyFeatureRetryOptions(),
+  });
 
   private readonly shellWindow = new ShellWindowController(this, {
     observeWco: observeWindowControlsOverlay,
@@ -109,55 +104,34 @@ export class WebSpeakerSimApp extends LitElement {
     return this.session.simController;
   }
 
-  private async ensureChartPanelLoaded(): Promise<void> {
-    if (this.chartPanelLoaded) return;
-    await loadChartPanel();
-    if (this.isConnected) {
-      this.chartPanelLoaded = true;
-    }
-  }
-
   private openSpeakerLibrary(): void {
     this.toast.clear();
     this.speakerLibraryOpen = true;
-    if (!this.speakerLibraryLoaded) {
-      void loadSpeakerLibraryModal().then(() => {
-        if (this.isConnected) this.speakerLibraryLoaded = true;
-      });
-    }
+    void this.lazy.ensure('speaker-library');
   }
 
   private openProjectsModal(): void {
     this.toast.clear();
     this.projectsModalOpen = true;
-    if (!this.projectsModalLoaded) {
-      void loadProjectsModal().then(() => {
-        if (this.isConnected) this.projectsModalLoaded = true;
-      });
-    }
+    void this.lazy.ensure('projects-modal');
   }
 
   private openHelpModal(): void {
     this.toast.clear();
     this.helpModalOpen = true;
-    if (!this.helpModalLoaded) {
-      void loadHelpModal().then(() => {
-        if (this.isConnected) this.helpModalLoaded = true;
-      });
-    }
+    void this.lazy.ensure('help-modal');
   }
 
-  private ensureDspGroupInspectorLoaded(): void {
-    if (this.dspGroupInspectorLoaded) return;
-    void loadDspGroupInspector().then(() => {
-      if (this.isConnected) this.dspGroupInspectorLoaded = true;
-    });
+  protected willUpdate(): void {
+    if (this.store.selectedEntity?.kind === 'dsp-group') {
+      void this.lazy.ensure('dsp-group');
+    }
   }
 
   /** Resolves once the acoustic chart drawer chunk (if expanded) is loaded and rendered. */
   public async whenChartsReady(): Promise<void> {
     if (!this.session.chartDrawerExpanded) return;
-    await this.ensureChartPanelLoaded();
+    await this.lazy.ensure('chart-panel');
     await this.updateComplete;
   }
 
@@ -167,9 +141,11 @@ export class WebSpeakerSimApp extends LitElement {
       this.cancelChartPrefetch = scheduleIdleTask(() => {
         this.cancelChartPrefetch = null;
         if (this.isConnected && this.session.chartDrawerExpanded) {
-          void this.ensureChartPanelLoaded();
+          void this.lazy.ensure('chart-panel');
         }
       });
+    } else {
+      this.lazy.prefetchIdle('chart-panel', undefined, 150);
     }
   }
 
@@ -217,6 +193,19 @@ export class WebSpeakerSimApp extends LitElement {
     await this.session.selectPreset(presetId);
   }
 
+  private renderLazyModalFallback(key: WssLazyFeatureKey, testId: string, onClose: () => void) {
+    return html`
+      <div class="lazy-modal-fallback-backdrop">
+        <div class="lazy-modal-fallback-card">
+          ${this.lazy.renderFallback(key, { testId })}
+          <div class="lazy-modal-fallback-actions">
+            <button type="button" class="sbus-btn" @click=${onClose}>Close</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   protected render() {
     const s = this.session;
     return html`
@@ -236,7 +225,7 @@ export class WebSpeakerSimApp extends LitElement {
         @select-preset=${(ev: CustomEvent<{ readonly presetId: string }>) =>
           void this.handleSelectPreset(ev.detail.presetId)}
         @open-projects=${() => this.openProjectsModal()}
-        @prefetch-projects=${prefetchProjectsModal}
+        @prefetch-projects=${() => this.lazy.prefetchHover('projects-modal')}
         @save-snapshot=${() => void this.fileController.saveCurrentProjectToDb()}
         @save-project-file=${() => void this.fileController.saveProjectFile()}
         @export-project-json=${() => void this.fileController.saveProjectAs()}
@@ -247,13 +236,13 @@ export class WebSpeakerSimApp extends LitElement {
           void this.fileController.openProjectPickerOrFallback(inp);
         }}
         @open-speaker-library=${() => this.openSpeakerLibrary()}
-        @prefetch-speaker-library=${prefetchSpeakerLibraryModal}
+        @prefetch-speaker-library=${() => this.lazy.prefetchHover('speaker-library')}
         @set-layout-mode=${(ev: CustomEvent<{ readonly mode: ViewportLayoutMode }>) =>
           s.setLayoutMode(ev.detail.mode)}
         @toggle-chart-drawer=${() => {
-          if (s.toggleChartDrawer()) void this.ensureChartPanelLoaded();
+          if (s.toggleChartDrawer()) void this.lazy.ensure('chart-panel');
         }}
-        @prefetch-charts=${prefetchChartPanel}
+        @prefetch-charts=${() => this.lazy.prefetchHover('chart-panel')}
         @open-help=${() => this.openHelpModal()}
       ></wss-topbar>
 
@@ -326,14 +315,16 @@ export class WebSpeakerSimApp extends LitElement {
                     data-doc-region="chart-drawer"
                   >
                     ${
-                      this.chartPanelLoaded
+                      this.lazy.isReady('chart-panel')
                         ? html`
                             <wss-chart-panel
                               .store=${this.store}
                               .snapshot=${s.snapshot}
                             ></wss-chart-panel>
                           `
-                        : nothing
+                        : this.lazy.hasError('chart-panel')
+                          ? this.lazy.renderFallback('chart-panel', { testId: 'chart-panel-error' })
+                          : nothing
                     }
                   </div>
                 `
@@ -345,78 +336,92 @@ export class WebSpeakerSimApp extends LitElement {
           ${renderSceneSidebar(this.store)}
           <div class="inspector-pane" data-testid="inspector-pane" data-doc-region="inspector-pane">
             ${renderEntityInspector(this.store, s.snapshot, {
-              dspGroupInspectorLoaded: this.dspGroupInspectorLoaded,
-              onRequestLoadDspGroupInspector: () => this.ensureDspGroupInspectorLoaded(),
+              dspGroupInspectorLoaded: this.lazy.isReady('dsp-group'),
+              dspGroupInspectorFallback: this.lazy.hasError('dsp-group')
+                ? this.lazy.renderFallback('dsp-group', { testId: 'inspector-dsp-group-error' })
+                : null,
             })}
           </div>
         </aside>
       </main>
 
       ${
-        this.speakerLibraryLoaded
-          ? html`
-              <wss-speaker-library-modal
-                .open=${this.speakerLibraryOpen}
-                .store=${this.store}
-                .onSaveCustomSpeaker=${(spk: SpeakerDefinition) =>
-                  this.fileController.saveCustomSpeaker(spk)}
-                .onDeleteCustomSpeaker=${(speakerId: string) =>
-                  this.fileController.deleteCustomSpeaker(speakerId)}
-                @close-modal=${() => {
-                  this.speakerLibraryOpen = false;
-                }}
-              ></wss-speaker-library-modal>
-            `
-          : nothing
+        this.speakerLibraryOpen && this.lazy.hasError('speaker-library')
+          ? this.renderLazyModalFallback('speaker-library', 'speaker-library-error', () => {
+              this.speakerLibraryOpen = false;
+            })
+          : this.lazy.isReady('speaker-library')
+            ? html`
+                <wss-speaker-library-modal
+                  .open=${this.speakerLibraryOpen}
+                  .store=${this.store}
+                  .onSaveCustomSpeaker=${(spk: SpeakerDefinition) =>
+                    this.fileController.saveCustomSpeaker(spk)}
+                  .onDeleteCustomSpeaker=${(speakerId: string) =>
+                    this.fileController.deleteCustomSpeaker(speakerId)}
+                  @close-modal=${() => {
+                    this.speakerLibraryOpen = false;
+                  }}
+                ></wss-speaker-library-modal>
+              `
+            : nothing
       }
       ${
-        this.projectsModalLoaded
-          ? html`
-              <wss-projects-modal
-                .open=${this.projectsModalOpen}
-                .sceneName=${this.store.scene.name}
-                .savedProjects=${this.fileController.savedProjects}
-                .onSaveCurrent=${(name?: string) =>
-                  void this.fileController.saveCurrentProjectToDb(name)}
-                .onResetAutosave=${() => {
-                  clearWorkspaceSession();
-                  void this.handleSelectPreset('club-cardioid-pa');
-                  this.projectsModalOpen = false;
-                }}
-                .onLoadProject=${(proj: SavedProjectRecord) => {
-                  this.fileController.loadSavedProject(proj);
-                  this.projectsModalOpen = false;
-                }}
-                .onDeleteProject=${(projectId: string) =>
-                  this.fileController.deleteProject(projectId)}
-                @close-modal=${() => {
-                  this.projectsModalOpen = false;
-                }}
-              ></wss-projects-modal>
-            `
-          : nothing
+        this.projectsModalOpen && this.lazy.hasError('projects-modal')
+          ? this.renderLazyModalFallback('projects-modal', 'projects-modal-error', () => {
+              this.projectsModalOpen = false;
+            })
+          : this.lazy.isReady('projects-modal')
+            ? html`
+                <wss-projects-modal
+                  .open=${this.projectsModalOpen}
+                  .sceneName=${this.store.scene.name}
+                  .savedProjects=${this.fileController.savedProjects}
+                  .onSaveCurrent=${(name?: string) =>
+                    void this.fileController.saveCurrentProjectToDb(name)}
+                  .onResetAutosave=${() => {
+                    clearWorkspaceSession();
+                    void this.handleSelectPreset('club-cardioid-pa');
+                    this.projectsModalOpen = false;
+                  }}
+                  .onLoadProject=${(proj: SavedProjectRecord) => {
+                    this.fileController.loadSavedProject(proj);
+                    this.projectsModalOpen = false;
+                  }}
+                  .onDeleteProject=${(projectId: string) =>
+                    this.fileController.deleteProject(projectId)}
+                  @close-modal=${() => {
+                    this.projectsModalOpen = false;
+                  }}
+                ></wss-projects-modal>
+              `
+            : nothing
       }
       ${
-        this.helpModalLoaded
-          ? html`
-              <sbus-help-modal
-                .open=${this.helpModalOpen}
-                .updateReady=${this.shellWindow.swUpdateReady}
-                appName="WebSpeakerSim"
-                .appSummary=${WSS_HELP_SUMMARY}
-                .resources=${WSS_HELP_RESOURCES}
-                .shortcuts=${WSS_HELP_SHORTCUTS}
-                .footerNote=${WSS_HELP_FOOTER_NOTE}
-                .attribution=${WSS_HELP_ATTRIBUTION}
-                .repoUrl=${WSS_GITHUB_REPO_URL}
-                dialogTestId="help-modal"
-                @apply-app-update=${() => this.shellWindow.applyServiceWorkerUpdate()}
-                @close-modal=${() => {
-                  this.helpModalOpen = false;
-                }}
-              ></sbus-help-modal>
-            `
-          : nothing
+        this.helpModalOpen && this.lazy.hasError('help-modal')
+          ? this.renderLazyModalFallback('help-modal', 'help-modal-error', () => {
+              this.helpModalOpen = false;
+            })
+          : this.lazy.isReady('help-modal')
+            ? html`
+                <sbus-help-modal
+                  .open=${this.helpModalOpen}
+                  .updateReady=${this.shellWindow.swUpdateReady}
+                  appName="WebSpeakerSim"
+                  .appSummary=${WSS_HELP_SUMMARY}
+                  .resources=${WSS_HELP_RESOURCES}
+                  .shortcuts=${WSS_HELP_SHORTCUTS}
+                  .footerNote=${WSS_HELP_FOOTER_NOTE}
+                  .attribution=${WSS_HELP_ATTRIBUTION}
+                  .repoUrl=${WSS_GITHUB_REPO_URL}
+                  dialogTestId="help-modal"
+                  @apply-app-update=${() => this.shellWindow.applyServiceWorkerUpdate()}
+                  @close-modal=${() => {
+                    this.helpModalOpen = false;
+                  }}
+                ></sbus-help-modal>
+              `
+            : nothing
       }
 
       <sbus-toast
