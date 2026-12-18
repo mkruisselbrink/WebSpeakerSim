@@ -4,7 +4,7 @@
 import { formatFrequencyLabel, normXToValue, valueToNormX } from 'stagebus/charts';
 import { describe, expect, it } from 'vitest';
 import { getBuiltinSpeakerMap } from '../../domain/speaker/builtin-speakers.js';
-import { DEMO_VENUE_PRESETS } from '../../presets/demo-presets.js';
+import { createClubCardioidPaScene } from '../../presets/club-cardioid-pa.js';
 import { evaluatePlanGrid } from '../../sim/worker/summation-solver.js';
 import { evaluateVirtualMic } from '../../sim/worker/virtual-mic-solver.js';
 import {
@@ -28,7 +28,7 @@ describe('wss-chart-adapter & SPL histogram', () => {
   });
 
   it('computes Audience SPL histogram summing to 100% across audience cells', () => {
-    const scene = DEMO_VENUE_PRESETS[0].createScene();
+    const scene = createClubCardioidPaScene();
     const grid = evaluatePlanGrid(scene, getBuiltinSpeakerMap(), 1.0);
     const hist = computeAudienceSplHistogram(grid, 60, 130, 2);
     const sumPct = hist.reduce((acc, b) => acc + b.percentage, 0);
@@ -37,7 +37,7 @@ describe('wss-chart-adapter & SPL histogram', () => {
 
   it('auto-scales Magnitude, Group Delay, Arrivals, and Histogram bounds and builds interactive EQ scene', () => {
     const speakerMap = getBuiltinSpeakerMap();
-    const scene = DEMO_VENUE_PRESETS[0].createScene();
+    const scene = createClubCardioidPaScene();
     const hotScene = { ...scene, driveOffsetDb: 6 };
     const micResp = evaluateVirtualMic(hotScene.virtualMics[0], hotScene, speakerMap);
     const maxMag = Math.max(...micResp.magnitudeDbSpl);
@@ -108,7 +108,7 @@ describe('wss-chart-adapter & SPL histogram', () => {
 
   it('anchors auto-30 zoom around the passband on sub-heavy rigs so mids/highs stay visible', () => {
     const speakerMap = getBuiltinSpeakerMap();
-    const clubScene = DEMO_VENUE_PRESETS[0].createScene();
+    const clubScene = createClubCardioidPaScene();
     const responses = clubScene.virtualMics.map((m) =>
       evaluateVirtualMic(m, clubScene, speakerMap),
     );

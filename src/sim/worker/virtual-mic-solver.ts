@@ -18,7 +18,10 @@ import { computeGroupDelayFromPhasorsMs, evaluateCompiledDspAtFrequency } from '
 import type { SpeakerDefinition } from '../../domain/speaker/speaker-schema.js';
 import type { ProjectScene, VirtualMicInstance } from '../../domain/scene/project-types.js';
 import { sampleDirectivityBalloon } from '../../domain/acoustics/directivity-balloon.js';
-import { expandSceneRadiators, type ActiveRadiator } from '../../domain/acoustics/radiator-expander.js';
+import {
+  expandSceneRadiators,
+  type ActiveRadiator,
+} from '../../domain/acoustics/radiator-expander.js';
 import {
   DEFAULT_VIRTUAL_MIC_BIN_COUNT,
   type DiscreteArrivalImpulse,

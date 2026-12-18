@@ -7,13 +7,11 @@
  */
 
 import type { AtmosphericConditions } from 'stagebus/acoustics';
-import { DEFAULT_SOURCE_DSP_CONFIG, type SourceDspConfigPatch } from 'stagebus/dsp';
 import { ReactiveUndoStore } from 'stagebus/state';
 import { getBuiltinSpeakerMap } from '../domain/speaker/builtin-speakers.js';
 import type { SpeakerDefinition } from '../domain/speaker/speaker-schema.js';
 import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from '../domain/acoustics/colormap.js';
 import { createEmptyProjectScene } from '../domain/scene/default-scene.js';
-import { DEFAULT_GROUND_REFLECTOR, findGroundReflector } from '../domain/scene/ground-reflector.js';
 import type {
   AnalysisBandSelection,
   AudienceSurface,
@@ -23,6 +21,19 @@ import type {
   SubArrayInstance,
   VirtualMicInstance,
 } from '../domain/scene/project-types.js';
+import {
+  createAudienceSurface,
+  createDspGroup,
+  createPointSource,
+  createSubArray,
+  createVirtualMic,
+  mutateDspGroup,
+  mutateGroundReflection,
+  mutateRemoveDspGroup,
+  mutateVenueBounds,
+  type DspGroupPatch,
+  type VenueBoundsPatch,
+} from './scene-mutators.js';
 
 /** Discriminated union identifying the currently selected scene entity or environment panel. */
 export type SelectedEntity =
@@ -38,8 +49,6 @@ export type StoreChangeKind = 'scene' | 'selection' | 'colormap' | 'speakers';
 
 /** Subscriber callback invoked whenever scene, selection, colormap, or speaker library state changes. */
 export type ProjectStoreListener = (changeKind: StoreChangeKind, isInteractive: boolean) => void;
-
-const GROUP_PALETTE = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7', '#ec4899', '#eab308'];
 
 /** Reactive store managing the active `ProjectScene`, undo/redo history, selection, colormap, and custom speakers. */
 export class ProjectStore {
@@ -202,28 +211,7 @@ export class ProjectStore {
   }
 
   public setGroundReflection(enabled: boolean, reflectionFactor?: number, txKey?: string): void {
-    this.updateScene((s) => {
-      const existing = findGroundReflector(s);
-      const updated = existing
-        ? s.reflectors.map((r) =>
-            r.id === DEFAULT_GROUND_REFLECTOR.id
-              ? {
-                  ...r,
-                  enabled,
-                  reflectionFactor: reflectionFactor ?? r.reflectionFactor,
-                }
-              : r,
-          )
-        : [
-            ...s.reflectors,
-            {
-              ...DEFAULT_GROUND_REFLECTOR,
-              enabled,
-              reflectionFactor: reflectionFactor ?? DEFAULT_GROUND_REFLECTOR.reflectionFactor,
-            },
-          ];
-      return { ...s, reflectors: updated };
-    }, txKey);
+    this.updateScene((s) => mutateGroundReflection(s, enabled, reflectionFactor), txKey);
   }
 
   public setSliceYM(sliceYM: number, txKey?: string): void {
@@ -236,104 +224,26 @@ export class ProjectStore {
     );
   }
 
-  public setVenueBounds(
-    patch: {
-      readonly xMin?: number;
-      readonly xMax?: number;
-      readonly yMin?: number;
-      readonly yMax?: number;
-      readonly zMax?: number;
-    },
-    txKey?: string,
-  ): void {
-    this.updateScene((s) => {
-      const rawXMin = patch.xMin ?? s.planBounds.xMin;
-      const rawXMax = patch.xMax ?? s.planBounds.xMax;
-      const xMin = Math.min(rawXMin, rawXMax - 4);
-      const xMax = Math.max(rawXMax, xMin + 4);
-
-      const rawYMin = patch.yMin ?? s.planBounds.yMin;
-      const rawYMax = patch.yMax ?? s.planBounds.yMax;
-      const yMin = Math.min(rawYMin, rawYMax - 4);
-      const yMax = Math.max(rawYMax, yMin + 4);
-
-      const zMax = Math.max(2, patch.zMax ?? s.sectionBounds.zMax);
-      const clampedSliceY = Math.max(yMin, Math.min(yMax, s.sectionBounds.sliceYM));
-
-      return {
-        ...s,
-        planBounds: { xMin, xMax, yMin, yMax },
-        sectionBounds: {
-          ...s.sectionBounds,
-          xMin,
-          xMax,
-          zMax,
-          sliceYM: clampedSliceY,
-        },
-      };
-    }, txKey);
+  public setVenueBounds(patch: VenueBoundsPatch, txKey?: string): void {
+    this.updateScene((s) => mutateVenueBounds(s, patch), txKey);
   }
 
   public addDspGroup(partial?: Partial<DspGroup>): DspGroup {
-    const idx = this.scene.dspGroups.length;
-    const group: DspGroup = {
-      id: partial?.id ?? this.nextId('grp'),
-      name: partial?.name ?? `DSP Group ${idx + 1}`,
-      color: partial?.color ?? GROUP_PALETTE[idx % GROUP_PALETTE.length],
-      dsp: partial?.dsp ?? { ...DEFAULT_SOURCE_DSP_CONFIG },
-    };
+    const group = createDspGroup(this.scene, this.nextId('grp'), partial);
     this.updateScene((s) => ({ ...s, dspGroups: [...s.dspGroups, group] }));
     this.selected = { kind: 'dsp-group', id: group.id };
     this.emit('selection', false);
     return group;
   }
 
-  public updateDspGroup(
-    groupId: string,
-    patch: Partial<Omit<DspGroup, 'id' | 'dsp'>> & { dsp?: SourceDspConfigPatch },
-    txKey?: string,
-  ): void {
-    this.updateScene(
-      (s) => ({
-        ...s,
-        dspGroups: s.dspGroups.map((g) =>
-          g.id === groupId
-            ? {
-                ...g,
-                ...patch,
-                dsp: patch.dsp
-                  ? {
-                      ...g.dsp,
-                      ...patch.dsp,
-                      highPass: patch.dsp.highPass
-                        ? { ...g.dsp.highPass, ...patch.dsp.highPass }
-                        : g.dsp.highPass,
-                      lowPass: patch.dsp.lowPass
-                        ? { ...g.dsp.lowPass, ...patch.dsp.lowPass }
-                        : g.dsp.lowPass,
-                    }
-                  : g.dsp,
-              }
-            : g,
-        ),
-      }),
-      txKey,
-    );
+  public updateDspGroup(groupId: string, patch: DspGroupPatch, txKey?: string): void {
+    this.updateScene((s) => mutateDspGroup(s, groupId, patch), txKey);
   }
 
   public removeDspGroup(groupId: string): void {
     if (this.scene.dspGroups.length <= 1) return;
     const fallbackGroupId = this.scene.dspGroups.find((g) => g.id !== groupId)?.id ?? groupId;
-    this.updateScene((s) => ({
-      ...s,
-      dspGroups: s.dspGroups.filter((g) => g.id !== groupId),
-      pointSources: s.pointSources.map((ps) =>
-        ps.dspGroupId === groupId ? { ...ps, dspGroupId: fallbackGroupId } : ps,
-      ),
-      subArrays: s.subArrays.map((sa) =>
-        sa.dspGroupId === groupId ? { ...sa, dspGroupId: fallbackGroupId } : sa,
-      ),
-    }));
+    this.updateScene((s) => mutateRemoveDspGroup(s, groupId, fallbackGroupId));
     if (this.selected?.kind === 'dsp-group' && this.selected.id === groupId) {
       this.selected = { kind: 'dsp-group', id: fallbackGroupId };
       this.emit('selection', false);
@@ -342,20 +252,7 @@ export class ProjectStore {
 
   public addPointSource(partial?: Partial<PointSourceInstance>): PointSourceInstance {
     const defaultGroup = this.scene.dspGroups[0]?.id ?? this.addDspGroup().id;
-    const idx = this.scene.pointSources.length + 1;
-    const ps: PointSourceInstance = {
-      id: partial?.id ?? this.nextId('ps'),
-      name: partial?.name ?? `Point Source ${idx}`,
-      speakerId: partial?.speakerId ?? 'builtin-top-12-90x60',
-      dspGroupId: partial?.dspGroupId ?? defaultGroup,
-      position: partial?.position ?? { x: 0.5, y: 4.0, z: 3.5 },
-      orientation: partial?.orientation ?? { azimuthDeg: -10, tiltDeg: -10, rollDeg: 0 },
-      mirrorLeftRight: partial?.mirrorLeftRight ?? true,
-      trimGainDb: partial?.trimGainDb ?? 0,
-      trimDelayMs: partial?.trimDelayMs ?? 0,
-      invertPolarity: partial?.invertPolarity ?? false,
-      muted: partial?.muted ?? false,
-    };
+    const ps = createPointSource(this.scene, this.nextId('ps'), defaultGroup, partial);
     this.updateScene((s) => ({ ...s, pointSources: [...s.pointSources, ps] }));
     this.selected = { kind: 'point-source', id: ps.id };
     this.emit('selection', false);
@@ -392,22 +289,7 @@ export class ProjectStore {
       this.scene.dspGroups.find((g) => g.dsp.lowPass.topology !== 'off')?.id ??
       this.scene.dspGroups[0]?.id ??
       this.addDspGroup().id;
-    const idx = this.scene.subArrays.length + 1;
-    const sa: SubArrayInstance = {
-      id: partial?.id ?? this.nextId('sa'),
-      name: partial?.name ?? `Sub Array ${idx}`,
-      speakerId: partial?.speakerId ?? 'builtin-sub-18-reflex',
-      dspGroupId: partial?.dspGroupId ?? defaultGroup,
-      mode: partial?.mode ?? 'cardioid-csa',
-      boxCount: partial?.boxCount ?? 4,
-      origin: partial?.origin ?? { x: 0.4, y: 0, z: 0.35 },
-      azimuthDeg: partial?.azimuthDeg ?? 0,
-      spacingM: partial?.spacingM ?? 1.4,
-      cardioidDepthOffsetM: partial?.cardioidDepthOffsetM ?? 0.85,
-      tuningFrequencyHz: partial?.tuningFrequencyHz ?? 63,
-      arcAngleDeg: partial?.arcAngleDeg ?? 75,
-      muted: partial?.muted ?? false,
-    };
+    const sa = createSubArray(this.scene, this.nextId('sa'), defaultGroup, partial);
     this.updateScene((s) => ({ ...s, subArrays: [...s.subArrays, sa] }));
     this.selected = { kind: 'sub-array', id: sa.id };
     this.emit('selection', false);
@@ -440,21 +322,7 @@ export class ProjectStore {
   }
 
   public addSurface(partial?: Partial<AudienceSurface>): AudienceSurface {
-    const idx = this.scene.surfaces.length + 1;
-    const surf: AudienceSurface = {
-      id: partial?.id ?? this.nextId('surf'),
-      name: partial?.name ?? `Audience Zone ${idx}`,
-      role: partial?.role ?? 'audience',
-      enabled: partial?.enabled ?? true,
-      xStart: partial?.xStart ?? 4,
-      xEnd: partial?.xEnd ?? 18,
-      yCenter: partial?.yCenter ?? 0,
-      widthStart: partial?.widthStart ?? 12,
-      widthEnd: partial?.widthEnd ?? 12,
-      zStart: partial?.zStart ?? 0,
-      zEnd: partial?.zEnd ?? 0,
-      earHeightM: partial?.earHeightM ?? 1.65,
-    };
+    const surf = createAudienceSurface(this.scene, this.nextId('surf'), partial);
     this.updateScene((s) => ({ ...s, surfaces: [...s.surfaces, surf] }));
     this.selected = { kind: 'surface', id: surf.id };
     this.emit('selection', false);
@@ -487,14 +355,7 @@ export class ProjectStore {
   }
 
   public addVirtualMic(partial?: Partial<VirtualMicInstance>): VirtualMicInstance {
-    const idx = this.scene.virtualMics.length + 1;
-    const mic: VirtualMicInstance = {
-      id: partial?.id ?? this.nextId('mic'),
-      name: partial?.name ?? `Virtual Mic ${idx}`,
-      color: partial?.color ?? GROUP_PALETTE[(idx - 1) % GROUP_PALETTE.length],
-      position: partial?.position ?? { x: 10, y: 0, z: 1.65 },
-      enabled: partial?.enabled ?? true,
-    };
+    const mic = createVirtualMic(this.scene, this.nextId('mic'), partial);
     this.updateScene((s) => ({ ...s, virtualMics: [...s.virtualMics, mic] }));
     this.selected = { kind: 'virtual-mic', id: mic.id };
     this.emit('selection', false);

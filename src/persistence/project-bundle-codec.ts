@@ -6,7 +6,6 @@
  */
 
 import type { WssProjectBundle, WssSpeakerJson } from 'stagebus/contracts/wss';
-import { validateWssProjectV1 } from 'stagebus/contracts/wss/validate-project';
 import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from '../domain/acoustics/colormap.js';
 import type { ProjectScene } from '../domain/scene/project-types.js';
 import {
@@ -44,7 +43,7 @@ export function serializeProjectBundle(
 }
 
 /** Parses and validates a `.wss-project.json` string into a `ProjectFileBundle`. */
-export function deserializeProjectBundle(jsonText: string): ProjectFileBundle {
+export async function deserializeProjectBundle(jsonText: string): Promise<ProjectFileBundle> {
   let raw: Record<string, unknown>;
   try {
     raw = JSON.parse(jsonText) as Record<string, unknown>;
@@ -54,6 +53,7 @@ export function deserializeProjectBundle(jsonText: string): ProjectFileBundle {
     }
     throw err;
   }
+  const { validateWssProjectV1 } = await import('stagebus/contracts/wss/validate-project');
   const validation = validateWssProjectV1(raw);
   if (!validation.valid) {
     const first = validation.issues[0];

@@ -11,7 +11,11 @@ import { getBuiltinSpeakers } from '../../domain/speaker/builtin-speakers.js';
 import type { SpeakerDefinition } from '../../domain/speaker/speaker-schema.js';
 import type { ProjectScene } from '../../domain/scene/project-types.js';
 import { expandSceneRadiators } from '../../domain/acoustics/radiator-expander.js';
-import type { PlanGridResult, SectionGridResult, VirtualMicResponse } from '../../domain/acoustics/sim-types.js';
+import type {
+  PlanGridResult,
+  SectionGridResult,
+  VirtualMicResponse,
+} from '../../domain/acoustics/sim-types.js';
 import { evaluatePlanGrid, evaluateSectionGrid } from './summation-solver.js';
 import { evaluateVirtualMicFromRadiators } from './virtual-mic-solver.js';
 
@@ -126,4 +130,9 @@ export function collectResponseTransferables(res: SimulationWorkerResponse): Arr
     buffers.add(mic.groupDelayMs.buffer as ArrayBuffer);
   }
   return Array.from(buffers);
+}
+
+/** Instantiates a seeded fallback simulation engine for environments without Web Workers. */
+export function createFallbackEngine(): SimulationWorkerEngine {
+  return new SimulationWorkerEngine(true);
 }

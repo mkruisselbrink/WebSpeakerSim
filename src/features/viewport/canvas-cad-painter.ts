@@ -12,12 +12,8 @@ import type { SelectedEntity } from '../../state/project-store.js';
 import type { ProjectScene } from '../../domain/scene/project-types.js';
 import type { VirtualMicResponse } from '../../domain/acoustics/sim-types.js';
 import { expandSubwooferArray } from '../../domain/acoustics/sub-array-designer.js';
-import {
-  drawPointSources,
-  drawSubArrays,
-  drawVirtualMics,
-  getAimHandleWorldPoint,
-} from './cad-entity-painter.js';
+import { drawPointSources, drawSubArrays, getAimHandleWorldPoint } from './cad-entity-painter.js';
+import { drawVirtualMics } from './cad-mic-painter.js';
 import {
   drawColormapLegendBar,
   drawDatumOrSliceLine,

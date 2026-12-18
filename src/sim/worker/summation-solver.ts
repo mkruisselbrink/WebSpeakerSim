@@ -15,9 +15,15 @@ import {
 import { evaluateCompiledDspAtFrequency } from 'stagebus/dsp';
 import type { SpeakerDefinition } from '../../domain/speaker/speaker-schema.js';
 import type { AnalysisBandSelection, ProjectScene } from '../../domain/scene/project-types.js';
-import { computeCoverageStatistics, resolvePlanPointSurface } from '../../domain/acoustics/coverage-stats.js';
+import {
+  computeCoverageStatistics,
+  resolvePlanPointSurface,
+} from '../../domain/acoustics/coverage-stats.js';
 import { sampleDirectivityBalloon } from '../../domain/acoustics/directivity-balloon.js';
-import { expandSceneRadiators, type ActiveRadiator } from '../../domain/acoustics/radiator-expander.js';
+import {
+  expandSceneRadiators,
+  type ActiveRadiator,
+} from '../../domain/acoustics/radiator-expander.js';
 import type { PlanGridResult, SectionGridResult } from '../../domain/acoustics/sim-types.js';
 import { computeLocalDirection, type Vec3 } from '../../domain/acoustics/transform3d.js';
 

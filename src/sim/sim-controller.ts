@@ -8,11 +8,15 @@
 
 import type { SpeakerDefinition } from '../domain/speaker/speaker-schema.js';
 import type { ProjectScene } from '../domain/scene/project-types.js';
-import type { PlanGridResult, SectionGridResult, VirtualMicResponse } from '../domain/acoustics/sim-types.js';
-import {
+import type {
+  PlanGridResult,
+  SectionGridResult,
+  VirtualMicResponse,
+} from '../domain/acoustics/sim-types.js';
+import type {
   SimulationWorkerEngine,
-  type SimulationWorkerRequest,
-  type SimulationWorkerResponse,
+  SimulationWorkerRequest,
+  SimulationWorkerResponse,
 } from './worker/sim-worker-core.js';
 
 /** Structural store interface consumed by `SimulationController` (avoids state-layer coupling). */
@@ -44,6 +48,9 @@ export class SimulationController {
   private readonly store: SimulationStoreSource;
   private worker: Worker | null = null;
   private fallbackEngine: SimulationWorkerEngine | null = null;
+  private fallbackPromise: Promise<void> | null = null;
+  private queuedFallbackEval: SimulationWorkerRequest | null = null;
+  private disposed = false;
   private unsubscribeStore: (() => void) | null = null;
   private readonly listeners = new Set<SimulationSnapshotListener>();
 
@@ -78,7 +85,7 @@ export class SimulationController {
     }
 
     if (!this.worker) {
-      this.fallbackEngine = new SimulationWorkerEngine(true);
+      this.ensureFallbackEngine();
     }
 
     this.syncCustomSpeakers();
@@ -138,6 +145,8 @@ export class SimulationController {
   }
 
   public dispose(): void {
+    this.disposed = true;
+    this.queuedFallbackEval = null;
     if (this.refineTimer !== null) {
       clearTimeout(this.refineTimer);
       this.refineTimer = null;
@@ -157,6 +166,33 @@ export class SimulationController {
     }
   }
 
+  private ensureFallbackEngine(): void {
+    if (this.fallbackEngine || this.fallbackPromise || this.disposed) return;
+    this.fallbackPromise = import('./worker/sim-worker-core.js')
+      .then((mod) => {
+        if (this.disposed) return;
+        this.fallbackEngine = mod.createFallbackEngine();
+        const allCustom = this.store.getCustomSpeakers();
+        if (allCustom.length > 0) {
+          this.fallbackEngine.handleMessage({
+            type: 'UPSERT_SPEAKERS',
+            speakers: allCustom,
+          });
+        }
+        const queuedEval = this.queuedFallbackEval;
+        this.queuedFallbackEval = null;
+        if (queuedEval) {
+          const res = this.fallbackEngine.handleMessage(queuedEval);
+          if (res) {
+            this.onWorkerResult(res);
+          }
+        }
+      })
+      .finally(() => {
+        this.fallbackPromise = null;
+      });
+  }
+
   private postToEngine(msg: SimulationWorkerRequest): void {
     if (this.worker) {
       this.worker.postMessage(msg);
@@ -165,6 +201,11 @@ export class SimulationController {
       if (res) {
         this.onWorkerResult(res);
       }
+    } else {
+      if (msg.type === 'EVALUATE_SCENE') {
+        this.queuedFallbackEval = msg;
+      }
+      this.ensureFallbackEngine();
     }
   }
 

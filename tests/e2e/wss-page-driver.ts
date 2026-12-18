@@ -17,7 +17,7 @@ import type {
   PresetSurfaceId,
   PresetVirtualMicId,
   VenuePresetId,
-} from '../../src/presets/demo-presets.js';
+} from '../../src/presets/preset-index.js';
 import type {
   ColormapPaletteId,
   ColormapRangeMode,
@@ -66,8 +66,10 @@ export class WssPageDriver extends SbusPageDriverBase<WssTestId> {
     await this.page.evaluate(async () => {
       const app = document.querySelector('web-speaker-sim-app') as unknown as {
         simController?: { whenIdle?: () => Promise<void> };
+        whenChartsReady?: () => Promise<void>;
       } | null;
       await app?.simController?.whenIdle?.();
+      await app?.whenChartsReady?.();
     });
     await super.waitForUiSettled();
   }

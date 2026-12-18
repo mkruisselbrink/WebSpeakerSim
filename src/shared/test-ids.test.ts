@@ -4,7 +4,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEMO_VENUE_PRESETS, PRESET_ENTITY_IDS } from '../presets/demo-presets.js';
+import {
+  DEMO_VENUE_PRESETS,
+  PRESET_ENTITY_IDS,
+  loadDemoPresetScene,
+} from '../presets/preset-index.js';
 import { WSS_TEST_IDS } from './test-ids.js';
 
 function collectTsFiles(dir: string): string[] {
@@ -35,8 +39,8 @@ describe('WSS_TEST_IDS and PRESET_ENTITY_IDS sync with UI & presets', () => {
     expect(missing).toEqual([]);
   });
 
-  it('ensures PRESET_ENTITY_IDS matches all entity IDs across DEMO_VENUE_PRESETS', () => {
-    const scenes = DEMO_VENUE_PRESETS.map((p) => p.createScene());
+  it('ensures PRESET_ENTITY_IDS matches all entity IDs across DEMO_VENUE_PRESETS', async () => {
+    const scenes = await Promise.all(DEMO_VENUE_PRESETS.map((p) => loadDemoPresetScene(p.id)));
     const uniq = (vals: string[]) => Array.from(new Set(vals)).sort();
 
     expect(uniq([...PRESET_ENTITY_IDS.pointSources])).toEqual(

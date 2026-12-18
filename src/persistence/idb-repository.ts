@@ -5,11 +5,7 @@
  * Tier-3 `IndexedDB` persistence (`web-speaker-sim-db` v2) backed by `stagebus/state`.
  */
 
-import {
-  IdbRepository,
-  type IdbFactoryLike,
-  type StoragePersistenceError,
-} from 'stagebus/state';
+import { IdbRepository, type IdbFactoryLike, type StoragePersistenceError } from 'stagebus/state';
 import type { ColormapConfig } from '../domain/acoustics/colormap.js';
 import type { ProjectScene } from '../domain/scene/project-types.js';
 import {

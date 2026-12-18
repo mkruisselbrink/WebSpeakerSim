@@ -9,7 +9,6 @@ import { deserializeSpeakerFromJson } from '../../../domain/speaker/speaker-json
 import type { SpeakerDefinition } from '../../../domain/speaker/speaker-schema.js';
 import { parseClfText } from './clf-importer.js';
 import { buildSpeakerFromFrdText, type FrdImportOptions } from './frd-importer.js';
-import { parseGllBuffer } from './gll-importer.js';
 
 export type { FrdImportOptions };
 
@@ -33,10 +32,12 @@ export async function importSpeakerArrayBuffer(
     bytes[2] === 0x4c && // 'L'
     bytes[3] === 0x4c // 'L'
   ) {
+    const { parseGllBuffer } = await import('./gll-importer.js');
     return parseGllBuffer(buffer, fileName);
   }
 
   if (lower.endsWith('.gll')) {
+    const { parseGllBuffer } = await import('./gll-importer.js');
     return parseGllBuffer(buffer, fileName);
   }
 

@@ -208,14 +208,17 @@ export class WssTopbar extends LitElement {
 
   @property({ attribute: false }) public onSelectPreset: (presetId: string) => void = () => {};
   @property({ attribute: false }) public onOpenProjectsModal: () => void = () => {};
+  @property({ attribute: false }) public onPrefetchProjects?: () => void;
   @property({ attribute: false }) public onSaveSnapshot?: () => void;
   @property({ attribute: false }) public onSaveProjectFile?: () => void;
   @property({ attribute: false }) public onExportProjectJson: () => void = () => {};
   @property({ attribute: false }) public onTriggerImportProjectJson: () => void = () => {};
   @property({ attribute: false }) public onOpenSpeakerLibrary: () => void = () => {};
+  @property({ attribute: false }) public onPrefetchSpeakerLibrary?: () => void;
   @property({ attribute: false }) public onSetLayoutMode: (mode: ViewportLayoutMode) => void =
     () => {};
   @property({ attribute: false }) public onToggleChartDrawer: () => void = () => {};
+  @property({ attribute: false }) public onPrefetchCharts?: () => void;
   @property({ attribute: false }) public onOpenHelp: () => void = () => {};
 
   protected readonly storeSub = new StoreSubscriptionController(this, null);
@@ -257,13 +260,16 @@ export class WssTopbar extends LitElement {
         popoverRoot: this.renderRoot,
         onSelectPreset: this.onSelectPreset,
         onOpenProjectsModal: this.onOpenProjectsModal,
+        onPrefetchProjects: this.onPrefetchProjects,
         onSaveSnapshot: this.onSaveSnapshot,
         onSaveProjectFile: this.onSaveProjectFile,
         onExportProjectJson: this.onExportProjectJson,
         onTriggerImportProjectJson: this.onTriggerImportProjectJson,
         onOpenSpeakerLibrary: this.onOpenSpeakerLibrary,
+        onPrefetchSpeakerLibrary: this.onPrefetchSpeakerLibrary,
         onSetLayoutMode: this.onSetLayoutMode,
         onToggleChartDrawer: this.onToggleChartDrawer,
+        onPrefetchCharts: this.onPrefetchCharts,
         onOpenHelp: this.onOpenHelp,
       },
     );

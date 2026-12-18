@@ -2,20 +2,21 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { DEMO_VENUE_PRESETS } from '../../src/presets/demo-presets.js';
+import { createClubCardioidPaScene } from '../../src/presets/club-cardioid-pa.js';
+import { DEMO_VENUE_PRESETS, loadDemoPresetScene } from '../../src/presets/preset-index.js';
 import {
   SimulationWorkerEngine,
   collectResponseTransferables,
 } from '../../src/sim/worker/sim-worker-core.js';
 
 describe('SimulationWorkerEngine & Demo Venue Presets integration', () => {
-  it('evaluates Plan grids, Section grids, coverage metrics, and Virtual Mics across all built-in presets', () => {
+  it('evaluates Plan grids, Section grids, coverage metrics, and Virtual Mics across all built-in presets', async () => {
     const worker = new SimulationWorkerEngine(true);
     expect(worker.getSpeakerCount()).toBe(7);
 
     let reqId = 1;
     for (const preset of DEMO_VENUE_PRESETS) {
-      const scene = preset.createScene();
+      const scene = await loadDemoPresetScene(preset.id);
       const res = worker.handleMessage({
         type: 'EVALUATE_SCENE',
         requestId: reqId++,
@@ -50,7 +51,7 @@ describe('SimulationWorkerEngine & Demo Venue Presets integration', () => {
 
   it('improves 63 Hz stage bass rejection by > 10 dB in cardioid-csa mode vs broadside mode', () => {
     const worker = new SimulationWorkerEngine(true);
-    const clubScene = DEMO_VENUE_PRESETS[0].createScene();
+    const clubScene = createClubCardioidPaScene();
 
     const cardioid63Scene = {
       ...clubScene,

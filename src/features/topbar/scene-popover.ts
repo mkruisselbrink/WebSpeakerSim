@@ -12,7 +12,7 @@ import {
   type PopoverParentRootLike,
 } from 'stagebus/ui/popover';
 import { html, nothing, type TemplateResult } from 'lit';
-import { DEMO_VENUE_PRESETS } from '../../presets/demo-presets.js';
+import { DEMO_VENUE_PRESETS } from '../../presets/preset-index.js';
 
 /** Props passed to `renderScenePopover` for venue preset and project file actions. */
 export interface ScenePopoverProps {
@@ -24,6 +24,7 @@ export interface ScenePopoverProps {
   readonly popoverRoot?: PopoverParentRootLike;
   readonly onSelectPreset: (presetId: string) => void;
   readonly onOpenProjectsModal: () => void;
+  readonly onPrefetchProjects?: () => void;
   readonly onSaveSnapshot?: () => void;
   readonly onSaveProjectFile?: () => void;
   readonly onTriggerImportProjectJson: () => void;
@@ -41,6 +42,7 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
     popoverRoot,
     onSelectPreset,
     onOpenProjectsModal,
+    onPrefetchProjects,
     onSaveSnapshot,
     onSaveProjectFile,
     onTriggerImportProjectJson,
@@ -169,6 +171,8 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
             type="button"
             class="sbus-tb-pill"
             data-testid="btn-projects"
+            @pointerenter=${() => onPrefetchProjects?.()}
+            @focusin=${() => onPrefetchProjects?.()}
             @click=${() => {
               closePopoverById(popoverRoot, 'wss-scene-popover');
               onOpenProjectsModal();

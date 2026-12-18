@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { getDemoPresetById } from '../presets/demo-presets.js';
+import { createClubCardioidPaScene } from '../presets/club-cardioid-pa.js';
 import { buildSpeakerFromSpec } from '../domain/speaker/spec-builder.js';
 import { ProjectStore } from './project-store.js';
 import { SimulationController } from '../sim/sim-controller.js';
 
 describe('ProjectStore & SimulationController', () => {
   it('supports CRUD on sources, sub arrays, surfaces, DSP groups, and virtual mics', () => {
-    const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
+    const store = new ProjectStore(createClubCardioidPaScene());
     const initialSources = store.scene.pointSources.length;
 
     const ps = store.addPointSource({ name: 'Outfill L' });
@@ -32,7 +32,7 @@ describe('ProjectStore & SimulationController', () => {
   });
 
   it('coalesces continuous drag transactions into a single Undo/Redo history step', () => {
-    const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
+    const store = new ProjectStore(createClubCardioidPaScene());
     const psId = store.scene.pointSources[0].id;
     const startX = store.scene.pointSources[0].position.x;
 
@@ -57,9 +57,10 @@ describe('ProjectStore & SimulationController', () => {
     expect(store.scene.pointSources[0].position.x).toBeCloseTo(startX + 2.5, 5);
   });
 
-  it('synchronizes custom speakers and computes snapshots via SimulationController in Node fallback', () => {
-    const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
+  it('synchronizes custom speakers and computes snapshots via SimulationController in Node fallback', async () => {
+    const store = new ProjectStore(createClubCardioidPaScene());
     const controller = new SimulationController(store, false);
+    await controller.whenIdle();
 
     expect(controller.snapshot.planGrid).not.toBeNull();
     expect(controller.snapshot.sectionGrid).not.toBeNull();
@@ -78,6 +79,7 @@ describe('ProjectStore & SimulationController', () => {
     });
     store.upsertCustomSpeaker(custom);
     store.addPointSource({ speakerId: custom.id });
+    await controller.whenIdle();
 
     expect(controller.snapshot.planGrid!.stats.meanAudienceSplDb).toBeGreaterThan(80);
     controller.dispose();

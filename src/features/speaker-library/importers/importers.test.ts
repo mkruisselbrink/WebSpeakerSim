@@ -4,7 +4,10 @@
 import { parseFrdCurveText } from 'stagebus/acoustics';
 import { describe, expect, it } from 'vitest';
 import { sampleDirectivityBalloon } from '../../../domain/acoustics/directivity-balloon.js';
-import { deserializeSpeakerFromJson, serializeSpeakerToJson } from '../../../domain/speaker/speaker-json-codec.js';
+import {
+  deserializeSpeakerFromJson,
+  serializeSpeakerToJson,
+} from '../../../domain/speaker/speaker-json-codec.js';
 import { buildSpeakerFromSpec } from '../../../domain/speaker/spec-builder.js';
 import { parseClfText } from './clf-importer.js';
 import { buildSpeakerFromFrdText } from './frd-importer.js';

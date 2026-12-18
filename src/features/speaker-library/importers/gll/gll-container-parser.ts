@@ -8,152 +8,26 @@
  */
 
 import { GLL_FORMAT_ID, GLL_MAGIC, GllByteReader, parseBufferItems } from './gll-binary-reader.js';
+import type {
+  GllBoxInput,
+  GllBoxInputConfig,
+  GllBoxSourcePlacement,
+  GllBoxType,
+  GllCaseGeometry,
+  GllContainer,
+  GllFilterGroup,
+  GllSourceDefinitionItem,
+  GllSourceFilterLink,
+  GllSystemType,
+  GllVec3,
+} from './gll-container-types.js';
+import { parseFilterGroups } from './gll-filter-parser.js';
 import {
-  type GllBalloonData,
   type GllTransferFunction,
   parseBalloonData,
   parseCLogSpectrumLP,
   parseTransferFunctionLsPs,
 } from './gll-spectrum-parser.js';
-
-/** GLL system architecture kind (`LineArray`, `Cluster`, or `Loudspeaker`). */
-export const enum GllSystemType {
-  LineArray = 0,
-  Cluster = 1,
-  Loudspeaker = 2,
-}
-
-/** 3D vector in GLL coordinates. */
-export interface GllVec3 {
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-}
-
-/** Mapping from a box source placement key to its filter group key. */
-export interface GllSourceFilterLink {
-  readonly sourceKey: string;
-  readonly filterGrpKey: string;
-}
-
-/** Single electrical input channel on a GLL box input configuration. */
-export interface GllBoxInput {
-  readonly label: string;
-  readonly ratedImpedanceOhms: number;
-  readonly sourceLinks: readonly GllSourceFilterLink[];
-}
-
-/** Named input wiring configuration for a GLL loudspeaker enclosure. */
-export interface GllBoxInputConfig {
-  readonly label: string;
-  readonly key: string;
-  readonly inputs: readonly GllBoxInput[];
-}
-
-/** Mounted acoustic source position and Euler angles within a GLL box. */
-export interface GllBoxSourcePlacement {
-  readonly label: string;
-  readonly key: string;
-  readonly sourceDefKey: string;
-  readonly position: GllVec3;
-  readonly anglesRad: GllVec3;
-}
-
-/** Enclosure vertex geometry from a GLL `CaseGeometry` block. */
-export interface GllCaseGeometry {
-  readonly isSymmetric: boolean;
-  readonly symmetryAxis: number;
-  readonly vertices: readonly GllVec3[];
-}
-
-/** Parsed GLL loudspeaker box type including sources, wiring, and dimensions. */
-export interface GllBoxType {
-  readonly label: string;
-  readonly key: string;
-  readonly sourcePlacements: readonly GllBoxSourcePlacement[];
-  readonly inputConfig: GllBoxInputConfig | null;
-  readonly caseGeometry: GllCaseGeometry | null;
-  readonly referencePoint: GllVec3;
-  readonly weightKg: number;
-  readonly horizontalOpeningDeg: number;
-  readonly verticalOpeningDeg: number;
-}
-
-/** Individual acoustic driver/horn source definition inside a GLL database. */
-export interface GllSourceDefinitionItem {
-  readonly key: string;
-  readonly label: string;
-  readonly companyLabel: string;
-  readonly description: string;
-  readonly nominalBandwidthFromHz: number;
-  readonly nominalBandwidthToHz: number;
-  readonly dataType: number;
-  readonly balloonData: GllBalloonData | null;
-  readonly onAxisLevelDb: number;
-  readonly onAxisSpectrum: GllTransferFunction | null;
-}
-
-/** IIR filter parameters parsed from a GLL base filter record. */
-export interface GllIirFilterParams {
-  readonly filterType: number; // 0=LP, 1=HP, 2=AP, 3=Peak, 4=PeakSym, 5=LS, 6=HS
-  readonly filterShape: number; // 0=Butterworth, 1=LinkwitzRiley, 2=Bessel, 3=SallenKey
-  readonly order: number;
-  readonly freqCritHz: number;
-  readonly alignment: number;
-  readonly qFactor: number;
-  readonly parametricGainDb: number;
-}
-
-/** Single DSP filter stage (`LogSpectrum`, `IIR`, or `FIR`) in a GLL filter bank. */
-export interface GllBaseFilter {
-  readonly kind: number; // 0=LogSpectrum, 1=IIR, 2=FIR
-  readonly label: string;
-  readonly key: string;
-  readonly bypass: boolean;
-  readonly invertPolarity: boolean;
-  readonly gainDb: number;
-  readonly delaySec: number;
-  readonly logSpectrum: GllTransferFunction | null;
-  readonly iirParams: GllIirFilterParams | null;
-}
-
-/** Ordered bank of GLL base filters with overall gain, delay, and polarity. */
-export interface GllFilterBank {
-  readonly bypass: boolean;
-  readonly invertPolarity: boolean;
-  readonly muteInput: boolean;
-  readonly gainDb: number;
-  readonly delaySec: number;
-  readonly filters: readonly GllBaseFilter[];
-}
-
-/** Named GLL filter group containing selectable filter presets. */
-export interface GllFilterGroup {
-  readonly label: string;
-  readonly key: string;
-  readonly filters: ReadonlyArray<{
-    readonly label: string;
-    readonly key: string;
-    readonly bank: GllFilterBank | null;
-  }>;
-}
-
-/** Top-level parsed `EASE_GLL` container holding boxes, sources, and filter groups. */
-export interface GllContainer {
-  readonly formatVersion: number;
-  readonly subVersion: number;
-  readonly label: string;
-  readonly key: string;
-  readonly systemType: GllSystemType;
-  readonly company: string;
-  readonly infoText: string;
-  readonly copyrightText: string;
-  readonly websiteText: string;
-  readonly enableForSubArrays: boolean;
-  readonly boxTypes: readonly GllBoxType[];
-  readonly sourceDefinitions: readonly GllSourceDefinitionItem[];
-  readonly filterGroups: readonly GllFilterGroup[];
-}
 
 function parseDataFileBuffer(br: GllByteReader, maxOffset: number): void {
   if (br.offset >= maxOffset) return;
@@ -371,155 +245,6 @@ function parseSourceDefinitions(br: GllByteReader, maxOffset: number): GllSource
       }
     } finally {
       r.seek(itemEnd);
-    }
-  });
-}
-
-function parseBaseFilterHeader(br: GllByteReader, maxOffset: number) {
-  const blockSize = br.readInt32();
-  if (blockSize <= 0) {
-    return { bypass: false, invertPolarity: false, gainDb: 0, delaySec: 0, label: '', key: '' };
-  }
-  const endOffset = Math.min(maxOffset, br.offset + blockSize - 4);
-  try {
-    if (br.readInt16() !== 0) {
-      return { bypass: false, invertPolarity: false, gainDb: 0, delaySec: 0, label: '', key: '' };
-    }
-    br.readInt16();
-    br.readInt32(); // reserved
-    const bypass = br.readInt32() !== 0;
-    const invertPolarity = br.readInt32() !== 0;
-    const gainDb = br.readFloat64();
-    const delaySec = br.readFloat64();
-    const label = br.readString();
-    const key = br.readString();
-    return { bypass, invertPolarity, gainDb, delaySec, label, key };
-  } finally {
-    br.seek(endOffset);
-  }
-}
-
-function parseGenericFilterBank(br: GllByteReader, maxOffset: number): GllFilterBank | null {
-  if (br.offset >= maxOffset) return null;
-  const blockSize = br.readInt32();
-  if (blockSize <= 0) return null;
-  const endOffset = Math.min(maxOffset, br.offset + blockSize - 4);
-  try {
-    if (br.readInt16() !== 0) return null;
-    const sver = br.readInt16();
-    br.readInt32(); // reserved
-    const bypass = br.readInt32() !== 0;
-    const invertPolarity = br.readInt32() !== 0;
-    const gainDb = br.readFloat64();
-    const delaySec = br.readFloat64();
-
-    const filters: GllBaseFilter[] = [];
-    if (br.offset < endOffset) {
-      const bufSize = br.readInt32();
-      if (bufSize > 0) {
-        const bufEnd = Math.min(endOffset, br.offset + bufSize - 4);
-        try {
-          if (br.readInt16() === 0) {
-            br.readInt16();
-            const count = br.readInt32();
-            for (let i = 0; i < count && br.offset < bufEnd; i++) {
-              const kind = br.readInt32();
-              const fSize = br.readInt32();
-              if (fSize <= 0) break;
-              const fEnd = Math.min(bufEnd, br.offset + fSize - 4);
-              try {
-                const fVCheck = br.readInt16();
-                br.readInt16();
-                const base = parseBaseFilterHeader(br, fEnd);
-                let logSpectrum: GllTransferFunction | null = null;
-                let iirParams: GllIirFilterParams | null = null;
-                if (kind === 0 && (fVCheck === 0 || fVCheck === 1) && br.offset < fEnd) {
-                  logSpectrum =
-                    fVCheck === 0 ? parseCLogSpectrumLP(br) : parseTransferFunctionLsPs(br);
-                } else if (kind === 1 && fVCheck === 0 && br.offset < fEnd) {
-                  const pSize = br.readInt32();
-                  if (pSize > 0) {
-                    const pEnd = Math.min(fEnd, br.offset + pSize - 4);
-                    try {
-                      if (br.readInt16() === 0) {
-                        br.readInt16();
-                        const filterType = br.readInt32();
-                        const filterShape = br.readInt32();
-                        const order = br.readInt32();
-                        const freqCritHz = br.readFloat64();
-                        const alignment = br.readInt32();
-                        br.readFloat64(); // reserved
-                        const qFactor = br.readFloat64();
-                        const parametricGainDb = br.readFloat64();
-                        iirParams = {
-                          filterType,
-                          filterShape,
-                          order,
-                          freqCritHz,
-                          alignment,
-                          qFactor,
-                          parametricGainDb,
-                        };
-                      }
-                    } finally {
-                      br.seek(pEnd);
-                    }
-                  }
-                }
-                filters.push({
-                  kind,
-                  ...base,
-                  logSpectrum,
-                  iirParams,
-                });
-              } finally {
-                br.seek(fEnd);
-              }
-            }
-          }
-        } finally {
-          br.seek(bufEnd);
-        }
-      }
-    }
-
-    const muteInput = sver >= 1 && br.offset + 4 <= endOffset ? br.readInt32() !== 0 : false;
-    return { bypass, invertPolarity, muteInput, gainDb, delaySec, filters };
-  } catch {
-    return null;
-  } finally {
-    br.seek(endOffset);
-  }
-}
-
-function parseFilterGroups(br: GllByteReader, maxOffset: number): GllFilterGroup[] {
-  return parseBufferItems<GllFilterGroup>(br, maxOffset, 0, (r, bufEnd) => {
-    const blockSize = r.readInt32();
-    if (blockSize <= 0) return null;
-    const endOffset = Math.min(bufEnd, r.offset + blockSize - 4);
-    try {
-      if (r.readInt16() !== 0) return null;
-      r.readInt16(); // sver
-      const label = r.readString();
-      const key = r.readString();
-      const defs = parseBufferItems(r, endOffset, 0, (dr, dBufEnd) => {
-        const dSize = dr.readInt32();
-        if (dSize <= 0) return null;
-        const dEnd = Math.min(dBufEnd, dr.offset + dSize - 4);
-        try {
-          if (dr.readInt16() !== 0) return null;
-          dr.readInt16();
-          const dLabel = dr.readString();
-          const dKey = dr.readString();
-          const bank = parseGenericFilterBank(dr, dEnd);
-          return { label: dLabel, key: dKey, bank };
-        } finally {
-          dr.seek(dEnd);
-        }
-      });
-      return { label, key, filters: defs };
-    } finally {
-      r.seek(endOffset);
     }
   });
 }

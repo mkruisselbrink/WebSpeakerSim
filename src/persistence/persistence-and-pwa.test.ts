@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { getDemoPresetById } from '../presets/demo-presets.js';
+import { createClubCardioidPaScene } from '../presets/club-cardioid-pa.js';
+import { createTheaterRakedBalconyScene } from '../presets/theater-raked-balcony.js';
 import { buildSpeakerFromSpec } from '../domain/speaker/spec-builder.js';
 import { DEFAULT_COLORMAP_CONFIG } from '../domain/acoustics/colormap.js';
 import {
@@ -77,7 +78,7 @@ describe('3-Tier Persistence & Offline PWA Core', () => {
 
   it('saves, hydrates, and clears Tier-2 localStorage workspace snapshots', () => {
     const mem = new MemoryStorage();
-    const scene = getDemoPresetById('club-cardioid-pa').createScene();
+    const scene = createClubCardioidPaScene();
 
     expect(
       saveWorkspaceSession(
@@ -118,7 +119,7 @@ describe('3-Tier Persistence & Offline PWA Core', () => {
     expect(speakers).toHaveLength(1);
     expect(speakers[0].id).toBe('spk-custom-21-sub');
 
-    const scene = getDemoPresetById('theater-raked-balcony').createScene();
+    const scene = createTheaterRakedBalconyScene();
     await repo.saveProject({
       id: scene.id,
       name: scene.name,
@@ -133,7 +134,7 @@ describe('3-Tier Persistence & Offline PWA Core', () => {
 
     // Export / import self-contained .wss-project.json bundle
     const bundleText = serializeProjectBundle(scene, DEFAULT_COLORMAP_CONFIG, [customSub]);
-    const restoredBundle = deserializeProjectBundle(bundleText);
+    const restoredBundle = await deserializeProjectBundle(bundleText);
     expect(restoredBundle.scene.name).toBe(scene.name);
     expect(restoredBundle.customSpeakers).toHaveLength(1);
     expect(restoredBundle.customSpeakers[0].maxContinuousSpl1mDb).toBe(139);

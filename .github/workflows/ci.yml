@@ -39,5 +39,8 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Check bundle size
+        run: npm run check:bundle
+
       - name: Format check
         run: npm run format:check

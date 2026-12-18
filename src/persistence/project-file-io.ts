@@ -11,7 +11,6 @@ import type { SpeakerDefinition } from '../domain/speaker/speaker-schema.js';
 import type { ProjectStore } from '../state/project-store.js';
 import type { ProjectScene } from '../domain/scene/project-types.js';
 import { type ProjectFileHandleLike, type SavedProjectRecord } from './idb-repository.js';
-import { deserializeProjectBundle, serializeProjectBundle } from './project-bundle-codec.js';
 
 export type { ProjectFileHandleLike };
 
@@ -68,7 +67,10 @@ function isAbortError(err: unknown): boolean {
  * Serializes the active project scene, colormap, and custom speaker definitions
  * into a downloadable `.wss-project.json` payload.
  */
-export function buildProjectBundleDownload(store: ProjectStore): SerializedProjectDownload {
+export async function buildProjectBundleDownload(
+  store: ProjectStore,
+): Promise<SerializedProjectDownload> {
+  const { serializeProjectBundle } = await import('./project-bundle-codec.js');
   const json = serializeProjectBundle(store.scene, store.colormap, store.getCustomSpeakers());
   const slug = slugifyFilename(store.scene.name, 'project');
   return {
@@ -86,7 +88,8 @@ export async function importProjectBundleText(
   store: ProjectStore,
   repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker'>,
 ): Promise<ProjectScene> {
-  const bundle = deserializeProjectBundle(jsonText);
+  const { deserializeProjectBundle } = await import('./project-bundle-codec.js');
+  const bundle = await deserializeProjectBundle(jsonText);
   for (const spk of bundle.customSpeakers) {
     store.upsertCustomSpeaker(spk);
     await repository.saveSpeaker(spk);
@@ -183,7 +186,7 @@ export async function saveProjectToHandle(
         };
       }
     }
-    const { json } = buildProjectBundleDownload(store);
+    const { json } = await buildProjectBundleDownload(store);
     const writable = await handle.createWritable();
     await writable.write(json);
     await writable.close();
@@ -218,7 +221,7 @@ export async function saveProjectAsViaPicker(
 ): Promise<SaveProjectAsOutcome> {
   const target =
     win ?? (typeof window !== 'undefined' ? (window as FilePickerWindowLike) : undefined);
-  const payload = buildProjectBundleDownload(store);
+  const payload = await buildProjectBundleDownload(store);
 
   if (target && typeof target.showSaveFilePicker === 'function') {
     try {

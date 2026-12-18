@@ -6,11 +6,7 @@
  * stepped isobar fills, anti-aliased `1/2/3/6 dB` contour lines, and 2D Canvas fallback.
  */
 
-import {
-  buildRgbaLutBytes,
-  createClampedTexture2D,
-  createGlProgram,
-} from 'stagebus/canvas';
+import { buildRgbaLutBytes, createClampedTexture2D, createGlProgram } from 'stagebus/canvas';
 import {
   PALETTE_STOPS,
   evaluateSplLutRgb,

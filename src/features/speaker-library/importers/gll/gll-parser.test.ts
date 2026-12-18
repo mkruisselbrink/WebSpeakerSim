@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { sampleDirectivityBalloon } from '../../../../domain/acoustics/directivity-balloon.js';
 import { parseGllBuffer } from '../gll-importer.js';
 import { decompressBitArray } from './gll-binary-reader.js';
-import { GllSystemType, parseGllContainer } from './gll-container-parser.js';
+import { parseGllContainer } from './gll-container-parser.js';
+import { GllSystemType } from './gll-container-types.js';
 import {
   GllSymmetryType,
   gllMeridianCount,

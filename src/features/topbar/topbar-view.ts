@@ -40,13 +40,16 @@ export interface TopbarRenderCallbacks {
   readonly popoverRoot?: PopoverParentRootLike;
   readonly onSelectPreset: (presetId: string) => void;
   readonly onOpenProjectsModal: () => void;
+  readonly onPrefetchProjects?: () => void;
   readonly onSaveSnapshot?: () => void;
   readonly onSaveProjectFile?: () => void;
   readonly onExportProjectJson: () => void;
   readonly onTriggerImportProjectJson: () => void;
   readonly onOpenSpeakerLibrary: () => void;
+  readonly onPrefetchSpeakerLibrary?: () => void;
   readonly onSetLayoutMode: (mode: ViewportLayoutMode) => void;
   readonly onToggleChartDrawer: () => void;
+  readonly onPrefetchCharts?: () => void;
   readonly onOpenHelp: () => void;
 }
 
@@ -127,6 +130,7 @@ export function renderTopbar(
             popoverRoot: cb.popoverRoot,
             onSelectPreset: cb.onSelectPreset,
             onOpenProjectsModal: cb.onOpenProjectsModal,
+            onPrefetchProjects: cb.onPrefetchProjects,
             onSaveSnapshot: cb.onSaveSnapshot,
             onSaveProjectFile: cb.onSaveProjectFile,
             onTriggerImportProjectJson: cb.onTriggerImportProjectJson,
@@ -294,6 +298,8 @@ export function renderTopbar(
             data-testid="btn-speaker-library"
             aria-label="Speakers"
             title="Open Loudspeaker Library, Spec Builder & .gll/.clf/.frd Importer (L)"
+            @pointerenter=${() => cb.onPrefetchSpeakerLibrary?.()}
+            @focusin=${() => cb.onPrefetchSpeakerLibrary?.()}
             @click=${cb.onOpenSpeakerLibrary}
           >
             ${renderSpeakerCabinetIconSvg()}
@@ -336,6 +342,8 @@ export function renderTopbar(
             data-testid="btn-toggle-charts"
             aria-pressed=${String(chartDrawerExpanded)}
             title="Toggle Frequency Response & Histogram Drawer"
+            @pointerenter=${() => cb.onPrefetchCharts?.()}
+            @focusin=${() => cb.onPrefetchCharts?.()}
             @click=${cb.onToggleChartDrawer}
           >
             Charts

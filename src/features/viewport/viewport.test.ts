@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { getDemoPresetById } from '../../presets/demo-presets.js';
+import { createClubCardioidPaScene } from '../../presets/club-cardioid-pa.js';
 import {
   DEFAULT_COLORMAP_CONFIG,
   evaluateSplLutRgb,
@@ -84,7 +84,7 @@ describe('viewport coordinates, LUT, and hit-testing', () => {
     expect(std21.maxSplDb).toBeGreaterThanOrEqual(109.5);
 
     // Editing minSplDb directly without rangeMode switches store colormap to manual
-    const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
+    const store = new ProjectStore(createClubCardioidPaScene());
     expect(store.colormap.rangeMode).toBe('auto-21');
     store.setColormap({ minSplDb: 90, maxSplDb: 108 });
     expect(store.colormap.rangeMode).toBe('manual');
@@ -93,7 +93,7 @@ describe('viewport coordinates, LUT, and hit-testing', () => {
   });
 
   it('hit-tests aim handles, point sources, sub arrays, and virtual mics accurately', () => {
-    const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
+    const store = new ProjectStore(createClubCardioidPaScene());
     const cam = fitCameraToWorldBox(-5, 20, -7, 7, 800, 500);
     const ps = store.scene.pointSources[0];
 
@@ -124,7 +124,7 @@ describe('viewport coordinates, LUT, and hit-testing', () => {
     expect(formatMirroredSourceLabel('Proscenium Left')).toBe('Proscenium Right');
     expect(formatMirroredSourceLabel('Delay Tower')).toBe('Delay Tower (Mirror)');
 
-    const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
+    const store = new ProjectStore(createClubCardioidPaScene());
     store.setSliceYM(6.5);
     store.setVenueBounds({ xMin: -6, xMax: 34, yMin: -12, yMax: 4, zMax: 9.5 });
     expect(store.scene.planBounds).toEqual({ xMin: -6, xMax: 34, yMin: -12, yMax: 4 });
