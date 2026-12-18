@@ -10,12 +10,13 @@
 import { StoreSubscriptionController, type WcoSafeInsets } from 'stagebus/ui/controllers';
 import { toggleAnchoredPopover } from 'stagebus/ui/popover';
 import { sbusControlsCss, sbusPanelsCss, sbusTokensCss, sbusTopbarCss } from 'stagebus/ui/styles';
-import { LitElement, css, nothing, type PropertyValues } from 'lit';
+import { LitElement, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { SimulationSnapshot } from '../../sim/sim-controller.js';
 import type { ProjectStore } from '../../state/project-store.js';
 import type { ViewportLayoutMode } from '../../state/url-state.js';
 import { renderTopbar, type WssTopbarEventMap } from './topbar-view.js';
+import { wssTopbarStyles } from './wss-topbar.css.js';
 
 /**
  * Top application toolbar custom element with responsive controls and anchored popovers.
@@ -36,178 +37,7 @@ import { renderTopbar, type WssTopbarEventMap } from './topbar-view.js';
  */
 @customElement('wss-topbar')
 export class WssTopbar extends LitElement {
-  static styles = [
-    sbusTokensCss,
-    sbusControlsCss,
-    sbusPanelsCss,
-    sbusTopbarCss,
-    css`
-      :host {
-        display: block;
-        width: 100%;
-        min-width: 0;
-        flex-shrink: 0;
-      }
-
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-      }
-
-      .wss-scene-pill {
-        flex: 0 1 auto;
-        min-inline-size: 76px;
-        max-inline-size: 192px;
-        overflow: hidden;
-      }
-
-      .wss-edited-badge {
-        font-size: 9.5px;
-        font-weight: 600;
-        color: var(--_sbus-warning, #fbbf24);
-        background: rgba(245, 158, 11, 0.14);
-        border: 1px solid rgba(245, 158, 11, 0.35);
-        border-radius: 3px;
-        padding: 0 4px;
-        line-height: 1.4;
-        flex-shrink: 0;
-      }
-
-      .wss-band-select {
-        flex: 0 1 auto;
-        min-inline-size: 84px;
-        inline-size: 156px;
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-        padding-inline-end: 24px;
-      }
-
-      .wss-bounce-btn {
-        inline-size: 62px;
-      }
-
-      .wss-heatmap-btn {
-        inline-size: 102px;
-      }
-
-      .wss-popover-section-label {
-        font-size: 10px;
-        font-weight: 600;
-        letter-spacing: 0.03em;
-        color: var(--_sbus-text-muted, #94a3b8);
-        margin-top: 2px;
-      }
-
-      .wss-lcd-unit-preserve {
-        text-transform: none;
-      }
-
-      .sbus-lcd-v.warn {
-        color: var(--_sbus-danger-text, #f87171);
-      }
-
-      .wss-palette-swatch {
-        inline-size: 11px;
-        block-size: 11px;
-        border-radius: 2.5px;
-        border: 1px solid rgba(255, 255, 255, 0.22);
-        flex-shrink: 0;
-      }
-
-      .wss-popover-footer {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding-top: 6px;
-        border-top: 1px solid var(--_sbus-border-subtle, #1e293b);
-      }
-
-      .wss-sim-time {
-        font-family: var(--_sbus-font-mono, monospace);
-        font-variant-numeric: tabular-nums;
-        font-size: 10.5px;
-        color: var(--_sbus-text-muted, #94a3b8);
-      }
-
-      .wss-session-line {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 6px;
-      }
-
-      .wss-offline-pill {
-        font-family: var(--_sbus-font-sans, system-ui, sans-serif);
-        font-size: 9.5px;
-        font-weight: 600;
-        color: var(--_sbus-warning, #fbbf24);
-        background: rgba(245, 158, 11, 0.14);
-        border: 1px solid rgba(245, 158, 11, 0.38);
-        border-radius: 3px;
-        padding: 0 5px;
-        line-height: 1.45;
-        white-space: nowrap;
-        flex-shrink: 0;
-      }
-
-      .sbus-tb-pill.sbus-tb-primary {
-        background: rgba(208, 140, 84, 0.22);
-        border-color: var(--_sbus-accent-bright, #d08c54);
-        color: var(--_sbus-text-on-accent, #f2d3b6);
-      }
-
-      @media (hover: hover) {
-        .sbus-tb-pill.sbus-tb-primary:hover:not(:disabled) {
-          background: rgba(208, 140, 84, 0.34);
-        }
-      }
-
-      @container topbar (max-width: 1379px) {
-        .wss-scene-pill {
-          max-inline-size: 144px;
-        }
-        .wss-band-select {
-          inline-size: 138px;
-        }
-      }
-
-      @container topbar (max-width: 1219px) {
-        .wss-scene-pill {
-          max-inline-size: 136px;
-        }
-        .wss-band-select {
-          inline-size: 128px;
-        }
-      }
-
-      @container topbar (max-width: 1019px) {
-        .wss-scene-pill {
-          max-inline-size: 118px;
-        }
-        .wss-band-select {
-          inline-size: 136px;
-        }
-        .wss-bounce-btn {
-          inline-size: 30px;
-        }
-        .wss-heatmap-btn {
-          inline-size: 40px;
-        }
-      }
-
-      @container topbar (max-width: 779px) {
-        .wss-scene-pill {
-          max-inline-size: 92px;
-        }
-        .wss-band-select {
-          inline-size: 96px;
-        }
-      }
-    `,
-  ];
+  static styles = [sbusTokensCss, sbusControlsCss, sbusPanelsCss, sbusTopbarCss, wssTopbarStyles];
 
   @property({ attribute: false }) public store!: ProjectStore;
   @property({ attribute: false }) public snapshot: SimulationSnapshot | null = null;
@@ -240,6 +70,20 @@ export class WssTopbar extends LitElement {
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has('store')) {
       this.storeSub.setSource(this.store ?? null);
+    }
+  }
+
+  protected updated(): void {
+    if (this.wcoVisible && this.wcoInsets) {
+      this.style.setProperty('--sbus-wco-left', `${this.wcoInsets.left}px`);
+      this.style.setProperty('--sbus-wco-right', `${this.wcoInsets.right}px`);
+      this.style.setProperty('--sbus-wco-top', `${this.wcoInsets.top}px`);
+      this.style.setProperty('--sbus-wco-height', `${this.wcoInsets.height}px`);
+    } else {
+      this.style.removeProperty('--sbus-wco-left');
+      this.style.removeProperty('--sbus-wco-right');
+      this.style.removeProperty('--sbus-wco-top');
+      this.style.removeProperty('--sbus-wco-height');
     }
   }
 

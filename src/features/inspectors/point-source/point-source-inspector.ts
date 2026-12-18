@@ -149,7 +149,7 @@ export function renderPointSourceInspector(
 
       <div class="sbus-form-section">
         <div class="sbus-form-section-title">3D Position & Aiming</div>
-        <div class="sbus-xyz-grid" style="margin-bottom:6px">
+        <div class="sbus-xyz-grid insp-mb-6">
           <label class="sbus-mini-field">
             <span>X Throw (m)</span>
             <input

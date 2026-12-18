@@ -24,13 +24,6 @@ export const SHORT_RANGE_LABELS: Record<ColormapRangeMode, string> = {
   manual: 'Manual',
 };
 
-/** CSS linear-gradient previews for each SPL colormap palette. */
-export const PALETTE_SWATCH_CSS: Record<ColormapPaletteId, string> = {
-  turbo: 'linear-gradient(90deg, #3b82f6 0%, #10b981 48%, #ef4444 100%)',
-  inferno: 'linear-gradient(90deg, #311068 0%, #dc2626 52%, #fde047 100%)',
-  viridis: 'linear-gradient(90deg, #440154 0%, #21918c 50%, #fde725 100%)',
-};
-
 /** Props passed to `renderHeatmapPopover`. */
 export interface HeatmapPopoverProps {
   readonly store: ProjectStore;

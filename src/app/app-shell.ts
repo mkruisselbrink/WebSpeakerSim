@@ -35,7 +35,7 @@ import {
 } from '../state/workspace-session.js';
 import { resolveInitialShellBootState, scheduleIdleTask } from './app-boot.js';
 import { renderAppModals } from './app-modals.js';
-import { appShellStyles } from './app-shell-styles.js';
+import { appShellStyles } from './app-shell.css.js';
 import { renderAppWorkspace } from './app-workspace.js';
 import {
   loadChartPanel,

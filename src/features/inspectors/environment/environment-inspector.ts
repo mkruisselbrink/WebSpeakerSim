@@ -65,7 +65,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
       <div class="sbus-form-section">
         <div class="sbus-form-section-title">
           <span>ISO 9613-1 Atmosphere</span>
-          <span style="text-transform:none">c = ${speedOfSound.toFixed(1)} m/s</span>
+          <span class="insp-unit-normal">c = ${speedOfSound.toFixed(1)} m/s</span>
         </div>
         <div class="sbus-xyz-grid">
           <label class="sbus-mini-field">
@@ -219,7 +219,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
         ${
           cmap.rangeMode === 'manual'
             ? html`
-                <div class="sbus-xy-grid" style="margin-top:6px">
+                <div class="sbus-xy-grid insp-mt-6">
                   <label class="sbus-mini-field">
                     <span>Manual Min (dB)</span>
                     <input
@@ -328,7 +328,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
             />
           </label>
         </div>
-        <div class="sbus-xy-grid" style="margin-top:6px">
+        <div class="sbus-xy-grid insp-mt-6">
           <label class="sbus-mini-field">
             <span>Ceiling Z Max (m)</span>
             <input

@@ -1,0 +1,201 @@
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Styles for `<wss-topbar>`.
+ */
+
+import { css } from 'lit';
+
+/** Component-scoped stylesheet for `WssTopbar`. */
+export const wssTopbarStyles = css`
+  :host {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  .wss-scene-pill {
+    flex: 0 1 auto;
+    min-inline-size: 76px;
+    max-inline-size: 192px;
+    overflow: hidden;
+  }
+
+  .wss-edited-badge {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--_sbus-warning, #fbbf24);
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 3px;
+    padding: 0 4px;
+    line-height: 1.4;
+    flex-shrink: 0;
+  }
+
+  .wss-band-select {
+    flex: 0 1 auto;
+    min-inline-size: 84px;
+    inline-size: 156px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    padding-inline-end: 24px;
+  }
+
+  .wss-bounce-btn {
+    inline-size: 62px;
+  }
+
+  .wss-heatmap-btn {
+    inline-size: 102px;
+  }
+
+  .wss-popover-section-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--_sbus-text-muted, #94a3b8);
+    margin-top: 2px;
+  }
+
+  .wss-lcd-unit-preserve {
+    text-transform: none;
+  }
+
+  .wss-lcd-mean {
+    inline-size: 8ch;
+    color: var(--_sbus-accent-bright, #38bdf8);
+  }
+
+  .wss-lcd-homog {
+    inline-size: 3.8ch;
+  }
+
+  .wss-lcd-stagerej {
+    inline-size: 8.4ch;
+  }
+
+  .sbus-lcd-v.warn {
+    color: var(--_sbus-danger-text, #f87171);
+  }
+
+  .wss-palette-swatch {
+    inline-size: 11px;
+    block-size: 11px;
+    border-radius: 2.5px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    flex-shrink: 0;
+  }
+
+  .wss-palette-swatch[data-palette='turbo'] {
+    background: linear-gradient(90deg, #3b82f6 0%, #10b981 48%, #ef4444 100%);
+  }
+
+  .wss-palette-swatch[data-palette='inferno'] {
+    background: linear-gradient(90deg, #311068 0%, #dc2626 52%, #fde047 100%);
+  }
+
+  .wss-palette-swatch[data-palette='viridis'] {
+    background: linear-gradient(90deg, #440154 0%, #21918c 50%, #fde725 100%);
+  }
+
+  .wss-popover-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--_sbus-border-subtle, #1e293b);
+  }
+
+  .wss-sim-time {
+    font-family: var(--_sbus-font-mono, monospace);
+    font-variant-numeric: tabular-nums;
+    font-size: 10.5px;
+    color: var(--_sbus-text-muted, #94a3b8);
+  }
+
+  .wss-session-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .wss-offline-pill {
+    font-family: var(--_sbus-font-sans, system-ui, sans-serif);
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--_sbus-warning, #fbbf24);
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.38);
+    border-radius: 3px;
+    padding: 0 5px;
+    line-height: 1.45;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .sbus-tb-pill.sbus-tb-primary {
+    background: rgba(208, 140, 84, 0.22);
+    border-color: var(--_sbus-accent-bright, #d08c54);
+    color: var(--_sbus-text-on-accent, #f2d3b6);
+  }
+
+  @media (hover: hover) {
+    .sbus-tb-pill.sbus-tb-primary:hover:not(:disabled) {
+      background: rgba(208, 140, 84, 0.34);
+    }
+  }
+
+  @container topbar (max-width: 1379px) {
+    .wss-scene-pill {
+      max-inline-size: 144px;
+    }
+    .wss-band-select {
+      inline-size: 138px;
+    }
+  }
+
+  @container topbar (max-width: 1219px) {
+    .wss-scene-pill {
+      max-inline-size: 136px;
+    }
+    .wss-band-select {
+      inline-size: 128px;
+    }
+  }
+
+  @container topbar (max-width: 1019px) {
+    .wss-scene-pill {
+      max-inline-size: 118px;
+    }
+    .wss-band-select {
+      inline-size: 136px;
+    }
+    .wss-bounce-btn {
+      inline-size: 30px;
+    }
+    .wss-heatmap-btn {
+      inline-size: 40px;
+    }
+  }
+
+  @container topbar (max-width: 779px) {
+    .wss-scene-pill {
+      max-inline-size: 92px;
+    }
+    .wss-band-select {
+      inline-size: 96px;
+    }
+  }
+`;

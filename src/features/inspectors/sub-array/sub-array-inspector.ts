@@ -144,7 +144,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
           )}
         </div>
 
-        <div class="sbus-xy-grid" style="margin-top:6px">
+        <div class="sbus-xy-grid insp-mt-6">
           <label class="sbus-mini-field">
             <span>Enclosures (1–24)</span>
             <input
@@ -221,7 +221,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
           }
         </div>
 
-        <div class="sbus-xyz-grid" style="margin-bottom:6px">
+        <div class="sbus-xyz-grid insp-mb-6">
           <label class="sbus-mini-field">
             <span>Origin X (m)</span>
             <input
@@ -357,9 +357,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
         </div>
         ${
           csaTopologyNote
-            ? html`<div class="sbus-insp-subtitle" style="margin-top:-2px;margin-bottom:5px">
-                ${csaTopologyNote}
-              </div>`
+            ? html`<div class="sbus-insp-subtitle insp-subtitle-csa">${csaTopologyNote}</div>`
             : nothing
         }
         <div class="cabinet-table-scroll">

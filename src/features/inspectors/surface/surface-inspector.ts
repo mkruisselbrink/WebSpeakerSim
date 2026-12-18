@@ -59,7 +59,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
 
       <div class="sbus-form-section">
         <div class="sbus-form-section-title">Plan & Section Geometry (m)</div>
-        <div class="sbus-xy-grid" style="margin-bottom:6px">
+        <div class="sbus-xy-grid insp-mb-6">
           <label class="sbus-mini-field">
             <span>X Start</span>
             <input
@@ -88,7 +88,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
           </label>
         </div>
 
-        <div class="sbus-xyz-grid" style="margin-bottom:6px">
+        <div class="sbus-xyz-grid insp-mb-6">
           <label class="sbus-mini-field">
             <span>Y Center</span>
             <input

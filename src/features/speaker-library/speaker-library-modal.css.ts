@@ -217,4 +217,25 @@ export const speakerLibraryModalStyles = css`
     background: var(--_sbus-danger-bg, rgba(239, 68, 68, 0.14));
     color: var(--_sbus-danger-text, #fca5a5);
   }
+
+  .dropzone-title {
+    font-weight: 600;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+
+  .dropzone-sub {
+    color: var(--_sbus-text-muted);
+    font-size: 11px;
+  }
+
+  .hidden-file-input {
+    display: none;
+  }
+
+  .spec-actions-row {
+    margin-top: 14px;
+    display: flex;
+    justify-content: flex-end;
+  }
 `;

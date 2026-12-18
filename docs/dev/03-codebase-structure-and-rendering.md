@@ -10,7 +10,7 @@
 | **Spatial CAD & SPL Rendering** | **`stagebus/canvas` (`DualCanvasController`) + WebGL2 + 2D Canvas** | `<wss-viewport-panel>` pairs `GlHeatmapRenderer` (SPL LUTs & isoline contours) with `canvas-cad-painter.ts` (`cad-grid-ruler.ts`, `cad-zone-painter.ts`, `cad-entity-painter.ts` with `occupiedPills` label collision avoidance).                   |
 | **Frequency / Arrival Charts**  | **`stagebus/charts` (`<wss-chart-panel>`)**                         | WebGL2 + HiDPI 2D Canvas plotter driven by `wss-chart-adapter.ts` for Magnitude, Phase, Group Delay, Impulse Arrivals, SPL Histograms, and `referenceZeroDbY`-anchored draggable DSP Group EQ handles.                                              |
 | **Persistence & Undo**          | **`stagebus/state`**                                                | `ProjectStore` extending `ReactiveUndoStore` (`txKey` drag coalescing) + 3-tier persistence (`url-state.ts`, `workspace-session.ts`, `idb-repository.ts`, `project-bundle-codec.ts`). See [`stagebus`](https://github.com/mkruisselbrink/stagebus). |
-| **Automated Testing**           | **Vitest** + **Playwright**                                         | Co-located unit tests (`src/**/*.test.ts`), `tests/integration/simulation-worker-presets.test.ts`, and Playwright E2E specs (`tests/e2e/speaker-sim.spec.ts` on port `5174`).                                                                       |
+| **Automated Testing**           | **Vitest** + **Playwright**                                         | Co-located unit tests (`src/**/*.test.ts` across `node` and `happy-dom` projects via `stagebus/vitest`), `tests/integration/simulation-worker-presets.test.ts`, and domain Playwright E2E specs (`tests/e2e/*.spec.ts` on port `5174`).             |
 
 ---
 
@@ -60,7 +60,7 @@ apps/WebSpeakerSim/
 │       └── projects/                          # <wss-projects-modal>
 └── tests/
     ├── integration/                           # simulation-worker-presets.test.ts
-    └── e2e/                                   # speaker-sim.spec.ts (Playwright, port 5174)
+    └── e2e/                                   # Domain E2E specs (venue-and-coverage, subwoofer-arrays, dsp-and-alignment, library-and-persistence)
 ```
 
 ---

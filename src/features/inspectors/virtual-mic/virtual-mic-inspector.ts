@@ -179,7 +179,7 @@ export class WssVirtualMicInspector extends LitElement {
             />
           </div>
 
-          <div class="sbus-xyz-grid" style="margin-top:6px">
+          <div class="sbus-xyz-grid insp-mt-6">
             <label class="sbus-mini-field">
               <span>X (m)</span>
               <input
@@ -238,18 +238,14 @@ export class WssVirtualMicInspector extends LitElement {
             ? html`
                 <div class="sbus-form-section" data-testid="mic-predicted-readout">
                   <div class="sbus-form-section-title">Predicted Level & Arrival</div>
-                  <div
-                    class="sbus-xyz-grid"
-                    style="font-family:var(--_sbus-font-mono);font-size:11px"
-                  >
+                  <div class="sbus-xyz-grid insp-readout-grid">
                     <div><strong>${micRes.broadbandSplADb.toFixed(1)}</strong> dBA</div>
                     <div><strong>${micRes.broadbandSplCDb.toFixed(1)}</strong> dBC</div>
                     <div><strong>${micRes.referenceDelayMs.toFixed(2)}</strong> ms</div>
                   </div>
                   <button
                     type="button"
-                    class="sbus-btn sbus-btn-xs"
-                    style="width:100%;margin-top:8px"
+                    class="sbus-btn sbus-btn-xs insp-btn-full-mt"
                     data-testid="btn-export-mic-frd"
                     title="Export predicted Magnitude + Phase curve as .frd for WebSoundMeter comparison"
                     @click=${() => {
@@ -344,16 +340,14 @@ export class WssVirtualMicInspector extends LitElement {
           ${
             rec && plan
               ? html`
-                  <div
-                    style="margin:6px 0;font-family:var(--_sbus-font-mono);font-size:10.5px;color:var(--_sbus-text-secondary)"
-                  >
+                  <div class="insp-align-summary">
                     Ref arrival: ${rec.referenceMeanArrivalMs.toFixed(2)} ms · Target raw:
                     ${rec.targetMeanArrivalMs.toFixed(2)} ms<br />
                     ${
                       rec.recommendedDeltaDelayMs >= 0
                         ? html`
                             Target Delay:
-                            <strong style="color:var(--_sbus-accent-bright)">
+                            <strong class="insp-accent">
                               ${plan.recommendedTargetDelayMs.toFixed(2)} ms
                             </strong>
                             ${
@@ -361,14 +355,12 @@ export class WssVirtualMicInspector extends LitElement {
                                 ? html` (Δ
                                   ${plan.delayAdjustmentMs >= 0 ? '+' : ''}${plan.delayAdjustmentMs.toFixed(2)}
                                   ms)`
-                                : html` <span style="color:var(--_sbus-success,#22c55e)"
-                                    >(Aligned)</span
-                                  >`
+                                : html` <span class="insp-success">(Aligned)</span>`
                             }
                           `
                         : html`
                             Delay Ref by:
-                            <strong style="color:var(--_sbus-accent-bright)">
+                            <strong class="insp-accent">
                               +${Math.abs(rec.recommendedDeltaDelayMs).toFixed(2)} ms
                             </strong>
                           `
@@ -378,8 +370,7 @@ export class WssVirtualMicInspector extends LitElement {
                   </div>
                   <button
                     type="button"
-                    class="sbus-btn ${plan.alreadyAligned ? '' : 'sbus-btn-primary'}"
-                    style="width:100%"
+                    class="sbus-btn insp-btn-full ${plan.alreadyAligned ? '' : 'sbus-btn-primary'}"
                     data-testid="btn-apply-alignment"
                     ?disabled=${plan.alreadyAligned}
                     @click=${() => this.applyAutoAlignment(preview)}

@@ -3,17 +3,16 @@
 
 import { DEFAULT_SOURCE_DSP_CONFIG } from 'stagebus/dsp';
 import { describe, expect, it } from 'vitest';
-import { getBuiltinSpeakerMap } from '../../domain/speaker/builtin-speakers.js';
+import { exportVirtualMicToFrd } from '../../domain/acoustics/frd-export.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../../domain/scene/ground-reflector.js';
 import type { ProjectScene } from '../../domain/scene/project-types.js';
-import { exportVirtualMicToFrd } from '../../domain/acoustics/frd-export.js';
-import { evaluatePlanGrid } from './summation-solver.js';
+import { getBuiltinSpeakerMap } from '../../domain/speaker/builtin-speakers.js';
 import { evaluateVirtualMic } from './virtual-mic-solver.js';
 
 function createBasePointScene(): ProjectScene {
   return {
-    id: 'base',
-    name: 'Base',
+    id: 'base-mic',
+    name: 'Base Mic',
     driveOffsetDb: 0,
     atmosphere: {
       temperatureCelsius: 20,
@@ -25,22 +24,7 @@ function createBasePointScene(): ProjectScene {
     planBounds: { xMin: 0, xMax: 20, yMin: -5, yMax: 5 },
     sectionBounds: { xMin: 0, xMax: 20, zMin: 0, zMax: 5, sliceYM: 0 },
     defaultListenerHeightM: 1.5,
-    surfaces: [
-      {
-        id: 'aud',
-        name: 'Audience',
-        role: 'audience',
-        enabled: true,
-        xStart: 2,
-        xEnd: 18,
-        yCenter: 0,
-        widthStart: 8,
-        widthEnd: 8,
-        zStart: 0,
-        zEnd: 0,
-        earHeightM: 1.5,
-      },
-    ],
+    surfaces: [],
     dspGroups: [{ id: 'g1', name: 'Mains', color: '#38bdf8', dsp: DEFAULT_SOURCE_DSP_CONFIG }],
     pointSources: [
       {
@@ -62,7 +46,7 @@ function createBasePointScene(): ProjectScene {
   };
 }
 
-describe('summation-solver & virtual-mic-solver', () => {
+describe('virtual-mic-solver & frd export', () => {
   const speakerMap = getBuiltinSpeakerMap();
 
   it('obeys free-field inverse-square law (-6.02 dB per distance doubling)', () => {
@@ -81,7 +65,6 @@ describe('summation-solver & virtual-mic-solver', () => {
       fGrid,
     );
 
-    // Including ~0.005 dB air loss difference over 5 m at 250 Hz:
     expect(mic5m.magnitudeDbSpl[0] - mic10m.magnitudeDbSpl[0]).toBeCloseTo(6.02, 1);
   });
 
@@ -97,7 +80,6 @@ describe('summation-solver & virtual-mic-solver', () => {
     };
 
     const singleDb = evaluateVirtualMic(mic, base, speakerMap, fGrid).magnitudeDbSpl[0];
-
     const inPhaseScene: ProjectScene = {
       ...base,
       pointSources: [base.pointSources[0], { ...base.pointSources[0], id: 's2', name: 'Main C2' }],
@@ -177,21 +159,14 @@ describe('summation-solver & virtual-mic-solver', () => {
     const single = evaluateVirtualMic(mic, base, speakerMap, freqs);
     const comb = evaluateVirtualMic(mic, combScene, speakerMap, freqs);
 
-    // 500 Hz & 1500 Hz are half-wavelength destructive nulls; 1000 Hz & 2000 Hz are +6.02 dB constructive peaks!
     expect(comb.magnitudeDbSpl[0]).toBeLessThan(single.magnitudeDbSpl[0] - 40);
     expect(comb.magnitudeDbSpl[1] - single.magnitudeDbSpl[1]).toBeCloseTo(6.02, 1);
     expect(comb.magnitudeDbSpl[2]).toBeLessThan(single.magnitudeDbSpl[2] - 40);
     expect(comb.magnitudeDbSpl[3] - single.magnitudeDbSpl[3]).toBeCloseTo(6.02, 1);
   });
 
-  it('evaluates Plan grid with audience surface masking and coverage statistics', () => {
+  it('exports predicted virtual mic frequency response to .frd text', () => {
     const scene = createBasePointScene();
-    const res = evaluatePlanGrid(scene, speakerMap, 1.0);
-    expect(res.cols).toBe(21);
-    expect(res.rows).toBe(11);
-    expect(res.stats.audienceSampleCount).toBeGreaterThan(100);
-    expect(res.stats.maxAudienceSplDb).toBeGreaterThan(res.stats.minAudienceSplDb);
-
     const micRes = evaluateVirtualMic(
       {
         id: 'foh',

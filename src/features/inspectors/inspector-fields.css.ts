@@ -105,4 +105,50 @@ export const inspectorFieldsCss = css`
     color: var(--_sbus-text-muted);
     font-weight: 600;
   }
+
+  .insp-mt-6 {
+    margin-top: 6px;
+  }
+
+  .insp-mb-6 {
+    margin-bottom: 6px;
+  }
+
+  .insp-subtitle-csa {
+    margin-top: -2px;
+    margin-bottom: 5px;
+  }
+
+  .insp-readout-grid {
+    font-family: var(--_sbus-font-mono);
+    font-size: 11px;
+  }
+
+  .insp-align-summary {
+    margin: 6px 0;
+    font-family: var(--_sbus-font-mono);
+    font-size: 10.5px;
+    color: var(--_sbus-text-secondary);
+  }
+
+  .insp-btn-full {
+    width: 100%;
+  }
+
+  .insp-btn-full-mt {
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  .insp-accent {
+    color: var(--_sbus-accent-bright);
+  }
+
+  .insp-success {
+    color: var(--_sbus-success, #22c55e);
+  }
+
+  .insp-unit-normal {
+    text-transform: none;
+  }
 `;

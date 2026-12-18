@@ -20,7 +20,7 @@ import type { ProjectStore } from '../../state/project-store.js';
 import type { ViewportLayoutMode } from '../../state/url-state.js';
 import type { SimulationSnapshot } from '../../sim/sim-controller.js';
 import { ANALYSIS_BAND_OPTIONS, matchBandOptionKey } from './analysis-band-options.js';
-import { PALETTE_SWATCH_CSS, SHORT_RANGE_LABELS, renderHeatmapPopover } from './heatmap-popover.js';
+import { SHORT_RANGE_LABELS, renderHeatmapPopover } from './heatmap-popover.js';
 import { renderScenePopover } from './scene-popover.js';
 import {
   renderGroundBounceIconSvg,
@@ -84,11 +84,6 @@ export function renderTopbar(props: TopbarRenderProps): TemplateResult {
   const heatmapPillLabel =
     cmap.isolineStepDb > 0 ? `${rangeShort} · ${cmap.isolineStepDb}dB` : rangeShort;
 
-  const wcoStyle =
-    props.wcoVisible && props.wcoInsets
-      ? `--sbus-wco-left:${props.wcoInsets.left}px;--sbus-wco-right:${props.wcoInsets.right}px;--sbus-wco-top:${props.wcoInsets.top}px;--sbus-wco-height:${props.wcoInsets.height}px`
-      : '';
-
   return html`
     <header
       class="sbus-topbar"
@@ -97,7 +92,6 @@ export function renderTopbar(props: TopbarRenderProps): TemplateResult {
       data-testid="app-topbar"
       data-doc-region="topbar"
       data-wco-visible=${String(Boolean(props.wcoVisible))}
-      style=${wcoStyle || nothing}
     >
       <div class="sbus-topbar-track">
         <!-- Zone 1: Brand + Scene/Project Menu + Undo/Redo -->
@@ -232,7 +226,7 @@ export function renderTopbar(props: TopbarRenderProps): TemplateResult {
             >
               <span
                 class="wss-palette-swatch"
-                style="background:${PALETTE_SWATCH_CSS[cmap.palette]}"
+                data-palette=${cmap.palette}
                 aria-hidden="true"
               ></span>
               <span class="sbus-hide-below-medium">${heatmapPillLabel}</span>
@@ -254,10 +248,7 @@ export function renderTopbar(props: TopbarRenderProps): TemplateResult {
           >
             <span class="sbus-lcd-kv">
               <span class="sbus-lcd-k">Mean</span>
-              <span
-                class="sbus-lcd-v"
-                style="inline-size:8.0ch;color:var(--_sbus-accent-bright, #38bdf8)"
-              >
+              <span class="sbus-lcd-v wss-lcd-mean">
                 ${hasStats && stats ? `${stats.meanAudienceSplDb.toFixed(1)} dB` : '—'}
               </span>
             </span>
@@ -265,10 +256,9 @@ export function renderTopbar(props: TopbarRenderProps): TemplateResult {
             <span class="sbus-lcd-kv sbus-hide-below-narrow">
               <span class="sbus-lcd-k wss-lcd-unit-preserve">±3 dB</span>
               <span
-                class="sbus-lcd-v ${
+                class="sbus-lcd-v wss-lcd-homog ${
                   hasStats && stats && stats.homogeneityPlusMinus3DbPercent >= 75 ? 'good' : ''
                 }"
-                style="inline-size:3.8ch"
               >
                 ${hasStats && stats ? `${stats.homogeneityPlusMinus3DbPercent.toFixed(0)}%` : '—'}
               </span>
@@ -277,7 +267,7 @@ export function renderTopbar(props: TopbarRenderProps): TemplateResult {
             <span class="sbus-lcd-kv sbus-hide-below-full">
               <span class="sbus-lcd-k">Stage Rej</span>
               <span
-                class="sbus-lcd-v ${
+                class="sbus-lcd-v wss-lcd-stagerej ${
                   hasStats && stats && stats.audienceToStageRejectionDb !== null
                     ? stats.audienceToStageRejectionDb < 0
                       ? 'warn'
@@ -286,7 +276,6 @@ export function renderTopbar(props: TopbarRenderProps): TemplateResult {
                         : ''
                     : ''
                 }"
-                style="inline-size:8.4ch"
               >
                 ${
                   hasStats && stats && stats.audienceToStageRejectionDb !== null

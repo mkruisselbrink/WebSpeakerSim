@@ -52,10 +52,8 @@ export function renderImportTab(params: {
         }
       }}
     >
-      <div style="font-weight:600;font-size:13px;margin-bottom:4px">
-        Drop loudspeaker files here or click to browse
-      </div>
-      <div style="color:var(--_sbus-text-muted);font-size:11px">
+      <div class="dropzone-title">Drop loudspeaker files here or click to browse</div>
+      <div class="dropzone-sub">
         Supports binary <code>.gll</code> (e.g. manufacturer GLL files), polar text
         <code>.clf</code>, measured curves <code>.frd</code> / <code>.csv</code>, and
         <code>.json</code> speaker definitions.
@@ -68,7 +66,7 @@ export function renderImportTab(params: {
         type="file"
         multiple
         accept=".gll,.clf,.tab,.frd,.csv,.txt,.json"
-        style="display:none"
+        class="hidden-file-input"
         @click=${(ev: Event) => ev.stopPropagation()}
         @change=${(ev: Event) => {
           const input = ev.target as HTMLInputElement;

@@ -168,7 +168,7 @@ export function renderSpecBuilderTab(params: {
       </div>
     </div>
 
-    <div style="margin-top:14px;display:flex;justify-content:flex-end">
+    <div class="spec-actions-row">
       <button
         type="button"
         class="sbus-btn sbus-btn-primary"

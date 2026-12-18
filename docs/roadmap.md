@@ -6,7 +6,7 @@ This document tracks planned acoustic solver extensions, array-design tools, and
 
 ## 1. Flown Line Arrays & Splay-Angle Designer
 
-`WebSpeakerSim`'s 6-DOF 3D rigid-body radiator model (`src/physics/transform3d.ts`) is already structured so multi-element flown arrays can plug into the same complex summation solver as point sources and subwoofer arrays:
+`WebSpeakerSim`'s 6-DOF 3D rigid-body radiator model (`src/domain/acoustics/transform3d.ts`) is already structured so multi-element flown arrays can plug into the same complex summation solver as point sources and subwoofer arrays:
 
 - **Flown Array Entity & Rigging Geometry:**
   - Add a first-class `LineArray` entity supporting bumper trim height `(x, y, z)`, bumper tilt, cabinet count (`2`–`24` boxes), per-box inter-cabinet splay angles, mechanical pin-stop constraints, and symmetric L/R mirroring.
@@ -15,7 +15,7 @@ This document tracks planned acoustic solver extensions, array-design tools, and
   - Compute target splay angles from the selected audience zone profile (orchestra + raked seating + balcony) to equalize front-to-back SPL coverage.
   - Support per-box or per-zone DSP shading (level trim, delay, HF air-loss compensation, and FIR/all-pass contour filters).
 - **Multi-Element `.GLL` Array Support:**
-  - Extend the `.gll` binary importer (`src/library/importers/gll/`) to parse line-array configurations, rigging frame offsets, and manufacturer splay-angle presets.
+  - Extend the `.gll` binary importer (`src/features/speaker-library/importers/gll/`) to parse line-array configurations, rigging frame offsets, and manufacturer splay-angle presets.
 
 ---
 

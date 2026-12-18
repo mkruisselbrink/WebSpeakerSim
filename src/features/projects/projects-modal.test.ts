@@ -1,0 +1,60 @@
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: MIT
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_COLORMAP_CONFIG } from '../../domain/acoustics/colormap.js';
+import { createEmptyProjectScene } from '../../domain/scene/default-scene.js';
+import './projects-modal.js';
+import type { WssProjectsModal } from './projects-modal.js';
+
+describe('<wss-projects-modal> (happy-dom)', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('invokes save, load, two-step delete, and reset-autosave callbacks', async () => {
+    const onSaveCurrent = vi.fn();
+    const onLoadProject = vi.fn();
+    const onDeleteProject = vi.fn();
+    const onResetAutosave = vi.fn();
+
+    const modal = document.createElement('wss-projects-modal') as WssProjectsModal;
+    modal.open = true;
+    modal.sceneName = 'Arena Main';
+    modal.savedProjects = [
+      {
+        id: 'proj-1',
+        name: 'Saved Arena',
+        updatedAtIso: '2026-12-01T12:00:00.000Z',
+        scene: createEmptyProjectScene(),
+        colormap: DEFAULT_COLORMAP_CONFIG,
+      },
+    ];
+    modal.onSaveCurrent = onSaveCurrent;
+    modal.onLoadProject = onLoadProject;
+    modal.onDeleteProject = onDeleteProject;
+    modal.onResetAutosave = onResetAutosave;
+
+    document.body.appendChild(modal);
+    await modal.updateComplete;
+
+    const root = modal.renderRoot;
+    (root.querySelector('[data-testid="btn-save-project-db"]') as HTMLButtonElement).click();
+    expect(onSaveCurrent).toHaveBeenCalledWith('Arena Main');
+
+    const loadBtn = root.querySelector('[data-testid="btn-load-proj-proj-1"]') as HTMLButtonElement;
+    loadBtn.click();
+    expect(onLoadProject).toHaveBeenCalledTimes(1);
+
+    const delBtn = Array.from(root.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Delete',
+    ) as HTMLButtonElement;
+    delBtn.click();
+    await modal.updateComplete;
+    const confirmDelBtn = Array.from(root.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Confirm',
+    ) as HTMLButtonElement;
+    confirmDelBtn.click();
+    expect(onDeleteProject).toHaveBeenCalledWith('proj-1');
+  });
+});
