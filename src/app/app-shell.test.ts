@@ -24,6 +24,12 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
     await app.updateComplete;
     expect(app.store.scene.id).toBe('club-cardioid-pa');
     expect(app.simController).not.toBeNull();
+
+    // Explicit ?preset=club-cardioid-pa query param also resolves synchronously
+    document.body.removeChild(app);
+    window.history.replaceState(null, '', '?preset=club-cardioid-pa');
+    const urlApp = document.createElement('web-speaker-sim-app') as WebSpeakerSimApp;
+    expect(urlApp.store.scene.id).toBe('club-cardioid-pa');
   });
 
   it('mounts with lazy modals unmounted until opened and spawns a fresh SimulationController on reconnect', async () => {
@@ -190,5 +196,202 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
     const topbar = app.renderRoot.querySelector('wss-topbar');
     const helpBtn = topbar?.shadowRoot?.querySelector('[data-testid="btn-help"]');
     expect(helpBtn?.getAttribute('data-update-ready')).toBe('true');
+  });
+
+  it('shows inspector-dsp-group-loading while dsp-group chunk is pending and handles projects/help modal rejections', async () => {
+    let resolveDspPending!: () => void;
+    let rejectDspPending!: (err: Error) => void;
+    let failDsp = true;
+    let failProjects = true;
+    let failHelp = true;
+
+    const dspLoader = vi.fn(
+      () =>
+        new Promise<unknown>((resolve, reject) => {
+          resolveDspPending = () => {
+            void import('../features/inspectors/dsp-group/dsp-group-inspector.js').then(resolve);
+          };
+          rejectDspPending = reject;
+        }),
+    );
+    const projectsLoader = vi.fn(async () => {
+      if (failProjects) throw new Error('projects chunk missing');
+      return import('../features/projects/projects-modal.js');
+    });
+    const helpLoader = vi.fn(async () => {
+      if (failHelp) throw new Error('help chunk missing');
+      return import('stagebus/define/sbus-help-modal');
+    });
+
+    setLazyFeatureLoadersForTests(
+      {
+        'dsp-group': dspLoader,
+        'projects-modal': projectsLoader,
+        'help-modal': helpLoader,
+      },
+      { maxRetries: 0, baseDelayMs: 0 },
+    );
+
+    const app = document.createElement('web-speaker-sim-app') as WebSpeakerSimApp;
+    document.body.appendChild(app);
+    await app.updateComplete;
+
+    // Pending DSP group load renders distinct loading placeholder (not inspector-dsp-group)
+    app.store.view.setSelection({ kind: 'dsp-group', id: app.store.scene.dspGroups[0].id });
+    await app.updateComplete;
+    expect(
+      app.renderRoot.querySelector('[data-testid="inspector-dsp-group-loading"]'),
+    ).not.toBeNull();
+    expect(app.renderRoot.querySelector('[data-testid="inspector-dsp-group"]')).toBeNull();
+
+    // Rejecting DSP group load renders error fallback, retry restores loading then loaded
+    if (failDsp) {
+      rejectDspPending(new Error('dsp offline'));
+    }
+    await vi.waitFor(async () => {
+      await app.updateComplete;
+      expect(
+        app.renderRoot.querySelector('[data-testid="inspector-dsp-group-error"]'),
+      ).not.toBeNull();
+    });
+
+    failDsp = false;
+    app.renderRoot
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="inspector-dsp-group-error"] [data-testid="lazy-retry-btn"]',
+      )
+      ?.click();
+    await app.updateComplete;
+    expect(
+      app.renderRoot.querySelector('[data-testid="inspector-dsp-group-loading"]'),
+    ).not.toBeNull();
+    resolveDspPending();
+    await vi.waitFor(async () => {
+      await app.updateComplete;
+      expect(app.renderRoot.querySelector('wss-dsp-group-inspector')).not.toBeNull();
+    });
+
+    // Rejecting projects modal + retry
+    const topbar = app.renderRoot.querySelector('wss-topbar');
+    topbar?.dispatchEvent(new CustomEvent('open-projects', { bubbles: true, composed: true }));
+    await vi.waitFor(async () => {
+      await app.updateComplete;
+      expect(app.renderRoot.querySelector('[data-testid="projects-modal-error"]')).not.toBeNull();
+    });
+    failProjects = false;
+    app.renderRoot
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="projects-modal-error"] [data-testid="lazy-retry-btn"]',
+      )
+      ?.click();
+    await vi.waitFor(async () => {
+      await app.updateComplete;
+      expect(app.renderRoot.querySelector('wss-projects-modal')).not.toBeNull();
+    });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await app.updateComplete;
+
+    // Rejecting help modal + retry
+    topbar?.dispatchEvent(new CustomEvent('open-help', { bubbles: true, composed: true }));
+    await vi.waitFor(async () => {
+      await app.updateComplete;
+      expect(app.renderRoot.querySelector('[data-testid="help-modal-error"]')).not.toBeNull();
+    });
+    failHelp = false;
+    app.renderRoot
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="help-modal-error"] [data-testid="lazy-retry-btn"]',
+      )
+      ?.click();
+    await vi.waitFor(async () => {
+      await app.updateComplete;
+      expect(app.renderRoot.querySelector('sbus-help-modal')).not.toBeNull();
+    });
+  });
+
+  it('preserves virtual-mic alignment state across entity switches and reverts alignment in a single undo step', async () => {
+    const app = document.createElement('web-speaker-sim-app') as WebSpeakerSimApp;
+    document.body.appendChild(app);
+    await app.updateComplete;
+
+    app.store.view.setSelection({ kind: 'virtual-mic', id: app.store.scene.virtualMics[0].id });
+    await app.updateComplete;
+    const micInsp1 = app.renderRoot.querySelector('wss-virtual-mic-inspector') as HTMLElement & {
+      updateComplete: Promise<boolean>;
+    };
+    await micInsp1.updateComplete;
+
+    const refSel = micInsp1.shadowRoot?.querySelector(
+      '[data-testid="align-ref-select"]',
+    ) as HTMLSelectElement;
+    const tgtSel = micInsp1.shadowRoot?.querySelector(
+      '[data-testid="align-target-select"]',
+    ) as HTMLSelectElement;
+    const freqInput = micInsp1.shadowRoot?.querySelector('#align-freq-hz') as HTMLInputElement;
+
+    refSel.value = 'grp-subs';
+    refSel.dispatchEvent(new Event('change'));
+    tgtSel.value = 'grp-mains';
+    tgtSel.dispatchEvent(new Event('change'));
+    freqInput.value = '100';
+    freqInput.dispatchEvent(new Event('input'));
+    await micInsp1.updateComplete;
+    expect(app.store.view.alignmentUi).toEqual({
+      refGroupId: 'grp-subs',
+      targetGroupId: 'grp-mains',
+      freqHz: 100,
+    });
+
+    // Cycle through other entity types before returning to virtual-mic
+    app.store.view.setSelection({ kind: 'point-source', id: app.store.scene.pointSources[0].id });
+    await app.updateComplete;
+    app.store.view.setSelection({ kind: 'sub-array', id: app.store.scene.subArrays[0].id });
+    await app.updateComplete;
+    app.store.view.setSelection({ kind: 'surface', id: app.store.scene.surfaces[0].id });
+    await app.updateComplete;
+    app.store.view.setSelection({ kind: 'environment' });
+    await app.updateComplete;
+    expect(app.renderRoot.querySelector('wss-virtual-mic-inspector')).toBeNull();
+
+    app.store.view.setSelection({ kind: 'virtual-mic', id: app.store.scene.virtualMics[0].id });
+    await app.updateComplete;
+    const micInsp2 = app.renderRoot.querySelector('wss-virtual-mic-inspector') as HTMLElement & {
+      updateComplete: Promise<boolean>;
+    };
+    await micInsp2.updateComplete;
+
+    expect(app.store.view.alignmentUi).toEqual({
+      refGroupId: 'grp-subs',
+      targetGroupId: 'grp-mains',
+      freqHz: 100,
+    });
+    const refSel2 = micInsp2.shadowRoot?.querySelector(
+      '[data-testid="align-ref-select"]',
+    ) as HTMLSelectElement;
+    expect(refSel2.value).toBe('grp-subs');
+    expect(
+      (
+        micInsp2.shadowRoot?.querySelector(
+          '[data-testid="align-target-select"]',
+        ) as HTMLSelectElement
+      ).value,
+    ).toBe('grp-mains');
+    expect((micInsp2.shadowRoot?.querySelector('#align-freq-hz') as HTMLInputElement).value).toBe(
+      '100',
+    );
+
+    // Apply alignment and verify single-step undo reverts both ref and target group delays
+    const preDelays = app.store.scene.dspGroups.map((g) => g.dsp.delayMs);
+    const applyBtn = micInsp2.shadowRoot?.querySelector(
+      '[data-testid="btn-apply-alignment"]',
+    ) as HTMLButtonElement;
+    expect(applyBtn.disabled).toBe(false);
+    applyBtn.click();
+    await app.updateComplete;
+
+    expect(app.store.scene.dspGroups.map((g) => g.dsp.delayMs)).not.toEqual(preDelays);
+    expect(app.store.undo()).toBe(true);
+    expect(app.store.scene.dspGroups.map((g) => g.dsp.delayMs)).toEqual(preDelays);
+    expect(app.store.canUndo).toBe(false);
   });
 });

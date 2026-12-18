@@ -73,6 +73,21 @@ export class WssVirtualMicInspector extends LitElement {
     }
   }
 
+  protected updated(): void {
+    if (!this.store || !this.mic) return;
+    const { refGroupId, targetGroupId } = this.getAlignmentPreview();
+    this.syncSelectValue('#align-ref-select', refGroupId);
+    this.syncSelectValue('#align-target-select', targetGroupId);
+  }
+
+  private syncSelectValue(selector: string, value: string): void {
+    const sel = this.renderRoot.querySelector(selector) as HTMLSelectElement | null;
+    if (!sel || sel.value === value) return;
+    if (Array.from(sel.options).some((opt) => opt.value === value)) {
+      sel.value = value;
+    }
+  }
+
   private emitNotify(message: string, variant: SbusToastVariant = 'success'): void {
     this.dispatchEvent(
       new CustomEvent('wss-notify', {

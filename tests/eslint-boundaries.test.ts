@@ -139,4 +139,32 @@ describe('ESLint architectural boundary probes', () => {
     );
     expect(validTypeErrors).toEqual([]);
   });
+
+  it('rejects sim/worker importing sim/*.ts, depth-3 cross-feature imports, runtime sim-controller in features, and cross-layer re-exports', async () => {
+    const workerToSimErrors = await lintSnippet(
+      'src/sim/worker/probe-up.ts',
+      `import { SimulationController } from '../sim-controller.js';\nexport const C = SimulationController;`,
+    );
+    expect(workerToSimErrors.some((e) => e.startsWith('sbus/import-boundaries:'))).toBe(true);
+
+    const depth3FeatureErrors = await lintSnippet(
+      'src/features/inspectors/virtual-mic/probe-deep.ts',
+      `import { renderSceneSidebar } from '../../sidebar/scene-sidebar.js';\nexport const fn = renderSceneSidebar;`,
+    );
+    expect(depth3FeatureErrors.some((e) => e.startsWith('sbus/import-boundaries:'))).toBe(true);
+
+    const runtimeSimInFeatureErrors = await lintSnippet(
+      'src/features/charts/probe-runtime-sim.ts',
+      `import { SimulationController } from '../../sim/sim-controller.js';\nexport const C = SimulationController;`,
+    );
+    expect(runtimeSimInFeatureErrors.some((e) => e.startsWith('sbus/import-boundaries:'))).toBe(
+      true,
+    );
+
+    const reexportErrors = await lintSnippet(
+      'src/persistence/probe-reexport.ts',
+      `export { renderSceneSidebar } from '../features/sidebar/scene-sidebar.js';`,
+    );
+    expect(reexportErrors.some((e) => e.startsWith('sbus/import-boundaries:'))).toBe(true);
+  });
 });

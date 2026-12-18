@@ -58,5 +58,16 @@ describe('<wss-projects-modal> (happy-dom)', () => {
     ) as HTMLButtonElement;
     confirmDelBtn.click();
     expect(onDeleteProject).toHaveBeenCalledWith({ projectId: 'proj-1' });
+
+    const resetBtn = Array.from(root.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Reset to Default Scene',
+    ) as HTMLButtonElement;
+    resetBtn.click();
+    await modal.updateComplete;
+    const confirmResetBtn = Array.from(root.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Confirm Reset',
+    ) as HTMLButtonElement;
+    confirmResetBtn.click();
+    expect(onResetAutosave).toHaveBeenCalledTimes(1);
   });
 });
