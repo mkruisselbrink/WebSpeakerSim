@@ -61,4 +61,9 @@ export class SimulationRunner implements ReactiveController {
       this.host.requestUpdate();
     });
   }
+
+  /** Retries simulation initialization/evaluation after a worker or fallback load failure. */
+  public retry(): void {
+    this.simController?.retry();
+  }
 }

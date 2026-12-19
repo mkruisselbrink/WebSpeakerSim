@@ -13,8 +13,10 @@ import 'stagebus/define/sbus-toast';
 import { observeServiceWorkerUpdate, observeWindowControlsOverlay } from 'stagebus/pwa/client';
 import {
   LazyElementController,
+  PRELOAD_OFFLINE_MESSAGE,
   ShellWindowController,
   ToastController,
+  type LazyFallbackRenderOptions,
   type SbusToastVariant,
 } from 'stagebus/ui/controllers';
 import { LitElement, html, nothing } from 'lit';
@@ -27,6 +29,7 @@ import '../features/topbar/wss-topbar.js';
 import type { WssTopbar } from '../features/topbar/wss-topbar.js';
 import '../features/viewport/viewport-panel.js';
 import type { SavedProjectRecord } from '../persistence/idb-repository.js';
+import { DEFAULT_PRESET_ID } from '../presets/preset-index.js';
 import {
   WSS_GITHUB_REPO_URL,
   WSS_HELP_ATTRIBUTION,
@@ -43,6 +46,7 @@ import { handleAppShortcutKeyDown } from './app-shortcuts.js';
 import { appShellStyles } from './app-shell.css.js';
 import {
   WSS_LAZY_LOADERS,
+  WSS_LAZY_TAGS,
   getLazyFeatureRetryOptions,
   type WssLazyFeatureKey,
 } from './lazy-features.js';
@@ -70,6 +74,7 @@ export class WebSpeakerSimApp extends LitElement {
   private cancelChartPrefetch: (() => void) | null = null;
   private readonly lazy = new LazyElementController<WssLazyFeatureKey>(this, {
     loaders: WSS_LAZY_LOADERS,
+    tags: WSS_LAZY_TAGS,
     retry: getLazyFeatureRetryOptions(),
   });
 
@@ -215,11 +220,24 @@ export class WebSpeakerSimApp extends LitElement {
     await this.presetBoot.selectPreset(presetId);
   }
 
+  private buildFallbackOptions(key: WssLazyFeatureKey, testId: string): LazyFallbackRenderOptions {
+    const message = this.shellWindow.preloadErrorOffline
+      ? PRELOAD_OFFLINE_MESSAGE
+      : key === 'help-modal' && this.shellWindow.swUpdateReady
+        ? 'New version available — Apply update & reload.'
+        : undefined;
+    return {
+      testId,
+      ...(message !== undefined ? { message } : {}),
+      onReload: () => this.shellWindow.applyServiceWorkerUpdate(),
+    };
+  }
+
   private renderLazyModalFallback(key: WssLazyFeatureKey, testId: string, onClose: () => void) {
     return html`
       <div class="lazy-modal-fallback-backdrop">
         <div class="lazy-modal-fallback-card">
-          ${this.lazy.renderFallback(key, { testId })}
+          ${this.lazy.renderFallback(key, this.buildFallbackOptions(key, testId))}
           <div class="lazy-modal-fallback-actions">
             <button type="button" class="sbus-btn" @click=${onClose}>Close</button>
           </div>
@@ -244,7 +262,7 @@ export class WebSpeakerSimApp extends LitElement {
         .isSceneModified=${sync.isSceneModified}
         .activeFileName=${this.fileController.activeFileHandle?.name ?? ''}
         .hasUnsavedFileChanges=${this.fileController.hasUnsavedFileChanges}
-        .isOffline=${sync.isOffline}
+        .isOffline=${this.shellWindow.isOffline || sync.isOffline}
         @select-preset=${(ev: CustomEvent<{ readonly presetId: string }>) =>
           void this.handleSelectPreset(ev.detail.presetId)}
         @open-projects=${() => this.openProjectsModal()}
@@ -292,6 +310,25 @@ export class WebSpeakerSimApp extends LitElement {
         ) => this.toast.show(ev.detail.message, ev.detail.variant)}
       >
         <div class="center-column">
+          ${
+            snap?.error && !this.presetBoot.isBootingInitialPreset
+              ? html`
+                  <div class="sim-error-banner" role="alert" data-testid="sim-error-banner">
+                    <span class="sim-error-message">
+                      Acoustic simulation engine unavailable: ${snap.error}
+                    </span>
+                    <button
+                      type="button"
+                      class="sbus-btn sbus-btn-primary"
+                      data-testid="sim-retry-btn"
+                      @click=${() => this.simRunner.retry()}
+                    >
+                      Retry
+                    </button>
+                  </div>
+                `
+              : nothing
+          }
           <div
             class="viewports-grid"
             data-layout=${sync.layoutMode}
@@ -302,30 +339,45 @@ export class WebSpeakerSimApp extends LitElement {
             }}
           >
             ${
-              sync.layoutMode !== 'section'
+              this.presetBoot.isBootingInitialPreset
                 ? html`
-                    <wss-viewport-panel
-                      data-testid="viewport-plan"
-                      data-doc-region="viewport-plan"
-                      mode="plan"
-                      .store=${this.store}
-                      .snapshot=${snap}
-                    ></wss-viewport-panel>
+                    <div
+                      class="preset-boot-loading"
+                      data-testid="preset-boot-loading"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      Loading venue preset…
+                    </div>
                   `
-                : ''
-            }
-            ${
-              sync.layoutMode !== 'plan'
-                ? html`
-                    <wss-viewport-panel
-                      data-testid="viewport-section"
-                      data-doc-region="viewport-section"
-                      mode="section"
-                      .store=${this.store}
-                      .snapshot=${snap}
-                    ></wss-viewport-panel>
+                : html`
+                    ${
+                      sync.layoutMode !== 'section'
+                        ? html`
+                            <wss-viewport-panel
+                              data-testid="viewport-plan"
+                              data-doc-region="viewport-plan"
+                              mode="plan"
+                              .store=${this.store}
+                              .snapshot=${snap}
+                            ></wss-viewport-panel>
+                          `
+                        : ''
+                    }
+                    ${
+                      sync.layoutMode !== 'plan'
+                        ? html`
+                            <wss-viewport-panel
+                              data-testid="viewport-section"
+                              data-doc-region="viewport-section"
+                              mode="section"
+                              .store=${this.store}
+                              .snapshot=${snap}
+                            ></wss-viewport-panel>
+                          `
+                        : ''
+                    }
                   `
-                : ''
             }
           </div>
 
@@ -346,7 +398,10 @@ export class WebSpeakerSimApp extends LitElement {
                             ></wss-chart-panel>
                           `
                         : this.lazy.hasError('chart-panel')
-                          ? this.lazy.renderFallback('chart-panel', { testId: 'chart-panel-error' })
+                          ? this.lazy.renderFallback(
+                              'chart-panel',
+                              this.buildFallbackOptions('chart-panel', 'chart-panel-error'),
+                            )
                           : nothing
                     }
                   </div>
@@ -361,7 +416,10 @@ export class WebSpeakerSimApp extends LitElement {
             ${renderEntityInspector(this.store, snap, {
               dspGroupInspectorLoaded: this.lazy.isReady('dsp-group'),
               dspGroupInspectorFallback: this.lazy.hasError('dsp-group')
-                ? this.lazy.renderFallback('dsp-group', { testId: 'inspector-dsp-group-error' })
+                ? this.lazy.renderFallback(
+                    'dsp-group',
+                    this.buildFallbackOptions('dsp-group', 'inspector-dsp-group-error'),
+                  )
                 : null,
             })}
           </div>
@@ -405,7 +463,7 @@ export class WebSpeakerSimApp extends LitElement {
                     void this.fileController.saveCurrentProjectToDb(ev.detail.name)}
                   @wss-reset-autosave=${() => {
                     clearWorkspaceSession();
-                    void this.handleSelectPreset('club-cardioid-pa');
+                    void this.handleSelectPreset(DEFAULT_PRESET_ID);
                     this.projectsModalOpen = false;
                   }}
                   @wss-load-project=${(

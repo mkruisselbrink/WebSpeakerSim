@@ -52,6 +52,11 @@ export class PresetBootController implements ReactiveController {
     this.host.addController(this);
   }
 
+  /** Whether a non-default `?preset=` URL scene is still hydrating prior to viewport mount. */
+  public get isBootingInitialPreset(): boolean {
+    return this.pendingInitialPresetId !== null;
+  }
+
   public hostConnected(): void {
     if (this.pendingInitialPresetId) {
       void this.bootInitialPreset(this.pendingInitialPresetId);
@@ -64,6 +69,7 @@ export class PresetBootController implements ReactiveController {
     this.pendingInitialPresetId = null;
     this.pendingBandSelection = null;
     this.opts.onEnsureSimulation();
+    this.host.requestUpdate();
   }
 
   /** Loads a demo venue preset into the store without leaking `'empty-scene'` into undo history. */
@@ -119,5 +125,6 @@ export class PresetBootController implements ReactiveController {
       this.isLoadingPreset = false;
     }
     this.opts.onEnsureSimulation();
+    this.host.requestUpdate();
   }
 }

@@ -5,6 +5,7 @@
  * Metadata-only registry and lazy dynamic loader for built-in Demo Venue Presets.
  */
 
+import { loadOnce } from 'stagebus/ui/lazy-load';
 import type { ProjectScene } from '../domain/scene/project-types.js';
 import { createClubCardioidPaScene } from './club-cardioid-pa.js';
 
@@ -81,11 +82,17 @@ export function createDefaultPresetScene(): ProjectScene {
 export async function loadDemoPresetScene(presetId: string): Promise<ProjectScene> {
   switch (presetId) {
     case 'festival-endfire-delays': {
-      const { createFestivalEndfireDelaysScene } = await import('./festival-endfire-delays.js');
+      const { createFestivalEndfireDelaysScene } = await loadOnce(
+        `preset:${presetId}`,
+        () => import('./festival-endfire-delays.js'),
+      );
       return createFestivalEndfireDelaysScene();
     }
     case 'theater-raked-balcony': {
-      const { createTheaterRakedBalconyScene } = await import('./theater-raked-balcony.js');
+      const { createTheaterRakedBalconyScene } = await loadOnce(
+        `preset:${presetId}`,
+        () => import('./theater-raked-balcony.js'),
+      );
       return createTheaterRakedBalconyScene();
     }
     case 'club-cardioid-pa':

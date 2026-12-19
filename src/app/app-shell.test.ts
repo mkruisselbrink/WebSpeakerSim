@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LAZY_LOAD_FALLBACK_MESSAGE } from 'stagebus/ui/lazy-load';
+import { LAZY_LOAD_FALLBACK_MESSAGE, PRELOAD_OFFLINE_MESSAGE } from 'stagebus/ui/controllers';
+import type * as SimWorkerCoreModule from '../sim/worker/sim-worker-core.js';
 import './app-shell.js';
 import type { WebSpeakerSimApp } from './app-shell.js';
 import { setLazyFeatureLoadersForTests } from './lazy-features.js';
@@ -183,19 +184,97 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
     });
   });
 
-  it('handles vite:preloadError by preventing default and marking updateReady on topbar', async () => {
+  it('handles vite:preloadError without preventDefault(), separates online updateReady vs offline, and wires sbus-help-modal fallback reload', async () => {
+    setLazyFeatureLoadersForTests(
+      {
+        'help-modal': vi.fn(async () => {
+          throw new Error('stale help chunk');
+        }),
+      },
+      { maxRetries: 0, baseDelayMs: 0 },
+    );
     const app = document.createElement('web-speaker-sim-app') as WebSpeakerSimApp;
     document.body.appendChild(app);
     await app.updateComplete;
 
+    // Online vite:preloadError must NOT call preventDefault(), and marks updateReady on topbar
     const preloadEv = new CustomEvent('vite:preloadError', { cancelable: true });
     window.dispatchEvent(preloadEv);
-    expect(preloadEv.defaultPrevented).toBe(true);
+    expect(preloadEv.defaultPrevented).toBe(false);
 
     await app.updateComplete;
     const topbar = app.renderRoot.querySelector('wss-topbar');
     const helpBtn = topbar?.shadowRoot?.querySelector('[data-testid="btn-help"]');
     expect(helpBtn?.getAttribute('data-update-ready')).toBe('true');
+
+    // When help modal fails to load while swUpdateReady is true, fallback surfaces apply-update message & reload hook
+    topbar?.dispatchEvent(new CustomEvent('open-help', { bubbles: true, composed: true }));
+    await vi.waitFor(async () => {
+      await app.updateComplete;
+      expect(app.renderRoot.querySelector('[data-testid="help-modal-error"]')).not.toBeNull();
+    });
+    const helpErr = app.renderRoot.querySelector('[data-testid="help-modal-error"]');
+    expect(helpErr?.textContent).toContain('New version available — Apply update & reload.');
+
+    const reloadSpy = vi.fn();
+    const origLocation = window.location;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        search: origLocation.search,
+        href: origLocation.href,
+        origin: origLocation.origin,
+        pathname: origLocation.pathname,
+        reload: reloadSpy,
+      },
+    });
+    try {
+      helpErr?.querySelector<HTMLButtonElement>('[data-testid="lazy-reload-btn"]')?.click();
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: origLocation,
+      });
+    }
+
+    // Fresh shell while offline: vite:preloadError does NOT mark updateReady and uses offline message
+    document.body.innerHTML = '';
+    setLazyFeatureLoadersForTests(
+      {
+        'help-modal': vi.fn(async () => {
+          throw new Error('offline help chunk');
+        }),
+      },
+      { maxRetries: 0, baseDelayMs: 0 },
+    );
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const offlineApp = document.createElement('web-speaker-sim-app') as WebSpeakerSimApp;
+    document.body.appendChild(offlineApp);
+    await offlineApp.updateComplete;
+
+    const offlinePreloadEv = new CustomEvent('vite:preloadError', { cancelable: true });
+    window.dispatchEvent(offlinePreloadEv);
+    expect(offlinePreloadEv.defaultPrevented).toBe(false);
+    await offlineApp.updateComplete;
+
+    const offlineHelpBtn = offlineApp.renderRoot
+      .querySelector('wss-topbar')
+      ?.shadowRoot?.querySelector('[data-testid="btn-help"]');
+    expect(offlineHelpBtn?.getAttribute('data-update-ready')).toBe('false');
+
+    offlineApp.renderRoot
+      .querySelector('wss-topbar')
+      ?.dispatchEvent(new CustomEvent('open-help', { bubbles: true, composed: true }));
+    await vi.waitFor(async () => {
+      await offlineApp.updateComplete;
+      expect(
+        offlineApp.renderRoot.querySelector('[data-testid="help-modal-error"]'),
+      ).not.toBeNull();
+    });
+    expect(
+      offlineApp.renderRoot.querySelector('[data-testid="help-modal-error"]')?.textContent,
+    ).toContain(PRELOAD_OFFLINE_MESSAGE);
   });
 
   it('shows inspector-dsp-group-loading while dsp-group chunk is pending and handles projects/help modal rejections', async () => {
@@ -368,16 +447,30 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
     const refSel2 = micInsp2.shadowRoot?.querySelector(
       '[data-testid="align-ref-select"]',
     ) as HTMLSelectElement;
-    expect(refSel2.value).toBe('grp-subs');
+    const tgtSel2 = micInsp2.shadowRoot?.querySelector(
+      '[data-testid="align-target-select"]',
+    ) as HTMLSelectElement;
     expect(
-      (
-        micInsp2.shadowRoot?.querySelector(
-          '[data-testid="align-target-select"]',
-        ) as HTMLSelectElement
-      ).value,
-    ).toBe('grp-mains');
+      Array.from(refSel2.options)
+        .filter((o) => o.hasAttribute('selected'))
+        .map((o) => o.value),
+    ).toEqual(['grp-subs']);
+    expect(
+      Array.from(tgtSel2.options)
+        .filter((o) => o.hasAttribute('selected'))
+        .map((o) => o.value),
+    ).toEqual(['grp-mains']);
     expect((micInsp2.shadowRoot?.querySelector('#align-freq-hz') as HTMLInputElement).value).toBe(
       '100',
+    );
+
+    // Emitting 'alignment' from setAlignmentUi updates the inspector without re-rendering the whole shell
+    const shellRequestUpdateSpy = vi.spyOn(app, 'requestUpdate');
+    app.store.view.setAlignmentUi({ freqHz: 120 });
+    await micInsp2.updateComplete;
+    expect(shellRequestUpdateSpy).not.toHaveBeenCalled();
+    expect((micInsp2.shadowRoot?.querySelector('#align-freq-hz') as HTMLInputElement).value).toBe(
+      '120',
     );
 
     // Apply alignment and verify single-step undo reverts both ref and target group delays
@@ -393,5 +486,68 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
     expect(app.store.undo()).toBe(true);
     expect(app.store.scene.dspGroups.map((g) => g.dsp.delayMs)).toEqual(preDelays);
     expect(app.store.canUndo).toBe(false);
+  });
+
+  it('shows preset-boot-loading without mounting viewports or starting sim until non-default ?preset= boots', async () => {
+    window.history.replaceState(null, '', '?preset=festival-endfire-delays');
+    const app = document.createElement('web-speaker-sim-app') as WebSpeakerSimApp;
+    expect(app.store.scene.id).toBe('empty-scene');
+
+    document.body.appendChild(app);
+    await app.updateComplete;
+
+    // During lazy preset boot, placeholder renders instead of viewports and simController stays deferred
+    if (app.store.scene.id === 'empty-scene') {
+      expect(app.renderRoot.querySelector('[data-testid="preset-boot-loading"]')).not.toBeNull();
+      expect(app.renderRoot.querySelector('wss-viewport-panel')).toBeNull();
+      expect(app.simController).toBeNull();
+    }
+
+    await vi.waitFor(async () => {
+      await app.updateComplete;
+      expect(app.store.scene.id).toBe('festival-endfire-delays');
+      expect(app.renderRoot.querySelector('[data-testid="preset-boot-loading"]')).toBeNull();
+      expect(app.renderRoot.querySelector('wss-viewport-panel')).not.toBeNull();
+      expect(app.simController).not.toBeNull();
+    });
+    expect(app.store.canUndo).toBe(false);
+  });
+
+  it('renders sim-error-banner with sim-retry-btn when simulation engine fails and clears on retry', async () => {
+    let failEngine = true;
+    const actualCore = await vi.importActual<typeof SimWorkerCoreModule>(
+      '../sim/worker/sim-worker-core.js',
+    );
+    vi.doMock('../sim/worker/sim-worker-core.js', () => ({
+      createFallbackEngine: () => {
+        if (failEngine) {
+          throw new Error('sim fallback missing');
+        }
+        return actualCore.createFallbackEngine();
+      },
+    }));
+    try {
+      const app = document.createElement('web-speaker-sim-app') as WebSpeakerSimApp;
+      document.body.appendChild(app);
+
+      await vi.waitFor(async () => {
+        await app.updateComplete;
+        expect(app.renderRoot.querySelector('[data-testid="sim-error-banner"]')).not.toBeNull();
+      });
+
+      const banner = app.renderRoot.querySelector('[data-testid="sim-error-banner"]');
+      expect(banner?.textContent).toContain('sim fallback missing');
+
+      failEngine = false;
+      app.renderRoot.querySelector<HTMLButtonElement>('[data-testid="sim-retry-btn"]')?.click();
+
+      await vi.waitFor(async () => {
+        await app.updateComplete;
+        expect(app.renderRoot.querySelector('[data-testid="sim-error-banner"]')).toBeNull();
+        expect(app.simController?.snapshot.planGrid).not.toBeNull();
+      });
+    } finally {
+      vi.doUnmock('../sim/worker/sim-worker-core.js');
+    }
   });
 });

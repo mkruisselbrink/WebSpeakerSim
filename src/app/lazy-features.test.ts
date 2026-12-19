@@ -2,16 +2,17 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getLazyLoadState } from 'stagebus/ui/lazy-load';
 import {
-  loadChartPanel,
-  loadDspGroupInspector,
-  loadHelpModal,
-  loadProjectsModal,
-  loadSpeakerLibraryModal,
-  prefetchChartPanel,
-  prefetchProjectsModal,
-  prefetchSpeakerLibraryModal,
+  clearLazyLoadEntry,
+  getLazyLoadState,
+  loadOnce,
+  prefetchIdle,
+  prefetchOnHover,
+} from 'stagebus/ui/lazy-load';
+import {
+  WSS_LAZY_LOADERS,
+  WSS_LAZY_TAGS,
+  getLazyFeatureRetryOptions,
   setLazyFeatureLoadersForTests,
 } from './lazy-features.js';
 
@@ -19,6 +20,17 @@ describe('lazy-features (stagebus/ui/lazy-load)', () => {
   afterEach(() => {
     setLazyFeatureLoadersForTests();
     vi.restoreAllMocks();
+  });
+
+  it('exposes stable delegating loaders and expected custom-element tags for all lazy chunks', () => {
+    expect(WSS_LAZY_TAGS).toEqual({
+      'speaker-library': 'wss-speaker-library-modal',
+      'projects-modal': 'wss-projects-modal',
+      'help-modal': 'sbus-help-modal',
+      'chart-panel': 'wss-chart-panel',
+      'dsp-group': 'wss-dsp-group-inspector',
+    });
+    expect(Object.keys(WSS_LAZY_LOADERS).sort()).toEqual(Object.keys(WSS_LAZY_TAGS).sort());
   });
 
   it('retries rejecting loaders with backoff, enters error state, and recovers on subsequent call', async () => {
@@ -29,39 +41,76 @@ describe('lazy-features (stagebus/ui/lazy-load)', () => {
     });
 
     setLazyFeatureLoadersForTests({ 'speaker-library': loader }, { maxRetries: 1, baseDelayMs: 0 });
+    const retry = getLazyFeatureRetryOptions();
 
-    await expect(loadSpeakerLibraryModal()).rejects.toThrow('chunk 404');
+    await expect(
+      loadOnce('speaker-library', WSS_LAZY_LOADERS['speaker-library'], retry),
+    ).rejects.toThrow('chunk 404');
     expect(loader).toHaveBeenCalledTimes(2);
     expect(getLazyLoadState('speaker-library').status).toBe('error');
 
     fail = false;
-    await expect(loadSpeakerLibraryModal()).resolves.toEqual({ loaded: true });
+    await expect(
+      loadOnce('speaker-library', WSS_LAZY_LOADERS['speaker-library'], retry),
+    ).resolves.toEqual({ loaded: true });
     expect(loader).toHaveBeenCalledTimes(3);
     expect(getLazyLoadState('speaker-library').status).toBe('loaded');
+
+    clearLazyLoadEntry('speaker-library');
+    expect(getLazyLoadState('speaker-library').status).toBe('idle');
   });
 
-  it('swallows rejecting prefetch calls across speaker-library, projects, and charts without unhandled rejections', async () => {
-    const failing = vi.fn(async () => {
-      throw new Error('offline chunk');
+  it('swallows rejecting prefetch calls without poisoning subsequent ensure loads', async () => {
+    let failPrefetch = true;
+    const failingThenRecovering = vi.fn(async () => {
+      if (failPrefetch) throw new Error('offline chunk');
+      return { recovered: true };
     });
     setLazyFeatureLoadersForTests(
       {
-        'speaker-library': failing,
-        'projects-modal': failing,
-        'chart-panel': failing,
-        'help-modal': failing,
-        'dsp-group': failing,
+        'speaker-library': failingThenRecovering,
+        'projects-modal': failingThenRecovering,
+        'chart-panel': failingThenRecovering,
+        'help-modal': failingThenRecovering,
+        'dsp-group': failingThenRecovering,
       },
       { maxRetries: 0, baseDelayMs: 0 },
     );
+    const retry = getLazyFeatureRetryOptions();
 
-    prefetchSpeakerLibraryModal();
-    prefetchProjectsModal();
-    prefetchChartPanel();
+    prefetchOnHover('speaker-library', WSS_LAZY_LOADERS['speaker-library'], retry);
+    prefetchOnHover('projects-modal', WSS_LAZY_LOADERS['projects-modal'], retry);
+    const cancelIdle = prefetchIdle('chart-panel', WSS_LAZY_LOADERS['chart-panel'], { retry });
 
-    await expect(loadProjectsModal()).rejects.toThrow('offline chunk');
-    await expect(loadHelpModal()).rejects.toThrow('offline chunk');
-    await expect(loadChartPanel()).rejects.toThrow('offline chunk');
-    await expect(loadDspGroupInspector()).rejects.toThrow('offline chunk');
+    await vi.waitFor(() => {
+      expect(failingThenRecovering).toHaveBeenCalledTimes(3);
+    });
+    cancelIdle();
+
+    // Prefetch failures must NOT poison keys into sticky 'error' state
+    expect(getLazyLoadState('speaker-library').status).toBe('idle');
+    expect(getLazyLoadState('projects-modal').status).toBe('idle');
+    expect(getLazyLoadState('chart-panel').status).toBe('idle');
+
+    // Subsequent user-initiated ensure loads succeed once network recovers
+    failPrefetch = false;
+    await expect(
+      loadOnce('speaker-library', WSS_LAZY_LOADERS['speaker-library'], retry),
+    ).resolves.toEqual({ recovered: true });
+    await expect(
+      loadOnce('projects-modal', WSS_LAZY_LOADERS['projects-modal'], retry),
+    ).resolves.toEqual({ recovered: true });
+    await expect(loadOnce('chart-panel', WSS_LAZY_LOADERS['chart-panel'], retry)).resolves.toEqual({
+      recovered: true,
+    });
+
+    // Ensure failures on remaining keys reject cleanly
+    failPrefetch = true;
+    await expect(loadOnce('help-modal', WSS_LAZY_LOADERS['help-modal'], retry)).rejects.toThrow(
+      'offline chunk',
+    );
+    await expect(loadOnce('dsp-group', WSS_LAZY_LOADERS['dsp-group'], retry)).rejects.toThrow(
+      'offline chunk',
+    );
   });
 });

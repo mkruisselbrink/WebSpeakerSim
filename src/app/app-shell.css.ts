@@ -153,5 +153,38 @@ export const appShellStyles = [
       display: flex;
       justify-content: flex-end;
     }
+
+    .sim-error-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      flex-shrink: 0;
+      border-radius: var(--_sbus-radius-md);
+      border: 1px solid var(--_sbus-danger, #ef4444);
+      background: var(--_sbus-danger-bg, rgba(239, 68, 68, 0.12));
+      color: var(--_sbus-danger-text, #fecaca);
+      font-size: 12px;
+    }
+
+    .sim-error-message {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .preset-boot-loading {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 180px;
+      border-radius: var(--_sbus-radius-md);
+      border: 1px solid var(--_sbus-border-subtle);
+      background: var(--_sbus-bg-panel);
+      color: var(--_sbus-text-muted);
+      font-size: 13px;
+    }
   `,
 ];
