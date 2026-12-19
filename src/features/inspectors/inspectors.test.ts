@@ -160,5 +160,18 @@ describe('Entity Inspectors & Router (happy-dom)', () => {
     expect((micInsp2.shadowRoot?.querySelector('#align-freq-hz') as HTMLInputElement).value).toBe(
       '125',
     );
+
+    // Selecting the 3rd DSP group ('grp-subs') updates ?selected attribute on the matching <option>
+    const refSel2 = micInsp2.shadowRoot?.querySelector(
+      '[data-testid="align-ref-select"]',
+    ) as HTMLSelectElement;
+    refSel2.value = 'grp-subs';
+    refSel2.dispatchEvent(new Event('change'));
+    await micInsp2.updateComplete;
+    expect(
+      Array.from(refSel2.options)
+        .filter((o) => o.hasAttribute('selected'))
+        .map((o) => o.value),
+    ).toEqual(['grp-subs']);
   });
 });

@@ -13,6 +13,7 @@ import { sbusControlsCss, sbusPanelsCss, sbusTokensCss, sbusTopbarCss } from 'st
 import { LitElement, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { ViewportLayoutMode } from '../../domain/scene/project-types.js';
+import { DEFAULT_PRESET_ID } from '../../presets/preset-index.js';
 import type { SimulationSnapshot } from '../../sim/sim-controller.js';
 import type { ProjectStore } from '../../state/project-store.js';
 import type { WssTopbarEventMap } from './topbar-events.js';
@@ -42,7 +43,7 @@ export class WssTopbar extends LitElement {
 
   @property({ attribute: false }) public store!: ProjectStore;
   @property({ attribute: false }) public snapshot: SimulationSnapshot | null = null;
-  @property({ type: String }) public activePresetId = 'club-cardioid-pa';
+  @property({ type: String }) public activePresetId: string = DEFAULT_PRESET_ID;
   @property({ type: String }) public layoutMode: ViewportLayoutMode = 'split';
   @property({ type: Boolean }) public chartDrawerExpanded = true;
   @property({ type: Boolean }) public wcoVisible = false;

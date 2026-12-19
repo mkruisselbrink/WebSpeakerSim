@@ -13,6 +13,7 @@ import {
   type ColormapConfig,
   type ColormapPaletteId,
 } from '../../domain/acoustics/colormap.js';
+import { SILENCE_FLOOR_THRESHOLD_DB } from '../../domain/acoustics/coverage-stats.js';
 import { screenToWorld, type ViewportCamera2D } from './viewport-coords.js';
 
 /** Regular 2D scalar SPL grid and optional surface mask uploaded to the heatmap renderer. */
@@ -105,7 +106,7 @@ void main() {
   );
 
   float spl = sampleSplBilinear(gridUv);
-  if (spl <= -110.0) {
+  if (spl <= ${SILENCE_FLOOR_THRESHOLD_DB.toFixed(1)}) {
     outColor = vec4(0.024, 0.035, 0.067, 1.0);
     return;
   }

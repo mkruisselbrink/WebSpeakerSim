@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Focused venue-level and entity-collection mutation sub-APIs composed by `ProjectStore`.
+ * Stateful `ProjectStore` sub-API classes (`SceneVenueMutator` for `store.venue` and
+ * `SceneEntityMutator` for `store.entities`) bridging undoable scene transactions,
+ * ID allocation, and `WorkspaceViewState` selection updates over pure helpers in
+ * `scene-transforms.ts`.
  */
 
 import type { AtmosphericConditions } from 'stagebus/acoustics';
@@ -27,7 +30,7 @@ import {
   mutateVenueBounds,
   type DspGroupPatch,
   type VenueBoundsPatch,
-} from './scene-mutators.js';
+} from './scene-transforms.js';
 import type { WorkspaceViewState } from './workspace-view-state.js';
 
 /** Atomic inter-group DSP alignment patch applied as a single undoable transaction. */
@@ -50,6 +53,10 @@ export interface SceneMutatorHost {
 /** Venue-wide environment, band selection, ground reflection, slice plane, and bounds mutator. */
 export class SceneVenueMutator {
   constructor(private readonly host: SceneMutatorHost) {}
+
+  public setProjectName(name: string): void {
+    this.host.updateScene((s) => ({ ...s, name }));
+  }
 
   public setBandSelection(bandSelection: AnalysisBandSelection): void {
     this.host.updateScene((s) => ({ ...s, bandSelection }));

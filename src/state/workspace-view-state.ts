@@ -36,9 +36,12 @@ export class WorkspaceViewState {
   private selected: SelectedEntity | null = null;
   private colormapState: ColormapConfig = { ...DEFAULT_COLORMAP_CONFIG };
   private alignmentUiState: AlignmentUiState = { ...DEFAULT_ALIGNMENT_UI_STATE };
-  private readonly onChange: (kind: 'selection' | 'colormap') => void;
+  private readonly onChange: (kind: 'selection' | 'colormap' | 'alignment') => void;
 
-  constructor(initialScene: ProjectScene, onChange: (kind: 'selection' | 'colormap') => void) {
+  constructor(
+    initialScene: ProjectScene,
+    onChange: (kind: 'selection' | 'colormap' | 'alignment') => void,
+  ) {
     this.onChange = onChange;
     this.selected = WorkspaceViewState.pickInitialSelection(initialScene);
   }
@@ -87,7 +90,7 @@ export class WorkspaceViewState {
       ...this.alignmentUiState,
       ...patch,
     };
-    this.onChange('selection');
+    this.onChange('alignment');
   }
 
   /** Resets selection and alignment UI state silently when replacing the entire project. */

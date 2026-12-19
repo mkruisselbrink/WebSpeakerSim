@@ -9,12 +9,12 @@
 import { ReactiveUndoStore } from 'stagebus/state';
 import { createEmptyProjectScene } from '../domain/scene/default-scene.js';
 import type { ProjectScene } from '../domain/scene/project-types.js';
-import { SceneEntityMutator, SceneVenueMutator } from './scene-collections.js';
+import { SceneEntityMutator, SceneVenueMutator } from './scene-store-mutators.js';
 import { SpeakerCatalog } from './speaker-catalog.js';
 import { WorkspaceViewState } from './workspace-view-state.js';
 
 /** Category of state mutation emitted by `ProjectStore`. */
-export type StoreChangeKind = 'scene' | 'selection' | 'colormap' | 'speakers';
+export type StoreChangeKind = 'scene' | 'selection' | 'colormap' | 'speakers' | 'alignment';
 
 /** Subscriber callback invoked whenever scene, selection, colormap, or speaker library state changes. */
 export type ProjectStoreListener = (changeKind: StoreChangeKind, isInteractive: boolean) => void;
@@ -91,7 +91,10 @@ export class ProjectStore {
    * Applies an immutable scene update. Consecutive updates sharing a non-empty `transactionKey`
    * within 800 ms coalesce into a single Undo snapshot while firing live interactive updates.
    */
-  public updateScene(updater: (prev: ProjectScene) => ProjectScene, transactionKey?: string): void {
+  private updateScene(
+    updater: (prev: ProjectScene) => ProjectScene,
+    transactionKey?: string,
+  ): void {
     this.sceneStore.update(updater, transactionKey);
   }
 

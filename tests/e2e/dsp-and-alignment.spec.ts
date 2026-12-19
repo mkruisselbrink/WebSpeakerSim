@@ -26,9 +26,16 @@ test.describe('DSP Group Parametric EQ & Virtual Mic Alignment', () => {
     await wss.addEqBand();
     await expect(page.getByTestId('eq-band-0')).toBeVisible();
 
-    // Select a Virtual Microphone and run one-click Auto Time-Alignment
+    // Select a Virtual Microphone, verify ?selected alignment persistence across entity switches, and apply Auto Time-Alignment
     await wss.selectVirtualMic('mic-foh');
     await expect(page.getByTestId('mic-predicted-readout')).toContainText('dBA');
+
+    await page.getByTestId('align-ref-select').selectOption('grp-subs');
+    await page.getByTestId('align-target-select').selectOption('grp-mains');
+    await wss.selectPointSource('ps-main-l');
+    await wss.selectVirtualMic('mic-foh');
+    await expect(page.getByTestId('align-ref-select')).toHaveValue('grp-subs');
+    await expect(page.getByTestId('align-target-select')).toHaveValue('grp-mains');
 
     await wss.applyAutoTimeAlignment();
     await expect(page.getByTestId('toast-banner')).toBeVisible();

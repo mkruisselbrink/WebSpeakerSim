@@ -168,7 +168,7 @@ function computeZoom30MagnitudeBounds(
   for (const r of responses) {
     for (let i = 0; i < r.magnitudeDbSpl.length; i++) {
       const v = r.magnitudeDbSpl[i];
-      if (Number.isFinite(v) && v > -110) {
+      if (Number.isFinite(v) && v > SILENCE_FLOOR_THRESHOLD_DB) {
         samples.push(v);
         if (v > peakDb) peakDb = v;
       }
@@ -248,7 +248,7 @@ export function computeAdaptivePlotBounds(
         if (Number.isFinite(a.arrivalTimeMs) && a.arrivalTimeMs > maxTimeMs) {
           maxTimeMs = a.arrivalTimeMs;
         }
-        if (Number.isFinite(a.levelDbSpl) && a.levelDbSpl > -110) {
+        if (Number.isFinite(a.levelDbSpl) && a.levelDbSpl > SILENCE_FLOOR_THRESHOLD_DB) {
           if (a.levelDbSpl > maxSpl) maxSpl = a.levelDbSpl;
           if (a.levelDbSpl < minSpl) minSpl = a.levelDbSpl;
         }

@@ -109,4 +109,28 @@ describe('ProjectStore & SimulationController', () => {
     expect(controller.snapshot.planGrid!.stats.meanAudienceSplDb).toBeGreaterThan(80);
     controller.dispose();
   });
+
+  it('supports venue.setProjectName undoably and emits alignment changeKind for setAlignmentUi', () => {
+    const store = new ProjectStore(createClubCardioidPaScene());
+    const kinds: string[] = [];
+    const unsub = store.subscribe((kind) => {
+      kinds.push(kind);
+    });
+
+    const origName = store.scene.name;
+    store.venue.setProjectName('Main Arena Rig');
+    expect(store.scene.name).toBe('Main Arena Rig');
+    expect(kinds).toEqual(['scene']);
+    expect(store.undo()).toBe(true);
+    expect(store.scene.name).toBe(origName);
+
+    store.view.setAlignmentUi({ refGroupId: 'grp-subs', targetGroupId: 'grp-mains', freqHz: 95 });
+    expect(kinds).toEqual(['scene', 'scene', 'alignment']);
+    expect(store.view.alignmentUi).toEqual({
+      refGroupId: 'grp-subs',
+      targetGroupId: 'grp-mains',
+      freqHz: 95,
+    });
+    unsub();
+  });
 });

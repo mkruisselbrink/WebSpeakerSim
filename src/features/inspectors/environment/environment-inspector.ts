@@ -40,10 +40,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
             name="project-name"
             .value=${scene.name}
             @change=${(ev: Event) =>
-              store.updateScene((s) => ({
-                ...s,
-                name: (ev.target as HTMLInputElement).value,
-              }))}
+              store.venue.setProjectName((ev.target as HTMLInputElement).value)}
           />
         </div>
         <div class="field-row">

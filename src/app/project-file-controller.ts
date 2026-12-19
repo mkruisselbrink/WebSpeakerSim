@@ -196,7 +196,7 @@ export class ProjectFileController implements ReactiveController {
   public async saveCurrentProjectToDb(customName?: string): Promise<void> {
     if (customName && customName.trim() && customName.trim() !== this.opts.store.scene.name) {
       const nextName = customName.trim();
-      this.opts.store.updateScene((s) => ({ ...s, name: nextName }));
+      this.opts.store.venue.setProjectName(nextName);
     }
     const { record, projects } = await saveSceneSnapshotToDb(this.opts.store, this.repository);
     this.savedProjects = projects;

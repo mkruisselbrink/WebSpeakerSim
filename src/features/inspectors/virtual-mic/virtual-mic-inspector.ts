@@ -12,8 +12,6 @@ import { sbusControlsCss, sbusPanelsCss, sbusTokensCss } from 'stagebus/ui/style
 import { downloadTextFile, slugifyFilename } from 'stagebus/utils';
 import { LitElement, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
-import { keyed } from 'lit/directives/keyed.js';
-import { live } from 'lit/directives/live.js';
 import { exportVirtualMicToFrd } from '../../../domain/acoustics/frd-export.js';
 import {
   computeGroupAlignmentPreview,
@@ -70,21 +68,6 @@ export class WssVirtualMicInspector extends LitElement {
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has('store')) {
       this.storeSub.setSource(this.store ?? null);
-    }
-  }
-
-  protected updated(): void {
-    if (!this.store || !this.mic) return;
-    const { refGroupId, targetGroupId } = this.getAlignmentPreview();
-    this.syncSelectValue('#align-ref-select', refGroupId);
-    this.syncSelectValue('#align-target-select', targetGroupId);
-  }
-
-  private syncSelectValue(selector: string, value: string): void {
-    const sel = this.renderRoot.querySelector(selector) as HTMLSelectElement | null;
-    if (!sel || sel.value === value) return;
-    if (Array.from(sel.options).some((opt) => opt.value === value)) {
-      sel.value = value;
     }
   }
 
@@ -169,7 +152,6 @@ export class WssVirtualMicInspector extends LitElement {
       recommendation: rec,
     } = preview;
     const plan = planAlignmentPatch(preview, mic.name);
-    const groupOptionsKey = groups.map((g) => g.id).join(',');
 
     const guardMessage =
       alignStatus === 'same-group'
@@ -302,56 +284,42 @@ export class WssVirtualMicInspector extends LitElement {
           <div class="sbus-form-section-title">Auto Time-Alignment @ ${mic.name}</div>
           <div class="field-row">
             <label class="field-label" for="align-ref-select">Reference</label>
-            ${keyed(
-              groupOptionsKey,
-              html`
-                <select
-                  id="align-ref-select"
-                  name="align-ref-group"
-                  data-testid="align-ref-select"
-                  .value=${live(refGroupId)}
-                  @change=${(ev: Event) => {
-                    this.store.view.setAlignmentUi({
-                      refGroupId: (ev.target as HTMLSelectElement).value,
-                    });
-                  }}
-                >
-                  ${groups.map(
-                    (g) =>
-                      html`<option value=${g.id} ?selected=${g.id === refGroupId}>
-                        ${g.name}
-                      </option>`,
-                  )}
-                </select>
-              `,
-            )}
+            <select
+              id="align-ref-select"
+              name="align-ref-group"
+              data-testid="align-ref-select"
+              @change=${(ev: Event) => {
+                this.store.view.setAlignmentUi({
+                  refGroupId: (ev.target as HTMLSelectElement).value,
+                });
+              }}
+            >
+              ${groups.map(
+                (g) =>
+                  html`<option value=${g.id} ?selected=${g.id === refGroupId}>${g.name}</option>`,
+              )}
+            </select>
           </div>
 
           <div class="field-row">
             <label class="field-label" for="align-target-select">Target</label>
-            ${keyed(
-              groupOptionsKey,
-              html`
-                <select
-                  id="align-target-select"
-                  name="align-target-group"
-                  data-testid="align-target-select"
-                  .value=${live(targetGroupId)}
-                  @change=${(ev: Event) => {
-                    this.store.view.setAlignmentUi({
-                      targetGroupId: (ev.target as HTMLSelectElement).value,
-                    });
-                  }}
-                >
-                  ${groups.map(
-                    (g) =>
-                      html`<option value=${g.id} ?selected=${g.id === targetGroupId}>
-                        ${g.name}
-                      </option>`,
-                  )}
-                </select>
-              `,
-            )}
+            <select
+              id="align-target-select"
+              name="align-target-group"
+              data-testid="align-target-select"
+              @change=${(ev: Event) => {
+                this.store.view.setAlignmentUi({
+                  targetGroupId: (ev.target as HTMLSelectElement).value,
+                });
+              }}
+            >
+              ${groups.map(
+                (g) =>
+                  html`<option value=${g.id} ?selected=${g.id === targetGroupId}>
+                    ${g.name}
+                  </option>`,
+              )}
+            </select>
           </div>
 
           <div class="field-row">

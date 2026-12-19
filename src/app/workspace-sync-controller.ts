@@ -64,6 +64,9 @@ export class WorkspaceSyncController implements ReactiveController {
     }
 
     this.unsubStore = this.store.subscribe((changeKind) => {
+      if (changeKind === 'alignment') {
+        return;
+      }
       const bulkLoading = this.opts.isBulkLoading();
       if (changeKind === 'scene' && !bulkLoading) {
         this.isSceneModified = true;

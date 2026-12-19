@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Pure immutable scene mutation and entity factory helpers used by `ProjectStore`.
+ * Pure, stateless `ProjectScene` transition functions and entity factory helpers
+ * consumed by `SceneVenueMutator` and `SceneEntityMutator` (`src/state/scene-store-mutators.ts`).
  */
 
 import { DEFAULT_SOURCE_DSP_CONFIG, type SourceDspConfigPatch } from 'stagebus/dsp';
