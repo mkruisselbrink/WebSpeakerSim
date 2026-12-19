@@ -14,9 +14,18 @@ const GLOBAL_BARREL_BANS = [
       'Import leaf subpaths (stagebus/ui/*, stagebus/define/*, stagebus/utils) instead of stagebus/ui.',
   },
   {
+    pattern: 'stagebus/ui/all',
+    message: 'Import leaf subpaths (stagebus/ui/*, stagebus/define/*) instead of stagebus/ui/all.',
+  },
+  {
     pattern: 'stagebus/audio-ui',
     message:
       'Import leaf subpaths (stagebus/audio-ui/*, stagebus/define/*) instead of stagebus/audio-ui.',
+  },
+  {
+    pattern: 'stagebus/audio-ui/all',
+    message:
+      'Import leaf subpaths (stagebus/audio-ui/*, stagebus/define/*) instead of stagebus/audio-ui/all.',
   },
   {
     pattern: 'stagebus/contracts',
@@ -58,6 +67,50 @@ const PURE_UI_PACKAGE_BANS = [
     pattern: 'stagebus/canvas*',
     message:
       'Pure domain/sim/state/persistence modules must not import UI, chart, or canvas subpaths.',
+  },
+];
+
+const WORKER_AND_DOMAIN_NON_UI_BANS = [
+  ...GLOBAL_BARREL_BANS,
+  {
+    pattern: 'lit',
+    message: 'Pure domain/sim/state/persistence modules must not import lit.',
+  },
+  {
+    pattern: 'lit/*',
+    message: 'Pure domain/sim/state/persistence modules must not import lit.',
+  },
+  {
+    pattern: 'stagebus/define*',
+    message:
+      'Pure domain/sim/state/persistence modules must not import UI, chart, or canvas subpaths.',
+  },
+  {
+    pattern: 'stagebus/audio-ui*',
+    message:
+      'Pure domain/sim/state/persistence modules must not import UI, chart, or canvas subpaths.',
+  },
+  {
+    pattern: 'stagebus/charts*',
+    message:
+      'Pure domain/sim/state/persistence modules must not import UI, chart, or canvas subpaths.',
+  },
+  {
+    pattern: 'stagebus/canvas*',
+    message:
+      'Pure domain/sim/state/persistence modules must not import UI, chart, or canvas subpaths.',
+  },
+  {
+    pattern: 'stagebus/pwa*',
+    message: 'Domain/sim/preset modules must not import PWA, reactive state, or doc-tools.',
+  },
+  {
+    pattern: 'stagebus/state*',
+    message: 'Domain/sim/preset modules must not import PWA, reactive state, or doc-tools.',
+  },
+  {
+    pattern: 'stagebus/doc-tools*',
+    message: 'Domain/sim/preset modules must not import PWA, reactive state, or doc-tools.',
   },
 ];
 
@@ -106,6 +159,7 @@ export default createSbusEslintConfig({
   tseslint,
   globals,
   prettierConfig,
+  rootDir: import.meta.dirname,
   spdxFiles: [
     'main.ts',
     'src/**/*.{ts,js,mjs}',
@@ -167,11 +221,11 @@ export default createSbusEslintConfig({
         },
       ],
     },
-    // DAG: presets/ (pure scene factories)
+    // DAG: presets/ (pure scene factories; preset-index.ts may use stagebus/ui/lazy-load for loadOnce)
     {
       from: ['src/presets/'],
       exceptFrom: ['**/*.test.ts'],
-      disallowPackages: WORKER_AND_DOMAIN_PACKAGE_BANS,
+      disallowPackages: WORKER_AND_DOMAIN_NON_UI_BANS,
       disallowResolved: [
         {
           prefix: 'src/sim/',
@@ -196,6 +250,77 @@ export default createSbusEslintConfig({
         {
           prefix: 'src/shared/',
           message: 'presets/ must only depend on domain/ and stagebus acoustic/dsp defaults.',
+        },
+      ],
+    },
+    {
+      from: ['src/presets/'],
+      exceptFrom: ['src/presets/preset-index.ts', '**/*.test.ts'],
+      disallowPackages: [
+        {
+          pattern: 'stagebus/ui*',
+          message: 'Preset scene modules must not import stagebus/ui* subpaths.',
+        },
+      ],
+    },
+    {
+      from: ['src/presets/preset-index.ts'],
+      disallowPackages: [
+        {
+          pattern: 'stagebus/ui/styles*',
+          message: 'preset-index.ts may only import stagebus/ui/lazy-load.',
+        },
+        {
+          pattern: 'stagebus/ui/controllers*',
+          message: 'preset-index.ts may only import stagebus/ui/lazy-load.',
+        },
+        {
+          pattern: 'stagebus/ui/modal*',
+          message: 'preset-index.ts may only import stagebus/ui/lazy-load.',
+        },
+        {
+          pattern: 'stagebus/ui/toast*',
+          message: 'preset-index.ts may only import stagebus/ui/lazy-load.',
+        },
+        {
+          pattern: 'stagebus/ui/popover*',
+          message: 'preset-index.ts may only import stagebus/ui/lazy-load.',
+        },
+        {
+          pattern: 'stagebus/ui/entity-tree*',
+          message: 'preset-index.ts may only import stagebus/ui/lazy-load.',
+        },
+        {
+          pattern: 'stagebus/ui/icons*',
+          message: 'preset-index.ts may only import stagebus/ui/lazy-load.',
+        },
+        {
+          pattern: 'stagebus/ui/inspector*',
+          message: 'preset-index.ts may only import stagebus/ui/lazy-load.',
+        },
+        {
+          pattern: 'stagebus/ui/keyboard*',
+          message: 'preset-index.ts may only import stagebus/ui/lazy-load.',
+        },
+        {
+          pattern: 'stagebus/ui/combobox*',
+          message: 'preset-index.ts may only import stagebus/ui/lazy-load.',
+        },
+        {
+          pattern: 'stagebus/ui/confirm-dialog*',
+          message: 'preset-index.ts may only import stagebus/ui/lazy-load.',
+        },
+        {
+          pattern: 'stagebus/ui/help-modal*',
+          message: 'preset-index.ts may only import stagebus/ui/lazy-load.',
+        },
+        {
+          pattern: 'stagebus/ui/status-banner*',
+          message: 'preset-index.ts may only import stagebus/ui/lazy-load.',
+        },
+        {
+          pattern: 'stagebus/ui/announce*',
+          message: 'preset-index.ts may only import stagebus/ui/lazy-load.',
         },
       ],
     },
@@ -279,10 +404,6 @@ export default createSbusEslintConfig({
           prefix: 'src/sim/worker/virtual-mic-solver',
           message: 'sim/ must not import worker solver internals directly.',
         },
-        {
-          prefix: 'src/sim/worker/sim.worker',
-          message: 'sim/ must not statically import sim.worker.',
-        },
       ],
     },
     {
@@ -291,7 +412,8 @@ export default createSbusEslintConfig({
       disallowResolved: [
         {
           prefix: 'src/sim/worker/',
-          message: 'Only sim-controller.ts may dynamically load sim/worker/sim-worker-core.',
+          message:
+            'Only sim-controller.ts may dynamically load sim/worker/sim-worker-core or sim.worker.',
         },
       ],
     },
@@ -403,7 +525,7 @@ export default createSbusEslintConfig({
     },
     // App shell lazy-feature isolation (must go through app/lazy-features.ts)
     {
-      from: ['src/app/'],
+      from: ['main.ts', 'src/app/'],
       exceptFrom: ['src/app/lazy-features.ts', '**/*.test.ts'],
       disallowPackages: [LAZY_HELP_MODAL_PACKAGE_BAN],
       disallowResolved: [
@@ -481,20 +603,17 @@ export default createSbusEslintConfig({
       'src/persistence/project-file-io.ts',
       'src/persistence/project-bundle-codec.ts',
     ],
+    allowMetaUrlFiles: ['src/sim/sim-controller.ts'],
     ignores: ['**/*.test.ts', '**/*.spec.ts', '**/*.d.ts'],
   },
   noDomGlobals: {
-    files: [
-      'src/domain/**/*.ts',
-      'src/sim/worker/**/*.ts',
-      'src/presets/**/*.ts',
-      'src/state/**/*.ts',
-    ],
+    files: ['src/domain/**/*.ts', 'src/presets/**/*.ts', 'src/state/**/*.ts'],
+    workerFiles: ['src/sim/worker/**/*.ts'],
     ignores: ['**/*.test.ts'],
   },
   bannedFilenamePatterns: true,
   extraConfigs: [
-    // Keep static value-import ban on sim-worker-core in sim-controller.ts (dynamic import() is allowed)
+    // Keep static value-import ban on sim-worker-core and sim.worker in sim-controller.ts (dynamic import() / new URL is allowed)
     {
       files: ['src/sim/sim-controller.ts'],
       rules: {
@@ -507,6 +626,11 @@ export default createSbusEslintConfig({
                 allowTypeImports: true,
                 message:
                   'sim-controller.ts must dynamically import sim-worker-core only in fallback mode (type-only static imports are allowed).',
+              },
+              {
+                group: ['**/sim.worker*'],
+                message:
+                  'sim-controller.ts must spawn sim.worker via new URL(..., import.meta.url), not static import.',
               },
             ],
           },

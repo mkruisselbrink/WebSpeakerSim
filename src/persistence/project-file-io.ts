@@ -7,6 +7,7 @@
  */
 
 import { downloadTextFile, slugifyFilename } from 'stagebus/utils';
+import { supportsOpenFilePicker, supportsSaveFilePicker } from 'stagebus/utils/file-picker';
 import type { SpeakerDefinition } from '../domain/speaker/speaker-schema.js';
 import type { ProjectStore } from '../state/project-store.js';
 import type { ProjectScene } from '../domain/scene/project-types.js';
@@ -43,17 +44,7 @@ const WSS_PROJECT_PICKER_TYPES = [
   },
 ];
 
-/** Returns `true` when `win` (or global `window`) supports `showOpenFilePicker`. */
-export function supportsOpenFilePicker(win?: FilePickerWindowLike | null): boolean {
-  const target = win ?? (typeof window !== 'undefined' ? (window as FilePickerWindowLike) : null);
-  return Boolean(target && typeof target.showOpenFilePicker === 'function');
-}
-
-/** Returns `true` when `win` (or global `window`) supports `showSaveFilePicker`. */
-export function supportsSaveFilePicker(win?: FilePickerWindowLike | null): boolean {
-  const target = win ?? (typeof window !== 'undefined' ? (window as FilePickerWindowLike) : null);
-  return Boolean(target && typeof target.showSaveFilePicker === 'function');
-}
+export { supportsOpenFilePicker, supportsSaveFilePicker };
 
 function isAbortError(err: unknown): boolean {
   return Boolean(
@@ -133,7 +124,11 @@ export async function openProjectViaFilePicker(
 ): Promise<OpenProjectPickerOutcome> {
   const target =
     win ?? (typeof window !== 'undefined' ? (window as FilePickerWindowLike) : undefined);
-  if (!target || typeof target.showOpenFilePicker !== 'function') {
+  if (
+    !supportsOpenFilePicker(target) ||
+    !target ||
+    typeof target.showOpenFilePicker !== 'function'
+  ) {
     return { kind: 'unsupported' };
   }
   try {
@@ -221,7 +216,7 @@ export async function saveProjectAsViaPicker(
     win ?? (typeof window !== 'undefined' ? (window as FilePickerWindowLike) : undefined);
   const payload = await buildProjectBundleDownload(store);
 
-  if (target && typeof target.showSaveFilePicker === 'function') {
+  if (supportsSaveFilePicker(target) && target && typeof target.showSaveFilePicker === 'function') {
     try {
       const handle = await target.showSaveFilePicker({
         suggestedName: payload.filename,

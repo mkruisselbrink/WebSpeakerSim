@@ -44,7 +44,7 @@ function createMemoryRepo(): ProjectPersistenceRepositoryLike & {
 describe('project-io helpers', () => {
   it('serializes and re-imports project bundles including custom speakers and colormap', async () => {
     const srcStore = new ProjectStore(createClubCardioidPaScene());
-    srcStore.updateScene((s) => ({ ...s, name: 'Arena Main Hang #2' }));
+    srcStore.venue.setProjectName('Arena Main Hang #2');
     srcStore.view.setColormap({ palette: 'viridis', rangeMode: 'auto-12' });
 
     const customSpk = buildSpeakerFromSpec({
@@ -77,7 +77,7 @@ describe('project-io helpers', () => {
 
   it('saves scene snapshots to the repository with normalized proj-* identifiers', async () => {
     const store = new ProjectStore(createClubCardioidPaScene());
-    store.updateScene((s) => ({ ...s, name: 'Festival Delay Tower' }));
+    store.venue.setProjectName('Festival Delay Tower');
     const repo = createMemoryRepo();
 
     const fixedNow = new Date('2026-06-15T18:30:00.000Z');
@@ -92,7 +92,7 @@ describe('project-io helpers', () => {
 
   it('supports showSaveFilePicker, direct saveProjectToHandle, and showOpenFilePicker round-trips', async () => {
     const store = new ProjectStore(createClubCardioidPaScene());
-    store.updateScene((s) => ({ ...s, name: 'Touring Theater Rig' }));
+    store.venue.setProjectName('Touring Theater Rig');
     const repo = createMemoryRepo();
 
     let diskContent = '';
@@ -138,7 +138,7 @@ describe('project-io helpers', () => {
     expect(diskContent).toContain('Touring Theater Rig');
 
     // Modify scene and save directly in-place via Cmd/Ctrl+S handle
-    store.updateScene((s) => ({ ...s, name: 'Touring Theater Rig v2' }));
+    store.venue.setProjectName('Touring Theater Rig v2');
     const directRes = await saveProjectToHandle(mockHandle, store);
     expect(directRes).toEqual({ ok: true, fileName: 'touring-theater-rig.wss-project.json' });
     expect(diskContent).toContain('Touring Theater Rig v2');

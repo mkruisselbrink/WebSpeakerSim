@@ -86,7 +86,7 @@ Simulation Worker Thread (src/sim/worker/sim.worker.ts — Pure TypeScript Float
 npm install
 npm run dev          # Vite dev server with COOP/COEP headers on http://localhost:5174
 npm run build        # Production PWA bundle (dist/ + sw.js)
-npm run check:bundle # Verify <= 380 kB entry chunk and lazy code splitting
+npm run check:bundle # Verify <= 320 kB entry chunk and lazy code splitting
 npm test             # Vitest unit & integration suite (node + happy-dom)
 npm run test:e2e     # Playwright end-to-end browser suite
 ```

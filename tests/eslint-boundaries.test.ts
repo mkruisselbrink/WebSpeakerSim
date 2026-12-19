@@ -167,4 +167,98 @@ describe('ESLint architectural boundary probes', () => {
     );
     expect(reexportErrors.some((e) => e.startsWith('sbus/import-boundaries:'))).toBe(true);
   });
+
+  it('enforces M5 main.ts lazy-feature/worker bans and root-absolute path resolution', async () => {
+    const mainLazyModal = await lintSnippet(
+      'main.ts',
+      `import './src/features/speaker-library/speaker-library-modal.js';\nexport const x = 1;`,
+    );
+    expect(mainLazyModal.some((e) => e.startsWith('sbus/import-boundaries:'))).toBe(true);
+
+    const mainHelpModal = await lintSnippet(
+      'main.ts',
+      `import 'stagebus/define/sbus-help-modal';\nexport const x = 1;`,
+    );
+    expect(mainHelpModal.some((e) => e.startsWith('sbus/import-boundaries:'))).toBe(true);
+
+    const mainWorker = await lintSnippet(
+      'main.ts',
+      `import { SimulationWorkerEngine } from './src/sim/worker/sim-worker-core.js';\nexport const E = SimulationWorkerEngine;`,
+    );
+    expect(mainWorker.some((e) => e.startsWith('sbus/import-boundaries:'))).toBe(true);
+
+    const rootAbsLazy = await lintSnippet(
+      'src/app/probe-root-abs.ts',
+      `import '/src/features/charts/chart-panel.js';\nexport const x = 1;`,
+    );
+    expect(rootAbsLazy.some((e) => e.startsWith('sbus/import-boundaries:'))).toBe(true);
+  });
+
+  it('bans stagebus/ui/all and stagebus/audio-ui/all across main.ts, src/, and tests/', async () => {
+    const cases: Array<[string, string]> = [
+      ['main.ts', `import 'stagebus/ui/all';\nexport const x = 1;`],
+      ['src/app/probe-all.ts', `import 'stagebus/audio-ui/all';\nexport const x = 1;`],
+      ['tests/probe-all.ts', `import 'stagebus/ui/all';\nexport const x = 1;`],
+    ];
+    for (const [filePath, body] of cases) {
+      const errors = await lintSnippet(filePath, body);
+      expect(
+        errors.some((e) => e.startsWith('sbus/import-boundaries:')),
+        `Expected stagebus/*/all ban in ${filePath}, got: ${errors.join('; ')}`,
+      ).toBe(true);
+    }
+  });
+
+  it('enforces M5 noDomGlobals property access and workerFiles (allowing navigator/location in worker/)', async () => {
+    const domPropErrors = await lintSnippet(
+      'src/domain/probe-global-prop.ts',
+      `export const w = globalThis.window;\nexport const d = self.document;`,
+    );
+    expect(
+      domPropErrors.some((e) => e.startsWith('no-restricted-properties:')),
+      `Expected no-restricted-properties in domain/, got: ${domPropErrors.join('; ')}`,
+    ).toBe(true);
+
+    const workerBadProp = await lintSnippet(
+      'src/sim/worker/probe-worker-dom-prop.ts',
+      `export const d = globalThis.document;`,
+    );
+    expect(
+      workerBadProp.some((e) => e.startsWith('no-restricted-properties:')),
+      `Expected no-restricted-properties in sim/worker/, got: ${workerBadProp.join('; ')}`,
+    ).toBe(true);
+
+    const workerAllowedGlobals = await lintSnippet(
+      'src/sim/worker/probe-worker-ok.ts',
+      `/** Valid worker globals probe. */\nexport const cores = navigator.hardwareConcurrency;\n/** Valid worker location probe. */\nexport const origin = location.origin;`,
+    );
+    expect(workerAllowedGlobals).toEqual([]);
+  });
+
+  it('enforces allowMetaUrlFiles only on sim-controller.ts, bans import.meta.glob, and restricts preset-index stagebus/ui imports', async () => {
+    const metaUrlDisallowed = await lintSnippet(
+      'src/app/probe-meta-url.ts',
+      `export const u = new URL('../sim/worker/sim.worker.ts', import.meta.url);`,
+    );
+    expect(metaUrlDisallowed.some((e) => e.startsWith('sbus/no-meta-url-imports:'))).toBe(true);
+    expect(metaUrlDisallowed.some((e) => e.startsWith('sbus/import-boundaries:'))).toBe(true);
+
+    const metaUrlAllowedInSimController = await lintSnippet(
+      'src/sim/sim-controller.ts',
+      `/** Valid worker URL probe. */\nexport const u = new URL('./worker/sim.worker.ts', import.meta.url);`,
+    );
+    expect(metaUrlAllowedInSimController).toEqual([]);
+
+    const globDisallowed = await lintSnippet(
+      'src/app/probe-glob.ts',
+      `export const mods = import.meta.glob('./*.ts');`,
+    );
+    expect(globDisallowed.some((e) => e.startsWith('no-restricted-syntax:'))).toBe(true);
+
+    const presetUiModal = await lintSnippet(
+      'src/presets/preset-index.ts',
+      `import { sbusModalCss } from 'stagebus/ui/modal';\nexport const css = sbusModalCss;`,
+    );
+    expect(presetUiModal.some((e) => e.startsWith('sbus/import-boundaries:'))).toBe(true);
+  });
 });
