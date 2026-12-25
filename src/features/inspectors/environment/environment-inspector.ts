@@ -15,10 +15,59 @@ import type {
   IsolineStepDb,
 } from '../../../domain/acoustics/colormap.js';
 import { findGroundReflector } from '../../../domain/scene/ground-reflector.js';
+import type { CompanionStageDimensions } from '../../../embed/wss-embed-environment.js';
 import type { ProjectStore } from '../../../state/project-store.js';
 
+/** Optional configuration for {@link renderEnvironmentInspector}. */
+export interface EnvironmentInspectorOptions {
+  readonly readOnly?: boolean;
+  readonly companionStageDimensions?: CompanionStageDimensions | null;
+  readonly onMatchStageDimensions?: () => void;
+}
+
+function applyCompanionStageDimensionsFallback(
+  store: ProjectStore,
+  dims: CompanionStageDimensions,
+): void {
+  const existingStage = store.scene.surfaces.find((sf) => sf.role === 'stage');
+  if (existingStage) {
+    store.entities.updateSurface(existingStage.id, {
+      xStart: -dims.depthM,
+      xEnd: 0,
+      yCenter: 0,
+      widthStart: dims.widthM,
+      widthEnd: dims.widthM,
+    });
+  } else {
+    store.entities.addSurface({
+      name: 'Stage Deck',
+      role: 'stage',
+      enabled: true,
+      xStart: -dims.depthM,
+      xEnd: 0,
+      yCenter: 0,
+      widthStart: dims.widthM,
+      widthEnd: dims.widthM,
+      zStart: 0.9,
+      zEnd: 0.9,
+      earHeightM: 1.55,
+    });
+  }
+  const halfWidth = dims.widthM * 0.5 + 1.5;
+  store.venue.setVenueBounds({
+    xMin: Math.min(store.scene.planBounds.xMin, Math.floor(-dims.depthM - 1)),
+    yMin: Math.min(store.scene.planBounds.yMin, -Math.ceil(halfWidth)),
+    yMax: Math.max(store.scene.planBounds.yMax, Math.ceil(halfWidth)),
+  });
+}
+
 /** Renders the atmosphere, ground reflection, colormap, and venue bounds inspector. */
-export function renderEnvironmentInspector(store: ProjectStore): TemplateResult {
+export function renderEnvironmentInspector(
+  store: ProjectStore,
+  options: EnvironmentInspectorOptions = {},
+): TemplateResult {
+  const readOnly = Boolean(options.readOnly);
+  const companionStage = options.companionStageDimensions ?? null;
   const scene = store.scene;
   const cmap = store.view.colormap;
   const speedOfSound = computeSpeedOfSoundMpS(scene.atmosphere);
@@ -38,6 +87,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
             type="text"
             id="env-project-name"
             name="project-name"
+            ?disabled=${readOnly}
             .value=${scene.name}
             @change=${(ev: Event) =>
               store.venue.setProjectName((ev.target as HTMLInputElement).value)}
@@ -52,6 +102,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
             step="1"
             min="-40"
             max="6"
+            ?disabled=${readOnly}
             .value=${String(scene.driveOffsetDb)}
             @input=${(ev: Event) =>
               store.venue.setDriveOffsetDb(numVal(ev, scene.driveOffsetDb), 'env-drive')}
@@ -74,6 +125,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               min="-20"
               max="50"
               data-testid="env-temp-c"
+              ?disabled=${readOnly}
               .value=${String(scene.atmosphere.temperatureCelsius)}
               @input=${(ev: Event) =>
                 store.venue.setAtmosphere(
@@ -91,6 +143,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               min="5"
               max="100"
               data-testid="env-rh-pct"
+              ?disabled=${readOnly}
               .value=${String(scene.atmosphere.relativeHumidityPercent)}
               @input=${(ev: Event) =>
                 store.venue.setAtmosphere(
@@ -110,6 +163,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               type="number"
               name="env-pressure-kpa"
               step="0.5"
+              ?disabled=${readOnly}
               .value=${String(scene.atmosphere.pressureKpa)}
               @input=${(ev: Event) =>
                 store.venue.setAtmosphere(
@@ -132,6 +186,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
             step="0.05"
             min="0"
             max="1"
+            ?disabled=${readOnly}
             .value=${String(ground?.reflectionFactor ?? 0.9)}
             @input=${(ev: Event) =>
               store.venue.setGroundReflection(
@@ -150,6 +205,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
           <select
             id="env-cmap-range"
             name="env-cmap-range"
+            ?disabled=${readOnly}
             .value=${cmap.rangeMode}
             @change=${(ev: Event) =>
               store.view.setColormap({
@@ -178,6 +234,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
           <select
             id="env-cmap-palette"
             name="env-cmap-palette"
+            ?disabled=${readOnly}
             .value=${cmap.palette}
             @change=${(ev: Event) =>
               store.view.setColormap({
@@ -200,6 +257,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
           <select
             id="env-cmap-contours"
             name="env-cmap-contours"
+            ?disabled=${readOnly}
             .value=${String(cmap.isolineStepDb)}
             @change=${(ev: Event) =>
               store.view.setColormap({
@@ -223,6 +281,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
                       type="number"
                       name="env-cmap-min"
                       step="3"
+                      ?disabled=${readOnly}
                       .value=${String(cmap.minSplDb)}
                       @input=${(ev: Event) =>
                         store.view.setColormap({ minSplDb: numVal(ev, cmap.minSplDb) })}
@@ -234,6 +293,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
                       type="number"
                       name="env-cmap-max"
                       step="3"
+                      ?disabled=${readOnly}
                       .value=${String(cmap.maxSplDb)}
                       @input=${(ev: Event) =>
                         store.view.setColormap({ maxSplDb: numVal(ev, cmap.maxSplDb) })}
@@ -248,6 +308,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
             <input
               type="checkbox"
               name="env-cmap-stepped"
+              ?disabled=${readOnly}
               .checked=${cmap.stepped}
               @change=${(ev: Event) =>
                 store.view.setColormap({
@@ -262,6 +323,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
             <input
               type="checkbox"
               name="env-cmap-outside"
+              ?disabled=${readOnly}
               .checked=${cmap.showOutsideSurfaces}
               @change=${(ev: Event) =>
                 store.view.setColormap({
@@ -275,6 +337,30 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
 
       <div class="sbus-form-section">
         <div class="sbus-form-section-title">Venue Grid Bounds & Section Slice (m)</div>
+        ${
+          companionStage
+            ? html`
+                <div class="field-row insp-mb-6">
+                  <button
+                    type="button"
+                    class="sbus-btn sbus-btn-xs"
+                    data-testid="btn-match-stage-dimensions"
+                    ?disabled=${readOnly}
+                    title="Match stage surface width & depth from ${companionStage.label} (${companionStage.widthM.toFixed(1)}m × ${companionStage.depthM.toFixed(1)}m)"
+                    @click=${() => {
+                      if (options.onMatchStageDimensions) {
+                        options.onMatchStageDimensions();
+                      } else {
+                        applyCompanionStageDimensionsFallback(store, companionStage);
+                      }
+                    }}
+                  >
+                    Match Stage Dimensions from Stage Plot
+                  </button>
+                </div>
+              `
+            : nothing
+        }
         <div class="sbus-xy-grid">
           <label class="sbus-mini-field">
             <span>X Min (m)</span>
@@ -283,6 +369,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               name="env-bounds-xmin"
               step="1"
               data-testid="env-bounds-xmin"
+              ?disabled=${readOnly}
               .value=${String(scene.planBounds.xMin)}
               @change=${(ev: Event) =>
                 store.venue.setVenueBounds(
@@ -298,6 +385,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               name="env-bounds-xmax"
               step="1"
               data-testid="env-bounds-xmax"
+              ?disabled=${readOnly}
               .value=${String(scene.planBounds.xMax)}
               @change=${(ev: Event) =>
                 store.venue.setVenueBounds(
@@ -313,6 +401,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               name="env-bounds-ymin"
               step="1"
               data-testid="env-bounds-ymin"
+              ?disabled=${readOnly}
               .value=${String(scene.planBounds.yMin)}
               @change=${(ev: Event) =>
                 store.venue.setVenueBounds(
@@ -328,6 +417,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               name="env-bounds-ymax"
               step="1"
               data-testid="env-bounds-ymax"
+              ?disabled=${readOnly}
               .value=${String(scene.planBounds.yMax)}
               @change=${(ev: Event) =>
                 store.venue.setVenueBounds(
@@ -346,6 +436,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               step="0.5"
               min="2"
               data-testid="env-bounds-zmax"
+              ?disabled=${readOnly}
               .value=${String(scene.sectionBounds.zMax)}
               @change=${(ev: Event) =>
                 store.venue.setVenueBounds(
@@ -361,6 +452,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               name="env-slice-y"
               step="0.5"
               data-testid="env-slice-y"
+              ?disabled=${readOnly}
               .value=${String(Number(scene.sectionBounds.sliceYM.toFixed(2)))}
               @input=${(ev: Event) =>
                 store.venue.setSliceYM(numVal(ev, scene.sectionBounds.sliceYM), 'env-slice')}
