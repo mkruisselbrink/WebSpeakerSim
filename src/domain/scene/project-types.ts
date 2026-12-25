@@ -51,6 +51,15 @@ export interface DspGroup {
   readonly dsp: SourceDspConfig;
 }
 
+/** Link binding a placed speaker or sub array to a StageManifest catalog model & optional asset. */
+export interface WssSpeakerCatalogRef {
+  readonly modelId: string;
+  readonly modelName: string;
+  readonly assetId?: string;
+  readonly assetSha256?: string;
+  readonly boxTypeIndex?: number;
+}
+
 /** Placed full-range point-source loudspeaker instance in the 3D venue scene. */
 export interface PointSourceInstance {
   readonly id: string;
@@ -65,6 +74,7 @@ export interface PointSourceInstance {
   readonly trimDelayMs: number;
   readonly invertPolarity: boolean;
   readonly muted: boolean;
+  readonly catalogRef?: WssSpeakerCatalogRef;
 }
 
 /** Supported subwoofer array geometry and electronic steering topologies. */
@@ -77,7 +87,7 @@ export interface SubArrayInstance {
   readonly speakerId: string;
   readonly dspGroupId: string;
   readonly mode: SubArrayMode;
-  /** Total number of subwoofer enclosures in the array (1..24). */
+  /** Total number of subwoofer enclosures in the array (1..32). */
   readonly boxCount: number;
   /** Array reference center position in world meters. */
   readonly origin: Vec3;
@@ -92,6 +102,7 @@ export interface SubArrayInstance {
   /** Desired horizontal coverage splay angle in degrees for delay-arc mode (e.g. 90 deg). */
   readonly arcAngleDeg: number;
   readonly muted: boolean;
+  readonly catalogRef?: WssSpeakerCatalogRef;
 }
 
 /** Virtual measurement microphone position used for transfer function and arrival analysis. */

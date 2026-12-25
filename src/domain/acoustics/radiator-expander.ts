@@ -9,7 +9,7 @@
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import { DEFAULT_SOURCE_DSP_CONFIG, compileDspChain, type CompiledDspChain } from 'stagebus/dsp';
 import type { SpeakerDefinition } from '../speaker/speaker-schema.js';
-import type { DspGroup, ProjectScene } from '../scene/project-types.js';
+import type { DspGroup, PointSourceInstance, ProjectScene } from '../scene/project-types.js';
 import type { DirectivityBalloon } from './directivity-balloon.js';
 import { expandSubwooferArray } from './sub-array-designer.js';
 import {
@@ -41,6 +41,23 @@ export interface ActiveRadiator {
   /** Reference 1-meter nominal drive SPL in dB (`maxContinuousSpl1mDb + scene.driveOffsetDb`). */
   readonly drive1mDbSpl: number;
   readonly dspChain: CompiledDspChain;
+}
+
+/** Minimum lateral offset from Y = 0 (in meters) required to spawn an L/R mirrored twin. */
+export const MIRROR_CENTERLINE_EPSILON_M = 1e-3;
+
+/** Returns true when `ps` mirrors symmetrically across Y = 0 (excluding centerline sources). */
+export function isPointSourceMirrored(
+  ps: Pick<PointSourceInstance, 'mirrorLeftRight' | 'position'>,
+): boolean {
+  return Boolean(ps.mirrorLeftRight && Math.abs(ps.position.y) > MIRROR_CENTERLINE_EPSILON_M);
+}
+
+/** Returns physical cabinet count (2 when L/R mirrored off-centerline, else 1). */
+export function pointSourceCabinetCount(
+  ps: Pick<PointSourceInstance, 'mirrorLeftRight' | 'position'>,
+): number {
+  return isPointSourceMirrored(ps) ? 2 : 1;
 }
 
 /** Derives the display label for a left/right mirrored counterpart of a point source. */
@@ -153,7 +170,7 @@ export function expandSceneRadiators(
       muted: ps.muted,
     });
 
-    if (ps.mirrorLeftRight && Math.abs(ps.position.y) > 1e-3) {
+    if (isPointSourceMirrored(ps)) {
       pushRadiator({
         id: `${ps.id}:mirror`,
         label: formatMirroredSourceLabel(ps.name),

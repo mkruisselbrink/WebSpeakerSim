@@ -5,7 +5,18 @@
  * Tier-3 `IndexedDB` persistence (`web-speaker-sim-db` v2) backed by `stagebus/state`.
  */
 
-import { IdbRepository, type IdbFactoryLike, type StoragePersistenceError } from 'stagebus/state';
+import {
+  createSessionIdbRepository,
+  DEFAULT_ASSETS_STORE,
+  DEFAULT_DRAFTS_STORE,
+  type SessionIdbRepositoryOptions,
+} from 'stagebus/session';
+import {
+  IdbRepository,
+  type IdbFactoryLike,
+  type SnapshotRepository,
+  type StoragePersistenceError,
+} from 'stagebus/state';
 import type { ColormapConfig } from '../domain/acoustics/colormap.js';
 import type { ProjectScene } from '../domain/scene/project-types.js';
 import {
@@ -14,7 +25,18 @@ import {
 } from '../domain/speaker/speaker-json-codec.js';
 import type { SpeakerDefinition } from '../domain/speaker/speaker-schema.js';
 
-/** IndexedDB database name used by WebSpeakerSim. */
+/** IndexedDB database name for the fresh v1 session store (`wss-session-db`). */
+export const WSS_IDB_NAME = 'wss-session-db' as const;
+/** IndexedDB schema version for `wss-session-db`. */
+export const WSS_IDB_VERSION = 1 as const;
+/** Object store name for session document drafts (`keyPath: 'docId'`). */
+export const WSS_DRAFTS_STORE = DEFAULT_DRAFTS_STORE;
+/** Object store name for cached binary catalog assets (`keyPath: 'assetId'`). */
+export const WSS_ASSETS_STORE = DEFAULT_ASSETS_STORE;
+/** Object store name for persisted custom speaker definitions (`keyPath: 'id'`). */
+export const WSS_SPEAKERS_STORE = 'speakers' as const;
+
+/** IndexedDB database name used by legacy WebSpeakerSim storage (retired in M4). */
 export const IDB_DATABASE_NAME = 'web-speaker-sim-db';
 /** IndexedDB schema version for `web-speaker-sim-db`. */
 export const IDB_DATABASE_VERSION = 2;
@@ -59,11 +81,43 @@ export interface SessionStorageRepositoryOptions {
   readonly indexedDbFactory?: IDBFactory | IdbFactoryLike | null;
 }
 
+/**
+ * Creates a configured `IdbRepository` for `wss-session-db` v1 with `'drafts'`,
+ * `'assets'`, and `'speakers'` object stores.
+ */
+export function createWssSessionIdbRepository(
+  options: Partial<Omit<SessionIdbRepositoryOptions, 'dbName' | 'dbVersion' | 'extraStores'>> = {},
+): IdbRepository {
+  return createSessionIdbRepository({
+    dbName: WSS_IDB_NAME,
+    dbVersion: WSS_IDB_VERSION,
+    extraStores: [{ name: WSS_SPEAKERS_STORE, keyPath: 'id' }],
+    ...options,
+  });
+}
+
+function isSnapshotRepository(
+  value: SnapshotRepository | SessionStorageRepositoryOptions | undefined,
+): value is SnapshotRepository {
+  return Boolean(
+    value &&
+    typeof value === 'object' &&
+    typeof (value as SnapshotRepository).get === 'function' &&
+    typeof (value as SnapshotRepository).put === 'function' &&
+    typeof (value as SnapshotRepository).getAll === 'function',
+  );
+}
+
 /** IndexedDB repository managing saved projects, custom speaker definitions, and the active file handle. */
 export class SessionStorageRepository {
-  private readonly repo: IdbRepository;
+  private readonly repo: SnapshotRepository;
 
-  constructor(options: SessionStorageRepositoryOptions = {}) {
+  constructor(repoOrOptions?: SnapshotRepository | SessionStorageRepositoryOptions) {
+    if (isSnapshotRepository(repoOrOptions)) {
+      this.repo = repoOrOptions;
+      return;
+    }
+    const options = repoOrOptions ?? {};
     this.repo = new IdbRepository({
       dbName: IDB_DATABASE_NAME,
       dbVersion: IDB_DATABASE_VERSION,

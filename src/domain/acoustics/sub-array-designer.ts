@@ -32,6 +32,17 @@ export interface TimeAlignmentRecommendation {
   readonly recommendedInvertPolarity: boolean;
 }
 
+/** Minimum supported enclosure count in a subwoofer array. */
+export const SUB_ARRAY_MIN_BOXES = 1;
+/** Maximum supported enclosure count in a subwoofer array. */
+export const SUB_ARRAY_MAX_BOXES = 32;
+
+/** Clamps a subwoofer array enclosure count to the simulator's supported `[1..32]` range. */
+export function clampSubArrayBoxCount(boxCount: number): number {
+  if (!Number.isFinite(boxCount)) return SUB_ARRAY_MIN_BOXES;
+  return Math.max(SUB_ARRAY_MIN_BOXES, Math.min(SUB_ARRAY_MAX_BOXES, Math.round(boxCount)));
+}
+
 /** Quarter-wavelength spacing lambda / 4 = c / (4 * f_tune) for 2-element gradient/end-fire nulling. */
 export function computeQuarterWaveSpacingM(
   tuningFrequencyHz: number,
@@ -49,7 +60,7 @@ export function expandSubwooferArray(
   subArray: SubArrayInstance,
   speedOfSoundMpS: number = 343.2,
 ): GeneratedSubCabinet[] {
-  const count = Math.max(1, Math.min(32, Math.round(subArray.boxCount)));
+  const count = clampSubArrayBoxCount(subArray.boxCount);
   const c = Math.max(250, speedOfSoundMpS);
   const azRad = subArray.azimuthDeg * DEG_TO_RAD;
   const fwdX = Math.cos(azRad);

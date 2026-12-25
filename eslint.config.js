@@ -187,37 +187,42 @@ export default createSbusEslintConfig({
         {
           prefix: 'src/sim/',
           message:
-            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, embed/, or shared/.',
         },
         {
           prefix: 'src/state/',
           message:
-            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, embed/, or shared/.',
         },
         {
           prefix: 'src/persistence/',
           message:
-            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, embed/, or shared/.',
         },
         {
           prefix: 'src/presets/',
           message:
-            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, embed/, or shared/.',
         },
         {
           prefix: 'src/features/',
           message:
-            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, embed/, or shared/.',
         },
         {
           prefix: 'src/app/',
           message:
-            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, embed/, or shared/.',
+        },
+        {
+          prefix: 'src/embed/',
+          message:
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, embed/, or shared/.',
         },
         {
           prefix: 'src/shared/',
           message:
-            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, or shared/.',
+            'domain/ must not depend on sim/, state/, persistence/, presets/, features/, app/, embed/, or shared/.',
         },
       ],
     },
@@ -523,6 +528,114 @@ export default createSbusEslintConfig({
         },
       ],
     },
+    // DAG: embed/ (pure StageManifest embed helpers, asset cache, demand summary, vector SVGs)
+    {
+      from: ['src/embed/'],
+      exceptFrom: ['**/*.test.ts'],
+      disallowPackages: [
+        ...GLOBAL_BARREL_BANS,
+        {
+          pattern: 'lit',
+          allowTypeImports: true,
+          message: 'embed/ modules must not import Lit runtime.',
+        },
+        {
+          pattern: 'lit/*',
+          message: 'embed/ modules must not import lit/* subpaths.',
+        },
+        {
+          pattern: 'stagebus/define*',
+          message: 'embed/ modules must not import UI, chart, or canvas subpaths.',
+        },
+        {
+          pattern: 'stagebus/ui*',
+          message: 'embed/ modules must not import UI, chart, or canvas subpaths.',
+        },
+        {
+          pattern: 'stagebus/audio-ui*',
+          message: 'embed/ modules must not import UI, chart, or canvas subpaths.',
+        },
+        {
+          pattern: 'stagebus/charts*',
+          message: 'embed/ modules must not import UI, chart, or canvas subpaths.',
+        },
+        {
+          pattern: 'stagebus/canvas*',
+          message: 'embed/ modules must not import UI, chart, or canvas subpaths.',
+        },
+      ],
+      disallowResolved: [
+        { prefix: 'src/app/', message: 'embed/ must not depend on app/.' },
+        { prefix: 'src/sim/', message: 'embed/ must not depend on sim/.' },
+        { prefix: 'src/presets/', message: 'embed/ must not depend on presets/.' },
+      ],
+    },
+    {
+      from: ['src/embed/'],
+      exceptFrom: ['src/embed/wss-catalog-assets.ts', '**/*.test.ts'],
+      disallowResolved: [
+        {
+          prefix: 'src/features/',
+          message:
+            'embed/ modules must not depend on features/ (only wss-catalog-assets.ts may dynamically import gll-importer.ts).',
+        },
+      ],
+    },
+    {
+      from: ['src/embed/wss-catalog-assets.ts'],
+      disallowResolved: [
+        {
+          prefix: 'src/features/speaker-library/speaker-library-modal',
+          message:
+            'wss-catalog-assets.ts may only import importers/gll-importer.ts from features/.',
+        },
+        {
+          prefix: 'src/features/topbar/',
+          message:
+            'wss-catalog-assets.ts may only import importers/gll-importer.ts from features/.',
+        },
+        {
+          prefix: 'src/features/sidebar/',
+          message:
+            'wss-catalog-assets.ts may only import importers/gll-importer.ts from features/.',
+        },
+        {
+          prefix: 'src/features/viewport/',
+          message:
+            'wss-catalog-assets.ts may only import importers/gll-importer.ts from features/.',
+        },
+        {
+          prefix: 'src/features/charts/',
+          message:
+            'wss-catalog-assets.ts may only import importers/gll-importer.ts from features/.',
+        },
+        {
+          prefix: 'src/features/inspectors/',
+          message:
+            'wss-catalog-assets.ts may only import importers/gll-importer.ts from features/.',
+        },
+        {
+          prefix: 'src/features/projects/',
+          message:
+            'wss-catalog-assets.ts may only import importers/gll-importer.ts from features/.',
+        },
+        {
+          prefix: 'src/features/start/',
+          message:
+            'wss-catalog-assets.ts may only import importers/gll-importer.ts from features/.',
+        },
+        {
+          prefix: 'src/features/event-speakers/',
+          message:
+            'wss-catalog-assets.ts may only import importers/gll-importer.ts from features/.',
+        },
+        {
+          prefix: 'src/features/speaker-card/',
+          message:
+            'wss-catalog-assets.ts may only import importers/gll-importer.ts from features/.',
+        },
+      ],
+    },
     // App shell lazy-feature isolation (must go through app/lazy-features.ts)
     {
       from: ['main.ts', 'src/app/'],
@@ -602,12 +715,19 @@ export default createSbusEslintConfig({
       'src/features/speaker-library/importers/import-dispatch.ts',
       'src/persistence/project-file-io.ts',
       'src/persistence/project-bundle-codec.ts',
+      'src/embed/wss-catalog-assets.ts',
     ],
     allowMetaUrlFiles: ['src/sim/sim-controller.ts'],
     ignores: ['**/*.test.ts', '**/*.spec.ts', '**/*.d.ts'],
   },
   noDomGlobals: {
-    files: ['src/domain/**/*.ts', 'src/presets/**/*.ts', 'src/state/**/*.ts'],
+    files: [
+      'src/domain/**/*.ts',
+      'src/presets/**/*.ts',
+      'src/state/**/*.ts',
+      'src/embed/wss-embed-summary.ts',
+      'src/embed/wss-summary-svg.ts',
+    ],
     workerFiles: ['src/sim/worker/**/*.ts'],
     ignores: ['**/*.test.ts'],
   },

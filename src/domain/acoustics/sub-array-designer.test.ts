@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { getBuiltinSpeakerMap } from '../speaker/builtin-speakers.js';
 import type { ProjectScene, SubArrayInstance } from '../scene/project-types.js';
 import {
+  clampSubArrayBoxCount,
   computeQuarterWaveSpacingM,
   computeTimeAlignmentAtPoint,
   expandSubwooferArray,
@@ -167,5 +168,36 @@ describe('sub-array-designer', () => {
     const dTgt = Math.hypot(10, 0, 1.6 - 3);
     expect(rec.recommendedDeltaDelayMs).toBeCloseTo(((dRef - dTgt) / 343.2) * 1000, 4);
     expect(rec.recommendedInvertPolarity).toBe(true);
+  });
+
+  it('clamps subwoofer array box counts to [1..32] and guards non-finite inputs', () => {
+    expect(clampSubArrayBoxCount(0)).toBe(1);
+    expect(clampSubArrayBoxCount(-5)).toBe(1);
+    expect(clampSubArrayBoxCount(1)).toBe(1);
+    expect(clampSubArrayBoxCount(2.6)).toBe(3);
+    expect(clampSubArrayBoxCount(32)).toBe(32);
+    expect(clampSubArrayBoxCount(40)).toBe(32);
+    expect(clampSubArrayBoxCount(Number.NaN)).toBe(1);
+    expect(clampSubArrayBoxCount(Number.POSITIVE_INFINITY)).toBe(1);
+
+    const clamped = expandSubwooferArray(
+      {
+        id: 'sa-clamp',
+        name: 'Clamp',
+        speakerId: 'builtin-sub-18-reflex',
+        dspGroupId: 'grp-sub',
+        mode: 'broadside',
+        boxCount: 40,
+        origin: { x: 0, y: 0, z: 0 },
+        azimuthDeg: 0,
+        spacingM: 1,
+        cardioidDepthOffsetM: 0.8,
+        tuningFrequencyHz: 63,
+        arcAngleDeg: 60,
+        muted: false,
+      },
+      c,
+    );
+    expect(clamped).toHaveLength(32);
   });
 });
