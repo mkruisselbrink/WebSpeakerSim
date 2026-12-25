@@ -1,11 +1,7 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // SPDX-License-Identifier: MIT
 
-import {
-  CROSS_ORIGIN_ISOLATION_HEADERS,
-  sbusLocalDevPlugin,
-  sbusPwaPlugin,
-} from 'stagebus/pwa/vite';
+import { sbusLocalDevPlugin, sbusPwaPlugin } from 'stagebus/pwa/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -14,7 +10,7 @@ export default defineConfig({
     sbusPwaPlugin({
       cachePrefix: 'wss-precache-',
       cacheVersion: 'v3',
-      crossOriginIsolation: true,
+      crossOriginIsolation: false,
       staticPaths: [
         '/index.html',
         '/manifest.webmanifest',
@@ -37,17 +33,25 @@ export default defineConfig({
       'lit/directives/style-map.js',
       'stagebus/acoustics',
       'stagebus/audio-ui/dsp-chain-editor',
+      'stagebus/audio-ui/speaker-acoustics-card',
       'stagebus/canvas',
       'stagebus/charts',
       'stagebus/contracts/wss',
       'stagebus/contracts/wss/validate-project',
+      'stagebus/define/sbus-confirm-dialog',
       'stagebus/define/sbus-dsp-chain-editor',
       'stagebus/define/sbus-help-modal',
       'stagebus/define/sbus-modal',
+      'stagebus/define/sbus-session-conflict-dialog',
       'stagebus/define/sbus-speaker-acoustics-card',
+      'stagebus/define/sbus-status-banner',
       'stagebus/define/sbus-toast',
       'stagebus/dsp',
+      'stagebus/embed',
+      'stagebus/embed/contracts',
       'stagebus/pwa/client',
+      'stagebus/session',
+      'stagebus/session/browser',
       'stagebus/state',
       'stagebus/ui/controllers',
       'stagebus/ui/entity-tree',
@@ -60,12 +64,6 @@ export default defineConfig({
       'stagebus/ui/toast-controller',
       'stagebus/utils',
     ],
-  },
-  server: {
-    headers: CROSS_ORIGIN_ISOLATION_HEADERS,
-  },
-  preview: {
-    headers: CROSS_ORIGIN_ISOLATION_HEADERS,
   },
   worker: {
     format: 'es',
