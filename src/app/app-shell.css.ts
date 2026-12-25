@@ -45,6 +45,41 @@ export const appShellStyles = [
       box-sizing: border-box;
     }
 
+    .wss-start-host,
+    .wss-speaker-card-host {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    .wss-embed-pending {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .wss-embed-pending-card {
+      padding: 18px 22px;
+      border-radius: var(--_sbus-radius-lg);
+      background: var(--_sbus-bg-panel);
+      border: 1px solid var(--_sbus-border-card);
+      color: var(--_sbus-text-secondary);
+      font-size: 13px;
+    }
+
+    .wss-banner-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .wss-banner-btn {
+      font-size: 11px;
+      padding: 3px 8px;
+    }
+
     /* --- Main Workspace Split --- */
     .workspace {
       display: grid;
@@ -92,7 +127,7 @@ export const appShellStyles = [
       flex-shrink: 0;
     }
 
-    /* --- Right Dock (Scene Tree + Inspector) --- */
+    /* --- Right Dock (Scene Tree / Event Speakers + Inspector) --- */
     .right-dock {
       display: flex;
       flex-direction: column;
@@ -102,7 +137,36 @@ export const appShellStyles = [
       overflow: hidden;
     }
 
-    .scene-sidebar {
+    .right-dock-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--_sbus-border-subtle);
+      background: var(--_sbus-bg-header);
+      flex-shrink: 0;
+    }
+
+    .right-dock-tab {
+      font: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 8px;
+      border-radius: var(--_sbus-radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--_sbus-text-muted);
+      cursor: pointer;
+    }
+
+    .right-dock-tab[data-active='true'] {
+      background: var(--_sbus-bg-elevated);
+      border-color: var(--_sbus-border-strong);
+      color: var(--_sbus-text-primary);
+    }
+
+    .scene-sidebar,
+    .event-speakers-dock {
       display: flex;
       flex-direction: column;
       gap: 8px;

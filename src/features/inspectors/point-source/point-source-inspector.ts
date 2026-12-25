@@ -12,11 +12,18 @@ import { live } from 'lit/directives/live.js';
 import type { ProjectStore } from '../../../state/project-store.js';
 import type { PointSourceInstance } from '../../../domain/scene/project-types.js';
 
+/** Optional configuration for {@link renderPointSourceInspector}. */
+export interface PointSourceInspectorOptions {
+  readonly readOnly?: boolean;
+}
+
 /** Renders the property inspector for a point-source loudspeaker enclosure. */
 export function renderPointSourceInspector(
   store: ProjectStore,
   ps: PointSourceInstance,
+  options: PointSourceInspectorOptions = {},
 ): TemplateResult {
+  const readOnly = Boolean(options.readOnly);
   const scene = store.scene;
   const speakers = store.speakers.getAll();
   const activeSpk = store.speakers.getById(ps.speakerId);
@@ -30,7 +37,10 @@ export function renderPointSourceInspector(
         <button
           class="sbus-btn sbus-btn-xs sbus-btn-danger"
           data-testid="btn-delete-entity"
-          @click=${() => store.entities.removePointSource(ps.id)}
+          ?disabled=${readOnly}
+          @click=${() => {
+            if (!readOnly) store.entities.removePointSource(ps.id);
+          }}
         >
           Delete
         </button>
@@ -45,6 +55,7 @@ export function renderPointSourceInspector(
             id="ps-name-input"
             name="ps-name"
             data-testid="ps-name-input"
+            ?disabled=${readOnly}
             .value=${ps.name}
             @change=${(ev: Event) =>
               store.entities.updatePointSource(ps.id, {
@@ -62,6 +73,7 @@ export function renderPointSourceInspector(
                 id="ps-speaker-select"
                 name="ps-speaker"
                 data-testid="ps-speaker-select"
+                ?disabled=${readOnly}
                 .value=${live(ps.speakerId)}
                 @change=${(ev: Event) =>
                   store.entities.updatePointSource(ps.id, {
@@ -104,6 +116,7 @@ export function renderPointSourceInspector(
                 id="ps-group-select"
                 name="ps-dsp-group"
                 data-testid="ps-group-select"
+                ?disabled=${readOnly}
                 .value=${live(ps.dspGroupId)}
                 @change=${(ev: Event) =>
                   store.entities.updatePointSource(ps.id, {
@@ -126,6 +139,7 @@ export function renderPointSourceInspector(
               type="checkbox"
               name="ps-mirror-lr"
               data-testid="ps-mirror-checkbox"
+              ?disabled=${readOnly}
               .checked=${ps.mirrorLeftRight}
               @change=${(ev: Event) =>
                 store.entities.updatePointSource(ps.id, {
@@ -138,6 +152,7 @@ export function renderPointSourceInspector(
             <input
               type="checkbox"
               name="ps-muted"
+              ?disabled=${readOnly}
               .checked=${ps.muted}
               @change=${(ev: Event) =>
                 store.entities.updatePointSource(ps.id, {
@@ -159,6 +174,7 @@ export function renderPointSourceInspector(
               name="ps-pos-x"
               step="0.1"
               data-testid="ps-pos-x"
+              ?disabled=${readOnly}
               .value=${String(Number(ps.position.x.toFixed(2)))}
               @input=${(ev: Event) =>
                 store.entities.updatePointSource(
@@ -175,6 +191,7 @@ export function renderPointSourceInspector(
               name="ps-pos-y"
               step="0.1"
               data-testid="ps-pos-y"
+              ?disabled=${readOnly}
               .value=${String(Number(ps.position.y.toFixed(2)))}
               @input=${(ev: Event) =>
                 store.entities.updatePointSource(
@@ -191,6 +208,7 @@ export function renderPointSourceInspector(
               name="ps-pos-z"
               step="0.1"
               data-testid="ps-pos-z"
+              ?disabled=${readOnly}
               .value=${String(Number(ps.position.z.toFixed(2)))}
               @input=${(ev: Event) =>
                 store.entities.updatePointSource(
@@ -210,6 +228,7 @@ export function renderPointSourceInspector(
               name="ps-azimuth"
               step="1"
               data-testid="ps-azimuth"
+              ?disabled=${readOnly}
               .value=${String(Number(ps.orientation.azimuthDeg.toFixed(1)))}
               @input=${(ev: Event) =>
                 store.entities.updatePointSource(
@@ -231,6 +250,7 @@ export function renderPointSourceInspector(
               name="ps-tilt"
               step="1"
               data-testid="ps-tilt"
+              ?disabled=${readOnly}
               .value=${String(Number(ps.orientation.tiltDeg.toFixed(1)))}
               @input=${(ev: Event) =>
                 store.entities.updatePointSource(
@@ -251,6 +271,7 @@ export function renderPointSourceInspector(
               type="number"
               name="ps-roll"
               step="5"
+              ?disabled=${readOnly}
               .value=${String(Number(ps.orientation.rollDeg.toFixed(1)))}
               @input=${(ev: Event) =>
                 store.entities.updatePointSource(
@@ -277,6 +298,7 @@ export function renderPointSourceInspector(
               type="number"
               name="ps-trim-gain"
               step="0.5"
+              ?disabled=${readOnly}
               .value=${String(ps.trimGainDb)}
               @input=${(ev: Event) =>
                 store.entities.updatePointSource(
@@ -293,6 +315,7 @@ export function renderPointSourceInspector(
               name="ps-trim-delay"
               step="0.1"
               min="0"
+              ?disabled=${readOnly}
               .value=${String(ps.trimDelayMs)}
               @input=${(ev: Event) =>
                 store.entities.updatePointSource(
@@ -308,6 +331,7 @@ export function renderPointSourceInspector(
             <input
               type="checkbox"
               name="ps-invert-polarity"
+              ?disabled=${readOnly}
               .checked=${ps.invertPolarity}
               @change=${(ev: Event) =>
                 store.entities.updatePointSource(ps.id, {

@@ -3,7 +3,8 @@
 
 /**
  * Single-row 3-Zone Topbar template view (`src/features/topbar/topbar-view.ts`),
- * composing `scene-popover.ts`, `heatmap-popover.ts`, and `analysis-band-options.ts`.
+ * composing `scene-popover.ts`, `heatmap-popover.ts`, `analysis-band-options.ts`,
+ * and an isolated `renderEmbeddedDocSlot` container for future multi-doc switcher swaps.
  */
 
 import {
@@ -28,10 +29,22 @@ import {
   renderWssAppMarkSvg,
 } from './wss-icons.js';
 
+/** Props consumed by `renderEmbeddedDocSlot`. */
+export interface EmbeddedDocSlotProps {
+  readonly docTitle: string;
+  readonly dirty: boolean;
+  readonly readOnly: boolean;
+}
+
 /** Props consumed by `renderTopbarZone1`. */
 export interface TopbarZone1Props {
   readonly store: ProjectStore;
   readonly activePresetId: string;
+  readonly docTitle?: string;
+  readonly dirty?: boolean;
+  readonly readOnly?: boolean;
+  readonly embedded?: boolean;
+  readonly saving?: boolean;
   readonly isSceneModified?: boolean;
   readonly activeFileName?: string;
   readonly hasUnsavedFileChanges?: boolean;
@@ -45,54 +58,143 @@ export interface TopbarZone3Props {
   readonly layoutMode: ViewportLayoutMode;
   readonly chartDrawerExpanded: boolean;
   readonly updateReady?: boolean;
+  readonly embedded?: boolean;
+  readonly embeddedCanFullscreen?: boolean;
   readonly onEmit: TopbarEmitFn;
 }
 
-/** Renders Zone 1 of the toolbar: Brand, Scene/Project Menu, and Undo/Redo. */
+/**
+ * Isolated left-hand document title/brand slot rendered in `?embed=1` mode so a follow-up
+ * StageManifest pass can replace it with a shared `[Document ▾] [+] [⋯]` switcher cleanly.
+ */
+export function renderEmbeddedDocSlot(props: EmbeddedDocSlotProps): TemplateResult {
+  return html`
+    <div class="wss-embed-doc-slot" data-embed-doc-slot="true">
+      <div class="sbus-brand">
+        <span class="sbus-brand-mark">${renderWssAppMarkSvg()}</span>
+        <span class="wss-embed-doc-title" title=${props.docTitle}>${props.docTitle}</span>
+      </div>
+      ${
+        props.readOnly
+          ? html`<span class="wss-readonly-badge">View-Only</span>`
+          : props.dirty
+            ? html`<span class="wss-edited-badge" title="Unsaved edits">Unsaved</span>`
+            : nothing
+      }
+    </div>
+  `;
+}
+
+/** Renders Zone 1 of the toolbar: Brand/Start/Scene Menu (or Embedded Doc Slot + Save) and Undo/Redo. */
 export function renderTopbarZone1(props: TopbarZone1Props): TemplateResult {
   const { store, activePresetId } = props;
   const scene = store.scene;
+  const readOnly = Boolean(props.readOnly);
+  const embedded = Boolean(props.embedded);
+  const dirty = Boolean(props.dirty);
+  const title = props.docTitle?.trim() || scene.name;
 
   return html`
     <div class="sbus-topbar-zone">
-      <div class="sbus-brand">
-        <span class="sbus-brand-mark">${renderWssAppMarkSvg()}</span>
-        <span class="sbus-brand-name">WebSpeakerSim</span>
-      </div>
+      ${
+        embedded
+          ? html`
+              ${renderEmbeddedDocSlot({
+                docTitle: title,
+                dirty,
+                readOnly,
+              })}
 
-      <button
-        type="button"
-        class="sbus-tb-pill wss-scene-pill"
-        data-testid="btn-scene-popover"
-        data-popover-trigger="wss-scene-popover"
-        popovertarget="wss-scene-popover"
-        aria-expanded="false"
-        title="Switch Demo Venue Preset, Save/Load Projects, or Import/Export .wss-project.json"
-      >
-        <span class="sbus-pill-k sbus-hide-below-medium">Scene</span>
-        <span class="sbus-pill-val">${scene.name}</span>
-        ${
-          props.isSceneModified
-            ? html`<span
-                class="wss-edited-badge sbus-hide-below-medium"
-                title="Modified scene (autosaved to local browser session)"
-                aria-label="Modified scene"
-                >Edited</span
-              >`
-            : nothing
-        }
-        ${renderChevronDownSvg()}
-      </button>
+              <button
+                type="button"
+                class="sbus-tb-pill sbus-tb-primary"
+                data-testid="wss-embed-save-btn"
+                ?disabled=${readOnly || Boolean(props.saving)}
+                title="Save acoustic simulation to StageManifest (Cmd/Ctrl+S)"
+                @click=${() => {
+                  if (!readOnly && !props.saving) props.onEmit('embed-save');
+                }}
+              >
+                ${props.saving ? 'Saving…' : 'Save to StageManifest'}
+              </button>
 
-      ${renderScenePopover({
-        activePresetId,
-        isSceneModified: props.isSceneModified,
-        activeFileName: props.activeFileName,
-        hasUnsavedFileChanges: props.hasUnsavedFileChanges,
-        isOffline: props.isOffline,
-        popoverRoot: props.popoverRoot,
-        onEmit: props.onEmit,
-      })}
+              <button
+                type="button"
+                class="sbus-tb-pill"
+                data-testid="btn-export-project"
+                title="Export portable .wss-project.json bundle"
+                @click=${() => props.onEmit('export-project-json')}
+              >
+                Export .json
+              </button>
+
+              <button
+                type="button"
+                class="sbus-tb-pill"
+                data-testid="btn-import-project"
+                ?disabled=${readOnly}
+                title="Import .wss-project.json bundle"
+                @click=${() => {
+                  if (!readOnly) props.onEmit('import-project-json');
+                }}
+              >
+                Import .json
+              </button>
+            `
+          : html`
+              <div class="sbus-brand">
+                <span class="sbus-brand-mark">${renderWssAppMarkSvg()}</span>
+                <span class="sbus-brand-name">WebSpeakerSim</span>
+              </div>
+
+              <button
+                type="button"
+                class="sbus-tb-pill"
+                data-testid="btn-open-start"
+                title="Return to Recent Projects & Demo Venues Start Picker"
+                @click=${() => props.onEmit('open-start')}
+              >
+                Projects
+              </button>
+
+              <button
+                type="button"
+                class="sbus-tb-pill wss-scene-pill"
+                data-testid="btn-scene-popover"
+                data-popover-trigger="wss-scene-popover"
+                popovertarget="wss-scene-popover"
+                aria-expanded="false"
+                title="Switch Demo Venue Preset, Save, or Import/Export .wss-project.json"
+              >
+                <span class="sbus-pill-k sbus-hide-below-medium">Scene</span>
+                <span class="sbus-pill-val">${title}</span>
+                ${
+                  readOnly
+                    ? html`<span class="wss-readonly-badge sbus-hide-below-medium">View-Only</span>`
+                    : props.isSceneModified || dirty
+                      ? html`<span
+                          class="wss-edited-badge sbus-hide-below-medium"
+                          title="Modified scene (autosaved to local browser session)"
+                          aria-label="Modified scene"
+                          >Edited</span
+                        >`
+                      : nothing
+                }
+                ${renderChevronDownSvg()}
+              </button>
+
+              ${renderScenePopover({
+                activePresetId,
+                readOnly,
+                isSceneModified: props.isSceneModified,
+                activeFileName: props.activeFileName,
+                hasUnsavedFileChanges: props.hasUnsavedFileChanges,
+                isOffline: props.isOffline,
+                popoverRoot: props.popoverRoot,
+                onEmit: props.onEmit,
+              })}
+            `
+      }
 
       <div class="sbus-segmented" role="group" aria-label="Edit History">
         <button
@@ -100,10 +202,11 @@ export function renderTopbarZone1(props: TopbarZone1Props): TemplateResult {
           class="sbus-seg-btn"
           data-testid="btn-undo"
           aria-label="Undo"
-          aria-disabled=${String(!store.canUndo)}
+          aria-disabled=${String(readOnly || !store.canUndo)}
+          ?disabled=${readOnly || !store.canUndo}
           title="Undo (Cmd/Ctrl+Z)"
           @click=${() => {
-            if (store.canUndo) store.undo();
+            if (!readOnly && store.canUndo) store.undo();
           }}
         >
           ${renderUndoIconSvg()}
@@ -113,10 +216,11 @@ export function renderTopbarZone1(props: TopbarZone1Props): TemplateResult {
           class="sbus-seg-btn"
           data-testid="btn-redo"
           aria-label="Redo"
-          aria-disabled=${String(!store.canRedo)}
+          aria-disabled=${String(readOnly || !store.canRedo)}
+          ?disabled=${readOnly || !store.canRedo}
           title="Redo (Cmd/Ctrl+Shift+Z)"
           @click=${() => {
-            if (store.canRedo) store.redo();
+            if (!readOnly && store.canRedo) store.redo();
           }}
         >
           ${renderRedoIconSvg()}
@@ -131,6 +235,7 @@ export function renderTopbarZone2(
   store: ProjectStore,
   snapshot: SimulationSnapshot | null,
   popoverRoot?: PopoverParentRootLike,
+  readOnly: boolean = false,
 ): TemplateResult {
   const scene = store.scene;
   const cmap = store.view.colormap;
@@ -174,8 +279,11 @@ export function renderTopbarZone2(
           data-testid="btn-ground-bounce"
           aria-label="Ground Bounce"
           aria-pressed=${String(groundEnabled)}
+          ?disabled=${readOnly}
           title="Toggle 1st-Order Ground Reflection (G)"
-          @click=${() => store.venue.setGroundReflection(!groundEnabled)}
+          @click=${() => {
+            if (!readOnly) store.venue.setGroundReflection(!groundEnabled);
+          }}
         >
           ${renderGroundBounceIconSvg()}
           <span class="sbus-hide-below-medium">Bounce</span>
@@ -251,9 +359,10 @@ export function renderTopbarZone2(
   `;
 }
 
-/** Renders Zone 3 of the toolbar: Speaker Library, Viewport Layout, Charts toggle, and Help. */
+/** Renders Zone 3 of the toolbar: Speaker Library, Viewport Layout, Charts toggle, Fullscreen (embed), and Help. */
 export function renderTopbarZone3(props: TopbarZone3Props): TemplateResult {
-  const { layoutMode, chartDrawerExpanded, updateReady, onEmit } = props;
+  const { layoutMode, chartDrawerExpanded, updateReady, embedded, embeddedCanFullscreen, onEmit } =
+    props;
   return html`
     <div class="sbus-topbar-zone">
       <button
@@ -312,6 +421,22 @@ export function renderTopbarZone3(props: TopbarZone3Props): TemplateResult {
       >
         Charts
       </button>
+
+      ${
+        embedded && embeddedCanFullscreen
+          ? html`
+              <button
+                type="button"
+                class="sbus-tb-pill"
+                data-testid="wss-embed-fullscreen-btn"
+                title="Toggle Fullscreen inside StageManifest"
+                @click=${() => onEmit('toggle-fullscreen')}
+              >
+                Fullscreen
+              </button>
+            `
+          : nothing
+      }
 
       <button
         type="button"

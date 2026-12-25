@@ -1,30 +1,34 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // SPDX-License-Identifier: MIT
 
+import { IdbAssetStore, IdbDraftStore } from 'stagebus/session';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_COLORMAP_CONFIG } from '../domain/acoustics/colormap.js';
 import { buildSpeakerFromSpec } from '../domain/speaker/spec-builder.js';
-import { createTheaterRakedBalconyScene } from '../presets/theater-raked-balcony.js';
 import {
-  IDB_DATABASE_NAME,
-  IDB_DATABASE_VERSION,
-  IDB_STORE_FILE_HANDLES,
-  IDB_STORE_PROJECTS,
-  IDB_STORE_SPEAKERS,
+  WSS_ASSETS_STORE,
+  WSS_DRAFTS_STORE,
+  WSS_IDB_NAME,
+  WSS_IDB_VERSION,
+  WSS_SPEAKERS_STORE,
   SessionStorageRepository,
+  createWssSessionIdbRepository,
 } from './idb-repository.js';
 
-describe('idb-repository', () => {
-  it('enforces exact browser storage keys and persists projects & custom speakers', async () => {
-    expect(IDB_DATABASE_NAME).toBe('web-speaker-sim-db');
-    expect(IDB_DATABASE_VERSION).toBe(2);
-    expect([IDB_STORE_PROJECTS, IDB_STORE_SPEAKERS, IDB_STORE_FILE_HANDLES]).toEqual([
-      'projects',
+describe('idb-repository (wss-session-db v1)', () => {
+  it('configures fresh v1 wss-session-db stores (drafts, assets, speakers) and persists custom speakers', async () => {
+    expect(WSS_IDB_NAME).toBe('wss-session-db');
+    expect(WSS_IDB_VERSION).toBe(1);
+    expect([WSS_DRAFTS_STORE, WSS_ASSETS_STORE, WSS_SPEAKERS_STORE]).toEqual([
+      'drafts',
+      'assets',
       'speakers',
-      'file-handles',
     ]);
 
-    const repo = new SessionStorageRepository();
+    const sharedRepo = createWssSessionIdbRepository({ indexedDbFactory: null });
+    const draftStore = new IdbDraftStore(sharedRepo);
+    const assetStore = new IdbAssetStore(sharedRepo);
+    const speakerRepo = new SessionStorageRepository(sharedRepo);
+
     const customSub = buildSpeakerFromSpec({
       id: 'spk-custom-21-sub',
       name: '21" Touring Infra Sub',
@@ -34,27 +38,33 @@ describe('idb-repository', () => {
       maxContinuousSpl1mDb: 139,
     });
 
-    await repo.saveSpeaker(customSub);
-    const speakers = await repo.listSpeakers();
+    await speakerRepo.saveSpeaker(customSub);
+    const speakers = await speakerRepo.listSpeakers();
     expect(speakers).toHaveLength(1);
-    expect(speakers[0].id).toBe('spk-custom-21-sub');
+    expect(speakers[0]?.id).toBe('spk-custom-21-sub');
 
-    const scene = createTheaterRakedBalconyScene();
-    await repo.saveProject({
-      id: scene.id,
-      name: scene.name,
-      updatedAtIso: '2026-11-10T22:00:00.000Z',
-      scene,
-      colormap: DEFAULT_COLORMAP_CONFIG,
+    await sharedRepo.put(WSS_SPEAKERS_STORE, { id: 'corrupted-row', json: '{bad-json' });
+    expect(await speakerRepo.listSpeakers()).toHaveLength(1);
+
+    await assetStore.putAsset('asset-1', new Uint8Array([1, 2, 3]), 'application/octet-stream');
+    expect((await assetStore.getAsset('asset-1'))?.assetId).toBe('asset-1');
+
+    await draftStore.putDraft({
+      docId: 'doc-1',
+      title: 'Test Venue',
+      document: { id: 'doc-1' },
+      dirty: false,
+      fileName: null,
+      fileHandle: null,
+      lastSavedDiskHash: null,
+      updatedAt: '2026-12-25T12:00:00.000Z',
+      source: 'local',
+      scope: 'standalone',
     });
+    expect((await draftStore.getDraft('doc-1'))?.title).toBe('Test Venue');
 
-    const projects = await repo.listProjects();
-    expect(projects).toHaveLength(1);
-    expect(projects[0].name).toBe(scene.name);
-
-    await repo.deleteSpeaker(customSub.id);
-    await repo.deleteProject(scene.id);
-    expect(await repo.listSpeakers()).toHaveLength(0);
-    expect(await repo.listProjects()).toHaveLength(0);
+    await speakerRepo.deleteSpeaker(customSub.id);
+    await sharedRepo.delete(WSS_SPEAKERS_STORE, 'corrupted-row');
+    expect(await speakerRepo.listSpeakers()).toHaveLength(0);
   });
 });

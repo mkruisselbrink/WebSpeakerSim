@@ -3,45 +3,28 @@
 
 import { describe, expect, it } from 'vitest';
 import { createEmptyProjectScene } from '../domain/scene/default-scene.js';
-import { createClubCardioidPaScene } from '../presets/club-cardioid-pa.js';
 import { buildSpeakerFromSpec } from '../domain/speaker/spec-builder.js';
+import { createClubCardioidPaScene } from '../presets/club-cardioid-pa.js';
+import { ProjectStore } from '../state/project-store.js';
 import {
   buildProjectBundleDownload,
   importProjectBundleText,
-  openProjectViaFilePicker,
-  saveProjectAsViaPicker,
-  saveProjectToHandle,
-  saveSceneSnapshotToDb,
-  type ProjectPersistenceRepositoryLike,
+  type SpeakerPersistenceLike,
 } from './project-file-io.js';
-import { ProjectStore } from '../state/project-store.js';
-import type { ProjectFileHandleLike, SavedProjectRecord } from './idb-repository.js';
 
-function createMemoryRepo(): ProjectPersistenceRepositoryLike & {
+function createMemorySpeakerRepo(): SpeakerPersistenceLike & {
   readonly speakers: Map<string, unknown>;
-  readonly projects: Map<string, SavedProjectRecord>;
 } {
   const speakers = new Map<string, unknown>();
-  const projects = new Map<string, SavedProjectRecord>();
   return {
     speakers,
-    projects,
     async saveSpeaker(spk) {
       speakers.set(spk.id, spk);
-    },
-    async saveProject(rec) {
-      projects.set(rec.id, rec);
-    },
-    async listProjects() {
-      return Array.from(projects.values());
-    },
-    async deleteProject(id) {
-      projects.delete(id);
     },
   };
 }
 
-describe('project-io helpers', () => {
+describe('project-file-io bundle helpers', () => {
   it('serializes and re-imports project bundles including custom speakers and colormap', async () => {
     const srcStore = new ProjectStore(createClubCardioidPaScene());
     srcStore.venue.setProjectName('Arena Main Hang #2');
@@ -64,7 +47,7 @@ describe('project-io helpers', () => {
     expect(download.filename).toBe('arena-main-hang-2.wss-project.json');
 
     const dstStore = new ProjectStore(createClubCardioidPaScene());
-    const repo = createMemoryRepo();
+    const repo = createMemorySpeakerRepo();
     const importedScene = await importProjectBundleText(download.json, dstStore, repo);
 
     expect(importedScene.name).toBe('Arena Main Hang #2');
@@ -75,88 +58,9 @@ describe('project-io helpers', () => {
     expect(repo.speakers.has(customSpk.id)).toBe(true);
   });
 
-  it('saves scene snapshots to the repository with normalized proj-* identifiers', async () => {
-    const store = new ProjectStore(createClubCardioidPaScene());
-    store.venue.setProjectName('Festival Delay Tower');
-    const repo = createMemoryRepo();
-
-    const fixedNow = new Date('2026-06-15T18:30:00.000Z');
-    const { record, projects } = await saveSceneSnapshotToDb(store, repo, fixedNow);
-
-    expect(record.id.startsWith('proj-')).toBe(true);
-    expect(record.name).toBe('Festival Delay Tower');
-    expect(record.updatedAtIso).toBe('2026-06-15T18:30:00.000Z');
-    expect(projects).toHaveLength(1);
-    expect(projects[0]?.name).toBe('Festival Delay Tower');
-  });
-
-  it('supports showSaveFilePicker, direct saveProjectToHandle, and showOpenFilePicker round-trips', async () => {
-    const store = new ProjectStore(createClubCardioidPaScene());
-    store.venue.setProjectName('Touring Theater Rig');
-    const repo = createMemoryRepo();
-
-    let diskContent = '';
-    let savedHandleRef: ProjectFileHandleLike | undefined;
-    const mockHandle: ProjectFileHandleLike = {
-      name: 'touring-theater-rig.wss-project.json',
-      async getFile() {
-        return new File([diskContent], 'touring-theater-rig.wss-project.json', {
-          type: 'application/json',
-        });
-      },
-      async createWritable() {
-        let buf = '';
-        return {
-          async write(data: string) {
-            buf += data;
-          },
-          async close() {
-            diskContent = buf;
-          },
-        };
-      },
-      async queryPermission() {
-        return 'granted';
-      },
-    };
-
-    const saveAsRes = await saveProjectAsViaPicker(
-      store,
-      {
-        async saveActiveFileHandle(h) {
-          savedHandleRef = h;
-        },
-      },
-      {
-        async showSaveFilePicker() {
-          return mockHandle;
-        },
-      },
-    );
-    expect(saveAsRes.kind).toBe('saved-handle');
-    expect(savedHandleRef).toBe(mockHandle);
-    expect(diskContent).toContain('Touring Theater Rig');
-
-    // Modify scene and save directly in-place via Cmd/Ctrl+S handle
-    store.venue.setProjectName('Touring Theater Rig v2');
-    const directRes = await saveProjectToHandle(mockHandle, store);
-    expect(directRes).toEqual({ ok: true, fileName: 'touring-theater-rig.wss-project.json' });
-    expect(diskContent).toContain('Touring Theater Rig v2');
-
-    // Re-open into a fresh store via showOpenFilePicker
-    const reopenedStore = new ProjectStore(createClubCardioidPaScene());
-    const openRes = await openProjectViaFilePicker(reopenedStore, repo, {
-      async showOpenFilePicker() {
-        return [mockHandle];
-      },
-    });
-    expect(openRes.kind).toBe('opened');
-    expect(reopenedStore.scene.name).toBe('Touring Theater Rig v2');
-  });
-
   it('throws a plain-language error on corrupt JSON project bundle import', async () => {
     const store = new ProjectStore(createClubCardioidPaScene());
-    const repo = createMemoryRepo();
+    const repo = createMemorySpeakerRepo();
     await expect(importProjectBundleText('{ broken-json', store, repo)).rejects.toThrow(
       'File is not valid JSON.',
     );
@@ -167,7 +71,7 @@ describe('project-io helpers', () => {
     const download = await buildProjectBundleDownload(srcStore);
 
     const emptyStore = new ProjectStore(createEmptyProjectScene());
-    const repo = createMemoryRepo();
+    const repo = createMemorySpeakerRepo();
     await importProjectBundleText(download.json, emptyStore, repo);
 
     expect(emptyStore.scene.id).toBe(srcStore.scene.id);

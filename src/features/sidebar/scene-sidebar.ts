@@ -12,10 +12,16 @@ import type {
   EntityTreeItem,
 } from 'stagebus/ui/entity-tree';
 import { html, type TemplateResult } from 'lit';
+import { ref } from 'lit/directives/ref.js';
 import type { ProjectStore } from '../../state/project-store.js';
 import type { SelectedEntity } from '../../state/workspace-view-state.js';
 import type { SubArrayMode } from '../../domain/scene/project-types.js';
 import './wss-entity-tree.js';
+
+/** Optional configuration for {@link renderSceneSidebar}. */
+export interface SceneSidebarOptions {
+  readonly readOnly?: boolean;
+}
 
 const SUB_MODE_BADGE: Record<SubArrayMode, string> = {
   broadside: 'Broadside',
@@ -30,8 +36,29 @@ function isSel(sel: SelectedEntity | null, kind: SelectedEntity['kind'], id?: st
   return sel.id === id;
 }
 
+function syncTreeToggleDisabledState(el: Element | undefined, readOnly: boolean): void {
+  if (!el) return;
+  const tree = el as Element & {
+    renderRoot?: ShadowRoot | HTMLElement;
+    updateComplete?: Promise<unknown>;
+  };
+  void (tree.updateComplete ?? Promise.resolve()).then(() => {
+    const root = tree.renderRoot ?? tree;
+    for (const btn of root.querySelectorAll<HTMLButtonElement>('.sbus-tree-toggle-btn')) {
+      btn.disabled = readOnly;
+    }
+    for (const cb of root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
+      cb.disabled = readOnly;
+    }
+  });
+}
+
 /** Renders the right-hand scene hierarchy tree for all venue entities. */
-export function renderSceneSidebar(store: ProjectStore): TemplateResult {
+export function renderSceneSidebar(
+  store: ProjectStore,
+  options: SceneSidebarOptions = {},
+): TemplateResult {
+  const readOnly = Boolean(options.readOnly);
   const scene = store.scene;
   const sel = store.view.selectedEntity;
   const groupColor = (groupId: string): string =>
@@ -125,96 +152,133 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
     },
   ];
 
+  const syncRef = ref((el: Element | undefined) => syncTreeToggleDisabledState(el, readOnly));
+
   return html`
     <div class="scene-sidebar" data-testid="scene-sidebar" data-doc-region="scene-sidebar">
       <wss-entity-tree
+        ${syncRef}
         .sectionTitle=${`Point Sources (${scene.pointSources.length})`}
         .items=${pointSourceItems}
         @entity-select=${(ev: CustomEvent<EntitySelectEventDetail>) =>
           store.view.setSelection({ kind: 'point-source', id: ev.detail.id })}
-        @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) =>
-          store.entities.updatePointSource(ev.detail.id, { muted: !ev.detail.active })}
+        @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) => {
+          if (!readOnly) {
+            store.entities.updatePointSource(ev.detail.id, { muted: !ev.detail.active });
+          }
+        }}
       >
         <button
           slot="header-actions"
           class="sbus-btn sbus-btn-xs"
           data-testid="btn-add-point-source"
           title="Add Point Source (P)"
-          @click=${() => store.entities.addPointSource()}
+          ?disabled=${readOnly}
+          @click=${() => {
+            if (!readOnly) store.entities.addPointSource();
+          }}
         >
           + Top
         </button>
       </wss-entity-tree>
 
       <wss-entity-tree
+        ${syncRef}
         .sectionTitle=${`Subwoofer Arrays (${scene.subArrays.length})`}
         .items=${subArrayItems}
         @entity-select=${(ev: CustomEvent<EntitySelectEventDetail>) =>
           store.view.setSelection({ kind: 'sub-array', id: ev.detail.id })}
-        @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) =>
-          store.entities.updateSubArray(ev.detail.id, { muted: !ev.detail.active })}
+        @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) => {
+          if (!readOnly) {
+            store.entities.updateSubArray(ev.detail.id, { muted: !ev.detail.active });
+          }
+        }}
       >
         <button
           slot="header-actions"
           class="sbus-btn sbus-btn-xs"
           data-testid="btn-add-sub-array"
           title="Add Subwoofer Array (S)"
-          @click=${() => store.entities.addSubArray()}
+          ?disabled=${readOnly}
+          @click=${() => {
+            if (!readOnly) store.entities.addSubArray();
+          }}
         >
           + Sub
         </button>
       </wss-entity-tree>
 
       <wss-entity-tree
+        ${syncRef}
         .sectionTitle=${`DSP Groups (${scene.dspGroups.length})`}
         .items=${dspGroupItems}
         @entity-select=${(ev: CustomEvent<EntitySelectEventDetail>) =>
           store.view.setSelection({ kind: 'dsp-group', id: ev.detail.id })}
-        @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) =>
-          store.entities.updateDspGroup(ev.detail.id, { dsp: { muted: !ev.detail.active } })}
+        @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) => {
+          if (!readOnly) {
+            store.entities.updateDspGroup(ev.detail.id, { dsp: { muted: !ev.detail.active } });
+          }
+        }}
       >
         <button
           slot="header-actions"
           class="sbus-btn sbus-btn-xs"
           data-testid="btn-add-dsp-group"
-          @click=${() => store.entities.addDspGroup()}
+          ?disabled=${readOnly}
+          @click=${() => {
+            if (!readOnly) store.entities.addDspGroup();
+          }}
         >
           + Group
         </button>
       </wss-entity-tree>
 
       <wss-entity-tree
+        ${syncRef}
         .sectionTitle=${`Audience & Stage Zones (${scene.surfaces.length})`}
         .items=${surfaceItems}
         @entity-select=${(ev: CustomEvent<EntitySelectEventDetail>) =>
           store.view.setSelection({ kind: 'surface', id: ev.detail.id })}
-        @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) =>
-          store.entities.updateSurface(ev.detail.id, { enabled: ev.detail.active })}
+        @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) => {
+          if (!readOnly) {
+            store.entities.updateSurface(ev.detail.id, { enabled: ev.detail.active });
+          }
+        }}
       >
         <button
           slot="header-actions"
           class="sbus-btn sbus-btn-xs"
           data-testid="btn-add-surface"
-          @click=${() => store.entities.addSurface()}
+          ?disabled=${readOnly}
+          @click=${() => {
+            if (!readOnly) store.entities.addSurface();
+          }}
         >
           + Zone
         </button>
       </wss-entity-tree>
 
       <wss-entity-tree
+        ${syncRef}
         .sectionTitle=${`Virtual Mics (${scene.virtualMics.length})`}
         .items=${virtualMicItems}
         @entity-select=${(ev: CustomEvent<EntitySelectEventDetail>) =>
           store.view.setSelection({ kind: 'virtual-mic', id: ev.detail.id })}
-        @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) =>
-          store.entities.updateVirtualMic(ev.detail.id, { enabled: ev.detail.active })}
+        @entity-toggle=${(ev: CustomEvent<EntityToggleEventDetail>) => {
+          if (!readOnly) {
+            store.entities.updateVirtualMic(ev.detail.id, { enabled: ev.detail.active });
+          }
+        }}
       >
         <button
           slot="header-actions"
           class="sbus-btn sbus-btn-xs"
           data-testid="btn-add-virtual-mic"
           title="Add Virtual Measurement Mic (M)"
-          @click=${() => store.entities.addVirtualMic()}
+          ?disabled=${readOnly}
+          @click=${() => {
+            if (!readOnly) store.entities.addVirtualMic();
+          }}
         >
           + Mic
         </button>

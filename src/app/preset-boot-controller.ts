@@ -7,7 +7,7 @@
  */
 
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import type { AnalysisBandSelection } from '../domain/scene/project-types.js';
+import type { AnalysisBandSelection, ProjectScene } from '../domain/scene/project-types.js';
 import {
   createDefaultPresetScene,
   DEFAULT_PRESET_ID,
@@ -28,6 +28,7 @@ export interface PresetBootControllerOptions {
   readonly onSyncAfterPreset: (modified: boolean) => void;
   readonly onClearActiveFileHandle: () => void;
   readonly onShowToast: (message: string) => void;
+  readonly onPresetBootReady?: (scene: ProjectScene) => void;
 }
 
 /** Reactive controller owning active preset ID, lazy URL preset hydration, and preset switching. */
@@ -41,6 +42,7 @@ export class PresetBootController implements ReactiveController {
   private presetLoadSeq = 0;
   private pendingInitialPresetId: string | null;
   private pendingBandSelection: AnalysisBandSelection | null;
+  private readonly bootWaiters: Array<() => void> = [];
 
   constructor(host: PresetBootHost, opts: PresetBootControllerOptions) {
     this.host = host;
@@ -63,11 +65,26 @@ export class PresetBootController implements ReactiveController {
     }
   }
 
+  /** Resolves once any pending lazy `?preset=<id>` URL hydration has completed or been cancelled. */
+  public whenBootSettled(): Promise<void> {
+    if (!this.pendingInitialPresetId) return Promise.resolve();
+    return new Promise((resolve) => {
+      this.bootWaiters.push(resolve);
+    });
+  }
+
+  private resolveBootWaiters(): void {
+    while (this.bootWaiters.length > 0) {
+      this.bootWaiters.shift()?.();
+    }
+  }
+
   /** Cancels any pending lazy URL preset boot after an external file/DB project is loaded. */
   public cancelPendingBoot(): void {
     this.presetLoadSeq++;
     this.pendingInitialPresetId = null;
     this.pendingBandSelection = null;
+    this.resolveBootWaiters();
     this.opts.onEnsureSimulation();
     this.host.requestUpdate();
   }
@@ -75,7 +92,7 @@ export class PresetBootController implements ReactiveController {
   /** Loads a demo venue preset into the store without leaking `'empty-scene'` into undo history. */
   public async selectPreset(presetId: string): Promise<void> {
     const seq = ++this.presetLoadSeq;
-    let loadedScene;
+    let loadedScene: ProjectScene;
     try {
       loadedScene = await loadDemoPresetScene(presetId);
     } catch {
@@ -96,6 +113,7 @@ export class PresetBootController implements ReactiveController {
     } finally {
       this.isLoadingPreset = false;
     }
+    this.resolveBootWaiters();
     this.opts.onEnsureSimulation();
     this.opts.onSyncAfterPreset(false);
     this.opts.onShowToast(`Loaded venue preset: ${this.store.scene.name}`);
@@ -105,16 +123,22 @@ export class PresetBootController implements ReactiveController {
   private async bootInitialPreset(presetId: string): Promise<void> {
     const seq = ++this.presetLoadSeq;
     const bandSelection = this.pendingBandSelection;
-    let loadedScene;
+    let loadedScene: ProjectScene;
     try {
       loadedScene = await loadDemoPresetScene(presetId);
     } catch {
-      if (seq !== this.presetLoadSeq || !this.host.isConnected) return;
+      if (seq !== this.presetLoadSeq || !this.host.isConnected) {
+        this.resolveBootWaiters();
+        return;
+      }
       loadedScene = createDefaultPresetScene();
       this.activePresetId = DEFAULT_PRESET_ID;
       this.opts.onShowToast('Failed to load requested preset — loaded default venue.');
     }
-    if (seq !== this.presetLoadSeq || !this.host.isConnected) return;
+    if (seq !== this.presetLoadSeq || !this.host.isConnected) {
+      this.resolveBootWaiters();
+      return;
+    }
     this.pendingInitialPresetId = null;
     this.pendingBandSelection = null;
     const finalScene = bandSelection ? { ...loadedScene, bandSelection } : loadedScene;
@@ -125,6 +149,8 @@ export class PresetBootController implements ReactiveController {
       this.isLoadingPreset = false;
     }
     this.opts.onEnsureSimulation();
+    this.opts.onPresetBootReady?.(finalScene);
+    this.resolveBootWaiters();
     this.host.requestUpdate();
   }
 }

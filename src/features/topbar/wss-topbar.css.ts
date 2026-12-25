@@ -41,6 +41,36 @@ export const wssTopbarStyles = css`
     flex-shrink: 0;
   }
 
+  .wss-readonly-badge {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--_sbus-info, #38bdf8);
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    border-radius: 3px;
+    padding: 0 4px;
+    line-height: 1.4;
+    flex-shrink: 0;
+  }
+
+  .wss-embed-doc-slot {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-inline-size: 240px;
+  }
+
+  .wss-embed-doc-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--_sbus-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-inline-size: 170px;
+  }
+
   .wss-band-select {
     flex: 0 1 auto;
     min-inline-size: 84px;

@@ -132,15 +132,40 @@ const WORKER_AND_DOMAIN_PACKAGE_BANS = [
 
 const LAZY_FEATURE_RESOLVED_BANS = [
   {
+    prefix: 'src/app/wss-session-runtime',
+    allowTypeImports: true,
+    message: 'Lazy features must only be loaded dynamically via app/lazy-features.ts.',
+  },
+  {
+    prefix: 'src/embed/wss-embed-controller',
+    allowTypeImports: true,
+    message: 'Lazy features must only be loaded dynamically via app/lazy-features.ts.',
+  },
+  {
+    prefix: 'src/features/start/wss-start-picker',
+    allowTypeImports: true,
+    message: 'Lazy features must only be loaded dynamically via app/lazy-features.ts.',
+  },
+  {
+    prefix: 'src/features/event-speakers/event-speakers-panel',
+    allowTypeImports: true,
+    message: 'Lazy features must only be loaded dynamically via app/lazy-features.ts.',
+  },
+  {
+    prefix: 'src/features/speaker-card/wss-speaker-card-view',
+    allowTypeImports: true,
+    message: 'Lazy features must only be loaded dynamically via app/lazy-features.ts.',
+  },
+  {
     prefix: 'src/features/inspectors/dsp-group/dsp-group-inspector',
     message: 'Lazy features must only be loaded dynamically via app/lazy-features.ts.',
   },
   {
-    prefix: 'src/features/speaker-library/speaker-library-modal',
+    prefix: 'src/features/inspectors/virtual-mic/virtual-mic-inspector',
     message: 'Lazy features must only be loaded dynamically via app/lazy-features.ts.',
   },
   {
-    prefix: 'src/features/projects/projects-modal',
+    prefix: 'src/features/speaker-library/speaker-library-modal',
     message: 'Lazy features must only be loaded dynamically via app/lazy-features.ts.',
   },
   {
@@ -149,10 +174,17 @@ const LAZY_FEATURE_RESOLVED_BANS = [
   },
 ];
 
-const LAZY_HELP_MODAL_PACKAGE_BAN = {
-  pattern: 'stagebus/define/sbus-help-modal',
-  message: 'sbus-help-modal must only be loaded dynamically via app/lazy-features.ts.',
-};
+const LAZY_FEATURE_PACKAGE_BANS = [
+  {
+    pattern: 'stagebus/define/sbus-help-modal',
+    message: 'sbus-help-modal must only be loaded dynamically via app/lazy-features.ts.',
+  },
+  {
+    pattern: 'stagebus/define/sbus-session-conflict-dialog',
+    message:
+      'sbus-session-conflict-dialog must only be loaded dynamically via app/lazy-features.ts.',
+  },
+];
 
 export default createSbusEslintConfig({
   js,
@@ -640,7 +672,7 @@ export default createSbusEslintConfig({
     {
       from: ['main.ts', 'src/app/'],
       exceptFrom: ['src/app/lazy-features.ts', '**/*.test.ts'],
-      disallowPackages: [LAZY_HELP_MODAL_PACKAGE_BAN],
+      disallowPackages: LAZY_FEATURE_PACKAGE_BANS,
       disallowResolved: [
         ...LAZY_FEATURE_RESOLVED_BANS,
         {
@@ -649,7 +681,7 @@ export default createSbusEslintConfig({
         },
       ],
     },
-    // Features: auto sibling isolation + disallow app/, sim/, lazy targets, and sbus-help-modal
+    // Features: auto sibling isolation + disallow app/, sim/, lazy targets, and lazy define packages
     {
       from: ['src/features/'],
       exceptFrom: ['**/*.test.ts'],
@@ -657,7 +689,7 @@ export default createSbusEslintConfig({
         root: 'src/features',
         message: 'Features under src/features/ must not import across sibling feature boundaries.',
       },
-      disallowPackages: [LAZY_HELP_MODAL_PACKAGE_BAN],
+      disallowPackages: LAZY_FEATURE_PACKAGE_BANS,
       disallowResolved: [
         ...LAZY_FEATURE_RESOLVED_BANS,
         { prefix: 'src/app/', message: 'Features must not import from app/.' },

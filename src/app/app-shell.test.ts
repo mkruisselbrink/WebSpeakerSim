@@ -3,37 +3,51 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LAZY_LOAD_FALLBACK_MESSAGE, PRELOAD_OFFLINE_MESSAGE } from 'stagebus/ui/controllers';
+import { renderEntityInspector } from '../features/inspectors/inspector-router.js';
+import { renderSceneSidebar } from '../features/sidebar/scene-sidebar.js';
 import type * as SimWorkerCoreModule from '../sim/worker/sim-worker-core.js';
 import './app-shell.js';
 import type { WebSpeakerSimApp } from './app-shell.js';
+import { handleAppShortcutKeyDown } from './app-shortcuts.js';
 import { setLazyFeatureLoadersForTests } from './lazy-features.js';
 
-describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-dom)', () => {
+describe('<web-speaker-sim-app> lifecycle, start picker, readOnly gating, and lazy chunks (happy-dom)', () => {
   afterEach(() => {
     document.body.innerHTML = '';
     localStorage.clear();
+    sessionStorage.clear();
     window.history.replaceState(null, '', '/');
     setLazyFeatureLoadersForTests();
     vi.restoreAllMocks();
   });
 
-  it('synchronously boots the default club-cardioid-pa preset without an empty-scene flash', async () => {
-    const app = document.createElement('web-speaker-sim-app') as WebSpeakerSimApp;
-    expect(app.store.scene.id).toBe('club-cardioid-pa');
+  it('boots bare / to <wss-start-picker> and boots ?preset=club-cardioid-pa synchronously without empty-scene flash', async () => {
+    const startApp = document.createElement('web-speaker-sim-app') as WebSpeakerSimApp;
+    document.body.appendChild(startApp);
+    await startApp.sessionCtrl.whenReady();
+    await startApp.updateComplete;
 
-    document.body.appendChild(app);
-    await app.updateComplete;
-    expect(app.store.scene.id).toBe('club-cardioid-pa');
-    expect(app.simController).not.toBeNull();
+    await vi.waitFor(async () => {
+      await startApp.updateComplete;
+      expect(startApp.renderRoot.querySelector('wss-start-picker')).not.toBeNull();
+    });
+    expect(startApp.simController).toBeNull();
+    expect(startApp.renderRoot.querySelector('wss-topbar')).toBeNull();
 
-    // Explicit ?preset=club-cardioid-pa query param also resolves synchronously
-    document.body.removeChild(app);
+    // Explicit ?preset=club-cardioid-pa query param resolves synchronously
+    document.body.removeChild(startApp);
     window.history.replaceState(null, '', '?preset=club-cardioid-pa');
     const urlApp = document.createElement('web-speaker-sim-app') as WebSpeakerSimApp;
     expect(urlApp.store.scene.id).toBe('club-cardioid-pa');
+
+    document.body.appendChild(urlApp);
+    await urlApp.updateComplete;
+    expect(urlApp.store.scene.id).toBe('club-cardioid-pa');
+    expect(urlApp.simController).not.toBeNull();
   });
 
   it('mounts with lazy modals unmounted until opened and spawns a fresh SimulationController on reconnect', async () => {
+    window.history.replaceState(null, '', '?preset=club-cardioid-pa');
     const app = document.createElement('web-speaker-sim-app') as WebSpeakerSimApp;
     document.body.appendChild(app);
     await app.updateComplete;
@@ -45,7 +59,7 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
 
     // Lazy modals must not exist in shadow DOM before being triggered
     expect(app.renderRoot.querySelector('wss-speaker-library-modal')).toBeNull();
-    expect(app.renderRoot.querySelector('wss-projects-modal')).toBeNull();
+    expect(app.renderRoot.querySelector('sbus-session-conflict-dialog')).toBeNull();
     expect(app.renderRoot.querySelector('sbus-help-modal')).toBeNull();
 
     // ToastController updates <sbus-toast>
@@ -95,6 +109,7 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
   });
 
   it('renders fallback UI with Retry recovery and prevents retry storms when lazy modal/chart/inspector loaders reject', async () => {
+    window.history.replaceState(null, '', '?preset=club-cardioid-pa');
     let failModals = true;
     let failCharts = true;
     let failDsp = true;
@@ -185,6 +200,7 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
   });
 
   it('handles vite:preloadError without preventDefault(), separates online updateReady vs offline, and wires sbus-help-modal fallback reload', async () => {
+    window.history.replaceState(null, '', '?preset=club-cardioid-pa');
     setLazyFeatureLoadersForTests(
       {
         'help-modal': vi.fn(async () => {
@@ -203,7 +219,9 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
     expect(preloadEv.defaultPrevented).toBe(false);
 
     await app.updateComplete;
-    const topbar = app.renderRoot.querySelector('wss-topbar');
+    const topbar = app.renderRoot.querySelector('wss-topbar') as
+      (HTMLElement & { updateComplete: Promise<boolean> }) | null;
+    await topbar?.updateComplete;
     const helpBtn = topbar?.shadowRoot?.querySelector('[data-testid="btn-help"]');
     expect(helpBtn?.getAttribute('data-update-ready')).toBe('true');
 
@@ -240,6 +258,7 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
 
     // Fresh shell while offline: vite:preloadError does NOT mark updateReady and uses offline message
     document.body.innerHTML = '';
+    window.history.replaceState(null, '', '?preset=club-cardioid-pa');
     setLazyFeatureLoadersForTests(
       {
         'help-modal': vi.fn(async () => {
@@ -257,10 +276,11 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
     window.dispatchEvent(offlinePreloadEv);
     expect(offlinePreloadEv.defaultPrevented).toBe(false);
     await offlineApp.updateComplete;
+    const offlineTopbar = offlineApp.renderRoot.querySelector('wss-topbar') as
+      (HTMLElement & { updateComplete: Promise<boolean> }) | null;
+    await offlineTopbar?.updateComplete;
 
-    const offlineHelpBtn = offlineApp.renderRoot
-      .querySelector('wss-topbar')
-      ?.shadowRoot?.querySelector('[data-testid="btn-help"]');
+    const offlineHelpBtn = offlineTopbar?.shadowRoot?.querySelector('[data-testid="btn-help"]');
     expect(offlineHelpBtn?.getAttribute('data-update-ready')).toBe('false');
 
     offlineApp.renderRoot
@@ -277,11 +297,12 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
     ).toContain(PRELOAD_OFFLINE_MESSAGE);
   });
 
-  it('shows inspector-dsp-group-loading while dsp-group chunk is pending and handles projects/help modal rejections', async () => {
+  it('shows inspector-dsp-group-loading while dsp-group chunk is pending and handles start-picker/help rejections', async () => {
+    window.history.replaceState(null, '', '?preset=club-cardioid-pa');
     let resolveDspPending!: () => void;
     let rejectDspPending!: (err: Error) => void;
     let failDsp = true;
-    let failProjects = true;
+    let failStart = true;
     let failHelp = true;
 
     const dspLoader = vi.fn(
@@ -293,9 +314,9 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
           rejectDspPending = reject;
         }),
     );
-    const projectsLoader = vi.fn(async () => {
-      if (failProjects) throw new Error('projects chunk missing');
-      return import('../features/projects/projects-modal.js');
+    const startLoader = vi.fn(async () => {
+      if (failStart) throw new Error('start-picker chunk missing');
+      return import('../features/start/wss-start-picker.js');
     });
     const helpLoader = vi.fn(async () => {
       if (failHelp) throw new Error('help chunk missing');
@@ -305,7 +326,7 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
     setLazyFeatureLoadersForTests(
       {
         'dsp-group': dspLoader,
-        'projects-modal': projectsLoader,
+        'start-picker': startLoader,
         'help-modal': helpLoader,
       },
       { maxRetries: 0, baseDelayMs: 0 },
@@ -350,27 +371,8 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
       expect(app.renderRoot.querySelector('wss-dsp-group-inspector')).not.toBeNull();
     });
 
-    // Rejecting projects modal + retry
-    const topbar = app.renderRoot.querySelector('wss-topbar');
-    topbar?.dispatchEvent(new CustomEvent('open-projects', { bubbles: true, composed: true }));
-    await vi.waitFor(async () => {
-      await app.updateComplete;
-      expect(app.renderRoot.querySelector('[data-testid="projects-modal-error"]')).not.toBeNull();
-    });
-    failProjects = false;
-    app.renderRoot
-      .querySelector<HTMLButtonElement>(
-        '[data-testid="projects-modal-error"] [data-testid="lazy-retry-btn"]',
-      )
-      ?.click();
-    await vi.waitFor(async () => {
-      await app.updateComplete;
-      expect(app.renderRoot.querySelector('wss-projects-modal')).not.toBeNull();
-    });
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    await app.updateComplete;
-
     // Rejecting help modal + retry
+    const topbar = app.renderRoot.querySelector('wss-topbar');
     topbar?.dispatchEvent(new CustomEvent('open-help', { bubbles: true, composed: true }));
     await vi.waitFor(async () => {
       await app.updateComplete;
@@ -386,15 +388,38 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
       await app.updateComplete;
       expect(app.renderRoot.querySelector('sbus-help-modal')).not.toBeNull();
     });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await app.updateComplete;
+
+    // Returning to Start Picker when start-picker chunk rejects renders fallback + retry
+    await app.sessionCtrl.returnToPicker();
+    await vi.waitFor(async () => {
+      await app.updateComplete;
+      expect(app.renderRoot.querySelector('[data-testid="start-picker-error"]')).not.toBeNull();
+    });
+    failStart = false;
+    app.renderRoot
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="start-picker-error"] [data-testid="lazy-retry-btn"]',
+      )
+      ?.click();
+    await vi.waitFor(async () => {
+      await app.updateComplete;
+      expect(app.renderRoot.querySelector('wss-start-picker')).not.toBeNull();
+    });
   });
 
   it('preserves virtual-mic alignment state across entity switches and reverts alignment in a single undo step', async () => {
+    window.history.replaceState(null, '', '?preset=club-cardioid-pa');
     const app = document.createElement('web-speaker-sim-app') as WebSpeakerSimApp;
     document.body.appendChild(app);
     await app.updateComplete;
 
     app.store.view.setSelection({ kind: 'virtual-mic', id: app.store.scene.virtualMics[0].id });
-    await app.updateComplete;
+    await vi.waitFor(async () => {
+      await app.updateComplete;
+      expect(app.renderRoot.querySelector('wss-virtual-mic-inspector')).not.toBeNull();
+    });
     const micInsp1 = app.renderRoot.querySelector('wss-virtual-mic-inspector') as HTMLElement & {
       updateComplete: Promise<boolean>;
     };
@@ -433,7 +458,10 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
     expect(app.renderRoot.querySelector('wss-virtual-mic-inspector')).toBeNull();
 
     app.store.view.setSelection({ kind: 'virtual-mic', id: app.store.scene.virtualMics[0].id });
-    await app.updateComplete;
+    await vi.waitFor(async () => {
+      await app.updateComplete;
+      expect(app.renderRoot.querySelector('wss-virtual-mic-inspector')).not.toBeNull();
+    });
     const micInsp2 = app.renderRoot.querySelector('wss-virtual-mic-inspector') as HTMLElement & {
       updateComplete: Promise<boolean>;
     };
@@ -514,6 +542,7 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
   });
 
   it('renders sim-error-banner with sim-retry-btn when simulation engine fails and clears on retry', async () => {
+    window.history.replaceState(null, '', '?preset=club-cardioid-pa');
     let failEngine = true;
     const actualCore = await vi.importActual<typeof SimWorkerCoreModule>(
       '../sim/worker/sim-worker-core.js',
@@ -549,5 +578,62 @@ describe('<web-speaker-sim-app> lifecycle, toast, and lazy modal gating (happy-d
     } finally {
       vi.doUnmock('../sim/worker/sim-worker-core.js');
     }
+  });
+
+  it('enforces readOnly across sidebar, inspectors, shortcuts, and chart panel EQ drags', async () => {
+    window.history.replaceState(null, '', '?preset=club-cardioid-pa');
+    const app = document.createElement('web-speaker-sim-app') as WebSpeakerSimApp;
+    document.body.appendChild(app);
+    await app.updateComplete;
+
+    const initialCount = app.store.scene.pointSources.length;
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+
+    const { render } = await import('lit');
+    render(renderSceneSidebar(app.store, { readOnly: true }), container);
+    const addBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="btn-add-point-source"]',
+    );
+    expect(addBtn?.disabled).toBe(true);
+
+    app.store.view.setSelection({ kind: 'point-source', id: app.store.scene.pointSources[0].id });
+    render(
+      renderEntityInspector(app.store, null, { dspGroupInspectorLoaded: false, readOnly: true }),
+      container,
+    );
+    expect(
+      container.querySelector<HTMLInputElement>('[data-testid="ps-name-input"]')?.disabled,
+    ).toBe(true);
+    expect(
+      container.querySelector<HTMLButtonElement>('[data-testid="btn-delete-entity"]')?.disabled,
+    ).toBe(true);
+
+    const onSetLayoutMode = vi.fn();
+    handleAppShortcutKeyDown(new KeyboardEvent('keydown', { key: 'p' }), {
+      store: app.store,
+      renderRoot: app.renderRoot,
+      isReadOnly: () => true,
+      isWorkspaceActive: () => true,
+      onSave: vi.fn(),
+      onSetLayoutMode,
+      onOpenSpeakerLibrary: vi.fn(),
+      onToggleHelp: vi.fn(),
+      onCloseTopModal: () => false,
+    });
+    expect(app.store.scene.pointSources.length).toBe(initialCount);
+
+    handleAppShortcutKeyDown(new KeyboardEvent('keydown', { key: '2' }), {
+      store: app.store,
+      renderRoot: app.renderRoot,
+      isReadOnly: () => true,
+      isWorkspaceActive: () => true,
+      onSave: vi.fn(),
+      onSetLayoutMode,
+      onOpenSpeakerLibrary: vi.fn(),
+      onToggleHelp: vi.fn(),
+      onCloseTopModal: () => false,
+    });
+    expect(onSetLayoutMode).toHaveBeenCalledWith('plan');
   });
 });

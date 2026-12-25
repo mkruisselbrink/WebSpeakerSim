@@ -41,6 +41,9 @@ export class WssViewportPanel extends LitElement {
   @property({ attribute: false })
   public snapshot: SimulationSnapshot | null = null;
 
+  @property({ type: Boolean })
+  public readOnly = false;
+
   @state()
   private hoverText = '';
 
@@ -140,6 +143,7 @@ export class WssViewportPanel extends LitElement {
           this.stageController.requestRepaint();
           this.requestUpdate();
         },
+        this.readOnly,
       );
     }
 
@@ -178,8 +182,12 @@ export class WssViewportPanel extends LitElement {
     if (changed.has('store')) {
       this.storeSub.setSource(this.store ?? null);
     }
-    if ((changed.has('store') || changed.has('mode')) && this.gestures && this.store) {
-      this.gestures.updateContext(this.store, this.mode);
+    if (
+      (changed.has('store') || changed.has('mode') || changed.has('readOnly')) &&
+      this.gestures &&
+      this.store
+    ) {
+      this.gestures.updateContext(this.store, this.mode, this.readOnly);
     }
   }
 

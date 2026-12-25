@@ -23,15 +23,16 @@ import { wssTopbarStyles } from './wss-topbar.css.js';
 /**
  * Top application toolbar custom element with responsive controls and anchored popovers.
  *
+ * @fires open-start - Fired when returning to the Start / Recent Projects picker.
  * @fires select-preset - Fired when the user picks a venue preset (`detail: { presetId }`).
- * @fires open-projects - Fired when the user opens the saved-projects modal.
- * @fires save-snapshot - Fired when the user saves a local snapshot.
  * @fires save-project-file - Fired when the user saves directly to an open `.wss-project.json` handle.
+ * @fires save-as-copy - Fired when the user duplicates the current project into a fresh local draft.
  * @fires export-project-json - Fired when the user exports / saves a project JSON file copy.
  * @fires import-project-json - Fired when the user opens/imports a project JSON file.
+ * @fires embed-save - Fired when saving an embedded Event Sim document to StageManifest.
+ * @fires toggle-fullscreen - Fired when toggling fullscreen in embedded mode.
  * @fires open-speaker-library - Fired when the user opens the Speaker Library modal.
  * @fires prefetch-speaker-library - Fired on pointer/focus intent over the Speaker Library button.
- * @fires prefetch-projects - Fired on pointer/focus intent over the Saved Projects button.
  * @fires set-layout-mode - Fired when switching viewport layout (`detail: { mode }`).
  * @fires toggle-chart-drawer - Fired when toggling the bottom chart drawer.
  * @fires prefetch-charts - Fired on pointer/focus intent over the Charts button.
@@ -44,6 +45,12 @@ export class WssTopbar extends LitElement {
   @property({ attribute: false }) public store!: ProjectStore;
   @property({ attribute: false }) public snapshot: SimulationSnapshot | null = null;
   @property({ type: String }) public activePresetId: string = DEFAULT_PRESET_ID;
+  @property({ type: String }) public docTitle = '';
+  @property({ type: Boolean }) public dirty = false;
+  @property({ type: Boolean }) public readOnly = false;
+  @property({ type: Boolean }) public embedded = false;
+  @property({ type: Boolean }) public embeddedCanFullscreen = false;
+  @property({ type: Boolean }) public saving = false;
   @property({ type: String }) public layoutMode: ViewportLayoutMode = 'split';
   @property({ type: Boolean }) public chartDrawerExpanded = true;
   @property({ type: Boolean }) public wcoVisible = false;
@@ -128,6 +135,11 @@ export class WssTopbar extends LitElement {
           ${renderTopbarZone1({
             store: this.store,
             activePresetId: this.activePresetId,
+            docTitle: this.docTitle || undefined,
+            dirty: this.dirty,
+            readOnly: this.readOnly,
+            embedded: this.embedded,
+            saving: this.saving,
             isSceneModified: this.isSceneModified,
             activeFileName: this.activeFileName || undefined,
             hasUnsavedFileChanges: this.hasUnsavedFileChanges,
@@ -136,12 +148,14 @@ export class WssTopbar extends LitElement {
             onEmit: this.emitEvent,
           })}
           <div class="sbus-topbar-spacer" aria-hidden="true"></div>
-          ${renderTopbarZone2(this.store, this.snapshot, this.renderRoot)}
+          ${renderTopbarZone2(this.store, this.snapshot, this.renderRoot, this.readOnly)}
           <div class="sbus-topbar-spacer" aria-hidden="true"></div>
           ${renderTopbarZone3({
             layoutMode: this.layoutMode,
             chartDrawerExpanded: this.chartDrawerExpanded,
             updateReady: this.updateReady,
+            embedded: this.embedded,
+            embeddedCanFullscreen: this.embeddedCanFullscreen,
             onEmit: this.emitEvent,
           })}
         </div>

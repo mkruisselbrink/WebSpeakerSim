@@ -51,6 +51,9 @@ export class WssChartPanel extends SbusChartPanelBase {
   @property({ attribute: false })
   public snapshot: SimulationSnapshot | null = null;
 
+  @property({ type: Boolean })
+  public readOnly = false;
+
   @state()
   public plotType: SimPlotType = 'magnitude';
 
@@ -88,6 +91,7 @@ export class WssChartPanel extends SbusChartPanelBase {
   }
 
   protected onEqBandDrag(detail: EqBandDragDetail): void {
+    if (this.readOnly) return;
     const grp = this.getSelectedDspGroup();
     if (!grp) return;
     const nextBands = grp.dsp.eqBands.map((b, idx) =>
@@ -108,6 +112,7 @@ export class WssChartPanel extends SbusChartPanelBase {
   }
 
   protected onEqBandDragEnd(): void {
+    if (this.readOnly) return;
     this.store?.endTransaction();
     super.onEqBandDragEnd();
   }
@@ -119,7 +124,7 @@ export class WssChartPanel extends SbusChartPanelBase {
       mics: this.store?.scene.virtualMics ?? [],
       responses: this.snapshot?.virtualMics ?? [],
       planGrid: this.snapshot?.planGrid ?? null,
-      activeDspGroup: this.getSelectedDspGroup(),
+      activeDspGroup: this.readOnly ? null : this.getSelectedDspGroup(),
     });
   }
 

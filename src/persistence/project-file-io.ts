@@ -2,31 +2,17 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Portable `.wss-project.json` bundle I/O, File System Access API (`showOpenFilePicker` /
- * `showSaveFilePicker` + direct `Cmd/Ctrl + S` save-in-place), and IndexedDB scene snapshots.
+ * Portable `.wss-project.json` bundle serialization and import helpers.
  */
 
-import { downloadTextFile, slugifyFilename } from 'stagebus/utils';
-import { supportsOpenFilePicker, supportsSaveFilePicker } from 'stagebus/utils/file-picker';
+import { slugifyFilename } from 'stagebus/utils';
+import type { ProjectScene } from '../domain/scene/project-types.js';
 import type { SpeakerDefinition } from '../domain/speaker/speaker-schema.js';
 import type { ProjectStore } from '../state/project-store.js';
-import type { ProjectScene } from '../domain/scene/project-types.js';
-import { type ProjectFileHandleLike, type SavedProjectRecord } from './idb-repository.js';
 
-/** Repository interface required for persisting speakers, project snapshots, and active file handles. */
-export interface ProjectPersistenceRepositoryLike {
+/** Repository subset required when importing custom speakers from a project bundle. */
+export interface SpeakerPersistenceLike {
   saveSpeaker(speaker: SpeakerDefinition): Promise<void>;
-  saveProject(record: SavedProjectRecord): Promise<void>;
-  listProjects(): Promise<SavedProjectRecord[]>;
-  deleteProject(projectId: string): Promise<void>;
-  saveActiveFileHandle?(handle: ProjectFileHandleLike): Promise<void>;
-  clearActiveFileHandle?(): Promise<void>;
-}
-
-/** Minimal `window` subset exposing the File System Access API open/save file pickers. */
-export interface FilePickerWindowLike {
-  showOpenFilePicker?: (options?: unknown) => Promise<ProjectFileHandleLike[]>;
-  showSaveFilePicker?: (options?: unknown) => Promise<ProjectFileHandleLike>;
 }
 
 /** Filename and serialized JSON text prepared for a `.wss-project.json` download. */
@@ -35,7 +21,8 @@ export interface SerializedProjectDownload {
   readonly json: string;
 }
 
-const WSS_PROJECT_PICKER_TYPES = [
+/** File picker filter definitions for `.wss-project.json` open/save dialogs. */
+export const WSS_PROJECT_PICKER_TYPES = [
   {
     description: 'WebSpeakerSim Project Bundle (.wss-project.json, .json)',
     accept: {
@@ -43,14 +30,6 @@ const WSS_PROJECT_PICKER_TYPES = [
     },
   },
 ];
-
-export { supportsOpenFilePicker, supportsSaveFilePicker };
-
-function isAbortError(err: unknown): boolean {
-  return Boolean(
-    err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError',
-  );
-}
 
 /**
  * Serializes the active project scene, colormap, and custom speaker definitions
@@ -70,197 +49,20 @@ export async function buildProjectBundleDownload(
 
 /**
  * Parses a `.wss-project.json` text payload, upserts embedded custom speakers into
- * both `ProjectStore` and IndexedDB, and replaces the active scene + colormap.
+ * both `ProjectStore` and optional speaker repository, and replaces the active scene + colormap.
  */
 export async function importProjectBundleText(
   jsonText: string,
   store: ProjectStore,
-  repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker'>,
+  repository?: SpeakerPersistenceLike,
 ): Promise<ProjectScene> {
   const { deserializeProjectBundle } = await import('./project-bundle-codec.js');
   const bundle = await deserializeProjectBundle(jsonText);
   for (const spk of bundle.customSpeakers) {
     store.speakers.upsert(spk);
-    await repository.saveSpeaker(spk);
+    await repository?.saveSpeaker(spk);
   }
   store.view.setColormap(bundle.colormap);
   store.replaceProject(bundle.scene, store.scene.id !== 'empty-scene');
   return bundle.scene;
-}
-
-/**
- * Reads a user-selected `.json` `File` and imports it into `store` and `repository`.
- */
-export async function importProjectBundleFile(
-  file: File,
-  store: ProjectStore,
-  repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker' | 'clearActiveFileHandle'>,
-): Promise<ProjectScene> {
-  const text = await file.text();
-  const scene = await importProjectBundleText(text, store, repository);
-  await repository.clearActiveFileHandle?.().catch(() => {});
-  return scene;
-}
-
-/** Result of attempting to open a project bundle via `showOpenFilePicker`. */
-export type OpenProjectPickerOutcome =
-  | {
-      readonly kind: 'opened';
-      readonly scene: ProjectScene;
-      readonly handle: ProjectFileHandleLike;
-    }
-  | { readonly kind: 'cancelled' }
-  | { readonly kind: 'unsupported' };
-
-/**
- * Opens a `.wss-project.json` file via the File System Access API (`showOpenFilePicker`),
- * persisting the `FileSystemFileHandle` for subsequent `Cmd/Ctrl + S` direct saves.
- * Returns `{ kind: 'unsupported' }` when the browser lacks `showOpenFilePicker`.
- */
-export async function openProjectViaFilePicker(
-  store: ProjectStore,
-  repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker' | 'saveActiveFileHandle'>,
-  win?: FilePickerWindowLike,
-): Promise<OpenProjectPickerOutcome> {
-  const target =
-    win ?? (typeof window !== 'undefined' ? (window as FilePickerWindowLike) : undefined);
-  if (
-    !supportsOpenFilePicker(target) ||
-    !target ||
-    typeof target.showOpenFilePicker !== 'function'
-  ) {
-    return { kind: 'unsupported' };
-  }
-  try {
-    const [handle] = await target.showOpenFilePicker({
-      multiple: false,
-      types: WSS_PROJECT_PICKER_TYPES,
-    });
-    if (!handle) return { kind: 'cancelled' };
-    const file = await handle.getFile();
-    const scene = await importProjectBundleText(await file.text(), store, repository);
-    await repository.saveActiveFileHandle?.(handle).catch(() => {});
-    return { kind: 'opened', scene, handle };
-  } catch (err) {
-    if (isAbortError(err)) {
-      return { kind: 'cancelled' };
-    }
-    throw err;
-  }
-}
-
-/** Result of writing the current project bundle directly to a `FileSystemFileHandle`. */
-export type DirectSaveOutcome =
-  | { readonly ok: true; readonly fileName: string }
-  | {
-      readonly ok: false;
-      readonly reason: 'permission-denied' | 'error';
-      readonly message: string;
-    };
-
-/**
- * Writes the current project bundle directly into an existing `FileSystemFileHandle`.
- */
-export async function saveProjectToHandle(
-  handle: ProjectFileHandleLike,
-  store: ProjectStore,
-): Promise<DirectSaveOutcome> {
-  try {
-    if (typeof handle.queryPermission === 'function') {
-      let perm = await handle.queryPermission({ mode: 'readwrite' });
-      if (perm !== 'granted' && typeof handle.requestPermission === 'function') {
-        perm = await handle.requestPermission({ mode: 'readwrite' });
-      }
-      if (perm !== 'granted') {
-        return {
-          ok: false,
-          reason: 'permission-denied',
-          message: `Write permission was not granted for "${handle.name}".`,
-        };
-      }
-    }
-    const { json } = await buildProjectBundleDownload(store);
-    const writable = await handle.createWritable();
-    await writable.write(json);
-    await writable.close();
-    return { ok: true, fileName: handle.name };
-  } catch (err) {
-    return {
-      ok: false,
-      reason: 'error',
-      message: err instanceof Error ? err.message : String(err),
-    };
-  }
-}
-
-/** Result of saving the project via `showSaveFilePicker` or falling back to a browser download. */
-export type SaveProjectAsOutcome =
-  | {
-      readonly kind: 'saved-handle';
-      readonly handle: ProjectFileHandleLike;
-      readonly fileName: string;
-    }
-  | { readonly kind: 'downloaded'; readonly fileName: string }
-  | { readonly kind: 'cancelled' };
-
-/**
- * Prompts via `showSaveFilePicker` when supported (upgrading the session to direct-save
- * `Cmd/Ctrl + S` mode), or triggers a standard `.wss-project.json` download fallback.
- */
-export async function saveProjectAsViaPicker(
-  store: ProjectStore,
-  repository: Pick<ProjectPersistenceRepositoryLike, 'saveActiveFileHandle'>,
-  win?: FilePickerWindowLike,
-): Promise<SaveProjectAsOutcome> {
-  const target =
-    win ?? (typeof window !== 'undefined' ? (window as FilePickerWindowLike) : undefined);
-  const payload = await buildProjectBundleDownload(store);
-
-  if (supportsSaveFilePicker(target) && target && typeof target.showSaveFilePicker === 'function') {
-    try {
-      const handle = await target.showSaveFilePicker({
-        suggestedName: payload.filename,
-        types: WSS_PROJECT_PICKER_TYPES,
-      });
-      const writable = await handle.createWritable();
-      await writable.write(payload.json);
-      await writable.close();
-      await repository.saveActiveFileHandle?.(handle).catch(() => {});
-      return { kind: 'saved-handle', handle, fileName: handle.name };
-    } catch (err) {
-      if (isAbortError(err)) {
-        return { kind: 'cancelled' };
-      }
-      throw err;
-    }
-  }
-
-  downloadTextFile(payload.json, payload.filename, 'application/json');
-  return { kind: 'downloaded', fileName: payload.filename };
-}
-
-/**
- * Saves the current `store.scene` and `store.colormap` into IndexedDB (`projects` store)
- * and returns both the saved record and the refreshed project list.
- */
-export async function saveSceneSnapshotToDb(
-  store: ProjectStore,
-  repository: Pick<ProjectPersistenceRepositoryLike, 'saveProject' | 'listProjects'>,
-  now: Date = new Date(),
-): Promise<{ readonly record: SavedProjectRecord; readonly projects: SavedProjectRecord[] }> {
-  const scene = store.scene;
-  const projectId = scene.id.startsWith('proj-') ? scene.id : `proj-${now.getTime().toString(36)}`;
-  const record: SavedProjectRecord = {
-    id: projectId,
-    name: scene.name,
-    updatedAtIso: now.toISOString(),
-    scene: {
-      ...scene,
-      id: projectId,
-    },
-    colormap: store.view.colormap,
-  };
-  await repository.saveProject(record);
-  const projects = await repository.listProjects();
-  return { record, projects };
 }

@@ -10,8 +10,18 @@ import { html, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../../state/project-store.js';
 import type { AudienceSurface } from '../../../domain/scene/project-types.js';
 
+/** Optional configuration for {@link renderSurfaceInspector}. */
+export interface SurfaceInspectorOptions {
+  readonly readOnly?: boolean;
+}
+
 /** Renders the property inspector for an audience listening plane or stage zone. */
-export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurface): TemplateResult {
+export function renderSurfaceInspector(
+  store: ProjectStore,
+  surf: AudienceSurface,
+  options: SurfaceInspectorOptions = {},
+): TemplateResult {
+  const readOnly = Boolean(options.readOnly);
   return html`
     <div data-testid="inspector-surface">
       <div class="sbus-insp-header">
@@ -19,7 +29,10 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
         <button
           class="sbus-btn sbus-btn-xs sbus-btn-danger"
           data-testid="btn-delete-entity"
-          @click=${() => store.entities.removeSurface(surf.id)}
+          ?disabled=${readOnly}
+          @click=${() => {
+            if (!readOnly) store.entities.removeSurface(surf.id);
+          }}
         >
           Delete
         </button>
@@ -33,6 +46,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
             type="text"
             id="surf-name-input"
             name="surf-name"
+            ?disabled=${readOnly}
             .value=${surf.name}
             @change=${(ev: Event) =>
               store.entities.updateSurface(surf.id, {
@@ -45,6 +59,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
           <select
             id="surf-role-select"
             name="surf-role"
+            ?disabled=${readOnly}
             .value=${surf.role}
             @change=${(ev: Event) =>
               store.entities.updateSurface(surf.id, {
@@ -68,6 +83,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               type="number"
               name="surf-x-start"
               step="0.5"
+              ?disabled=${readOnly}
               .value=${String(surf.xStart)}
               @input=${(ev: Event) =>
                 store.entities.updateSurface(
@@ -83,6 +99,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               type="number"
               name="surf-x-end"
               step="0.5"
+              ?disabled=${readOnly}
               .value=${String(surf.xEnd)}
               @input=${(ev: Event) =>
                 store.entities.updateSurface(
@@ -101,6 +118,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               type="number"
               name="surf-y-center"
               step="0.5"
+              ?disabled=${readOnly}
               .value=${String(surf.yCenter)}
               @input=${(ev: Event) =>
                 store.entities.updateSurface(
@@ -117,6 +135,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               name="surf-width-start"
               step="0.5"
               min="1"
+              ?disabled=${readOnly}
               .value=${String(surf.widthStart)}
               @input=${(ev: Event) =>
                 store.entities.updateSurface(
@@ -133,6 +152,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               name="surf-width-end"
               step="0.5"
               min="1"
+              ?disabled=${readOnly}
               .value=${String(surf.widthEnd)}
               @input=${(ev: Event) =>
                 store.entities.updateSurface(
@@ -151,6 +171,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               type="number"
               name="surf-z-start"
               step="0.2"
+              ?disabled=${readOnly}
               .value=${String(surf.zStart)}
               @input=${(ev: Event) =>
                 store.entities.updateSurface(
@@ -166,6 +187,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               type="number"
               name="surf-z-end"
               step="0.2"
+              ?disabled=${readOnly}
               .value=${String(surf.zEnd)}
               @input=${(ev: Event) =>
                 store.entities.updateSurface(
@@ -182,6 +204,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               name="surf-ear-height"
               step="0.05"
               min="0"
+              ?disabled=${readOnly}
               .value=${String(surf.earHeightM)}
               @input=${(ev: Event) =>
                 store.entities.updateSurface(

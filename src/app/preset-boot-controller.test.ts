@@ -79,6 +79,8 @@ describe('PresetBootController & loadOnce preset loading', () => {
 
     const boot: InitialShellBootState = {
       store,
+      bootMode: 'preset',
+      initialDocId: null,
       activePresetId: 'festival-endfire-delays',
       layoutMode: 'split',
       chartDrawerExpanded: true,
@@ -138,6 +140,8 @@ describe('PresetBootController & loadOnce preset loading', () => {
 
     const boot: InitialShellBootState = {
       store,
+      bootMode: 'preset',
+      initialDocId: null,
       activePresetId: DEFAULT_PRESET_ID,
       layoutMode: 'split',
       chartDrawerExpanded: true,
@@ -172,6 +176,8 @@ describe('PresetBootController & loadOnce preset loading', () => {
     const controller = new PresetBootController(host, {
       boot: {
         store,
+        bootMode: 'preset',
+        initialDocId: null,
         activePresetId: 'festival-endfire-delays',
         layoutMode: 'split',
         chartDrawerExpanded: true,

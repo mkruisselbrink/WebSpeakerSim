@@ -9,13 +9,15 @@
 export const WSS_TEST_IDS = {
   // Topbar & Layout
   appTopbar: 'app-topbar',
+  openStartBtn: 'btn-open-start',
   scenePopoverBtn: 'btn-scene-popover',
   presetSelect: 'preset-select',
-  projectsBtn: 'btn-projects',
-  saveSnapshotBtn: 'btn-save-snapshot',
   saveProjectFileBtn: 'btn-save-project-file',
+  saveAsCopyBtn: 'btn-save-as-copy',
   exportProjectBtn: 'btn-export-project',
   importProjectBtn: 'btn-import-project',
+  embedSaveBtn: 'wss-embed-save-btn',
+  embedFullscreenBtn: 'wss-embed-fullscreen-btn',
   undoBtn: 'btn-undo',
   redoBtn: 'btn-redo',
   bandSelect: 'band-select',
@@ -38,8 +40,15 @@ export const WSS_TEST_IDS = {
   helpIssuesLink: 'help-link-issues',
   helpSourceLink: 'help-link-source',
 
+  // Start Picker, Conflict Dialog & Banners
+  startPicker: 'wss-start-picker',
+  reopenLastProjectCard: 'reopen-last-project-card',
+  reopenLastProjectBtn: 'btn-reopen-last-project',
+  conflictDialog: 'wss-conflict-dialog',
+  readonlyBanner: 'wss-readonly-banner',
+  embedRecoveryBanner: 'wss-embed-recovery-banner',
+
   // Main Shell, Viewports, Charts & Modals
-  projectFileInput: 'project-file-input',
   viewportPlan: 'viewport-plan',
   viewportSection: 'viewport-section',
   chartDrawer: 'chart-drawer',
@@ -47,7 +56,11 @@ export const WSS_TEST_IDS = {
   sceneSidebar: 'scene-sidebar',
   inspectorPane: 'inspector-pane',
   toastBanner: 'toast-banner',
-  saveProjectDbBtn: 'btn-save-project-db',
+
+  // Embedded Event Speakers & Speaker Card
+  eventSpeakersPanel: 'wss-event-speakers-panel',
+  speakerCardView: 'wss-speaker-card-view',
+  applyModelSpecsBtn: 'btn-apply-model-specs',
 
   // Scene Tree Action Buttons & Fixed Rows
   addPointSourceBtn: 'btn-add-point-source',

@@ -3,7 +3,7 @@
 
 /**
  * Keyboard shortcut handler adapter mapping global shell key events to
- * store mutations, layout changes, and modal toggles.
+ * store mutations, layout changes, and modal toggles while enforcing `readOnly`.
  */
 
 import { hasOpenPopover } from 'stagebus/ui/popover';
@@ -16,6 +16,8 @@ import type { ProjectStore } from '../state/project-store.js';
 export interface AppShortcutTargets {
   readonly store: ProjectStore;
   readonly renderRoot: HTMLElement | DocumentFragment;
+  readonly isReadOnly: () => boolean;
+  readonly isWorkspaceActive: () => boolean;
   readonly onSave: () => void;
   readonly onSetLayoutMode: (mode: ViewportLayoutMode) => void;
   readonly onOpenSpeakerLibrary: () => void;
@@ -25,23 +27,41 @@ export interface AppShortcutTargets {
 
 /** Dispatches global keyboard shortcuts for `<web-speaker-sim-app>`. */
 export function handleAppShortcutKeyDown(ev: KeyboardEvent, targets: AppShortcutTargets): void {
+  const canMutate = () => targets.isWorkspaceActive() && !targets.isReadOnly();
   dispatchAppShortcut(ev, {
-    undo: () => targets.store.undo(),
-    redo: () => targets.store.redo(),
-    save: targets.onSave,
-    addPointSource: () => targets.store.entities.addPointSource(),
-    addSubArray: () => targets.store.entities.addSubArray(),
-    addVirtualMic: () => targets.store.entities.addVirtualMic(),
+    undo: () => {
+      if (canMutate()) targets.store.undo();
+    },
+    redo: () => {
+      if (canMutate()) targets.store.redo();
+    },
+    save: () => {
+      if (canMutate()) targets.onSave();
+    },
+    addPointSource: () => {
+      if (canMutate()) targets.store.entities.addPointSource();
+    },
+    addSubArray: () => {
+      if (canMutate()) targets.store.entities.addSubArray();
+    },
+    addVirtualMic: () => {
+      if (canMutate()) targets.store.entities.addVirtualMic();
+    },
     toggleGroundReflection: () => {
+      if (!canMutate()) return;
       const g = findGroundReflector(targets.store.scene);
       targets.store.venue.setGroundReflection(!(g?.enabled ?? false));
     },
-    setLayoutMode: targets.onSetLayoutMode,
-    openSpeakerLibrary: targets.onOpenSpeakerLibrary,
+    setLayoutMode: (mode) => {
+      if (targets.isWorkspaceActive()) targets.onSetLayoutMode(mode);
+    },
+    openSpeakerLibrary: () => {
+      if (targets.isWorkspaceActive()) targets.onOpenSpeakerLibrary();
+    },
     openHelp: targets.onToggleHelp,
     onEscape: () => {
       if (hasOpenPopover(targets.renderRoot)) return;
-      if (!targets.onCloseTopModal()) {
+      if (!targets.onCloseTopModal() && targets.isWorkspaceActive()) {
         targets.store.view.setSelection(null);
       }
     },

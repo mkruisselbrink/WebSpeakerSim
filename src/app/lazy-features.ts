@@ -2,34 +2,63 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Resilient dynamic-import and prefetch loaders for lazy UI modals, charts,
- * and heavy custom-element inspectors backed by `stagebus/ui/lazy-load`.
+ * Resilient dynamic-import and prefetch loaders for lazy runtimes, views, modals,
+ * charts, and heavy custom-element inspectors backed by `stagebus/ui/lazy-load`.
  */
 
-import { clearLazyLoadEntry, type LazyLoadRetryOptions } from 'stagebus/ui/lazy-load';
+import { clearLazyLoadEntry, loadOnce, type LazyLoadRetryOptions } from 'stagebus/ui/lazy-load';
 
 /** Lazy chunk keys managed by `<web-speaker-sim-app>`. */
 export type WssLazyFeatureKey =
-  'speaker-library' | 'projects-modal' | 'help-modal' | 'chart-panel' | 'dsp-group';
+  | 'session-runtime'
+  | 'embed-runtime'
+  | 'start-picker'
+  | 'conflict-dialog'
+  | 'event-speakers'
+  | 'speaker-card'
+  | 'speaker-library'
+  | 'help-modal'
+  | 'chart-panel'
+  | 'dsp-group'
+  | 'virtual-mic'
+  | 'status-banner';
 
 /** Mapping from lazy feature keys to raw dynamic import loader functions. */
 export type WssLazyLoaderMap = Record<WssLazyFeatureKey, () => Promise<unknown>>;
 
-/** Expected custom-element tag name registered by each lazy chunk. */
-export const WSS_LAZY_TAGS: Readonly<Record<WssLazyFeatureKey, string>> = {
+/** Expected custom-element tag name registered by each UI lazy chunk. */
+export const WSS_LAZY_TAGS: Partial<Readonly<Record<WssLazyFeatureKey, string>>> = {
+  'start-picker': 'wss-start-picker',
+  'conflict-dialog': 'sbus-session-conflict-dialog',
+  'event-speakers': 'wss-event-speakers-panel',
+  'speaker-card': 'wss-speaker-card-view',
   'speaker-library': 'wss-speaker-library-modal',
-  'projects-modal': 'wss-projects-modal',
   'help-modal': 'sbus-help-modal',
   'chart-panel': 'wss-chart-panel',
   'dsp-group': 'wss-dsp-group-inspector',
+  'virtual-mic': 'wss-virtual-mic-inspector',
+  'status-banner': 'sbus-status-banner',
 };
 
 const DEFAULT_LOADERS: WssLazyLoaderMap = {
+  'session-runtime': () => import('./wss-session-runtime.js'),
+  'embed-runtime': () => import('../embed/wss-embed-controller.js'),
+  'start-picker': () => import('../features/start/wss-start-picker.js'),
+  'conflict-dialog': () => import('stagebus/define/sbus-session-conflict-dialog'),
+  'event-speakers': () => import('../features/event-speakers/event-speakers-panel.js'),
+  'speaker-card': () => import('../features/speaker-card/wss-speaker-card-view.js'),
   'speaker-library': () => import('../features/speaker-library/speaker-library-modal.js'),
-  'projects-modal': () => import('../features/projects/projects-modal.js'),
-  'help-modal': () => import('stagebus/define/sbus-help-modal'),
+  'help-modal': async () => {
+    const [, helpContent] = await Promise.all([
+      import('stagebus/define/sbus-help-modal'),
+      import('../shared/help-content.js'),
+    ]);
+    return helpContent;
+  },
   'chart-panel': () => import('../features/charts/chart-panel.js'),
   'dsp-group': () => import('../features/inspectors/dsp-group/dsp-group-inspector.js'),
+  'virtual-mic': () => import('../features/inspectors/virtual-mic/virtual-mic-inspector.js'),
+  'status-banner': () => import('stagebus/define/sbus-status-banner'),
 };
 
 let activeLoaders: WssLazyLoaderMap = { ...DEFAULT_LOADERS };
@@ -40,16 +69,36 @@ let retryOverride: LazyLoadRetryOptions | undefined;
  * can swap individual loaders without double-wrapping `loadOnce`.
  */
 export const WSS_LAZY_LOADERS: Readonly<WssLazyLoaderMap> = {
+  'session-runtime': () => activeLoaders['session-runtime'](),
+  'embed-runtime': () => activeLoaders['embed-runtime'](),
+  'start-picker': () => activeLoaders['start-picker'](),
+  'conflict-dialog': () => activeLoaders['conflict-dialog'](),
+  'event-speakers': () => activeLoaders['event-speakers'](),
+  'speaker-card': () => activeLoaders['speaker-card'](),
   'speaker-library': () => activeLoaders['speaker-library'](),
-  'projects-modal': () => activeLoaders['projects-modal'](),
   'help-modal': () => activeLoaders['help-modal'](),
   'chart-panel': () => activeLoaders['chart-panel'](),
   'dsp-group': () => activeLoaders['dsp-group'](),
+  'virtual-mic': () => activeLoaders['virtual-mic'](),
+  'status-banner': () => activeLoaders['status-banner'](),
 };
 
 /** Returns current retry options (overridable in unit tests for zero-delay rejection tests). */
 export function getLazyFeatureRetryOptions(): LazyLoadRetryOptions | undefined {
   return retryOverride;
+}
+
+/**
+ * Loads a lazy feature or runtime module via `loadOnce`, sharing state and test overrides
+ * with `LazyElementController`.
+ */
+export function loadLazyFeatureModule<T = unknown>(key: WssLazyFeatureKey): Promise<T> {
+  const expectedTag = WSS_LAZY_TAGS[key];
+  return loadOnce(key, WSS_LAZY_LOADERS[key], {
+    ...retryOverride,
+    ...(expectedTag ? { expectedTag } : {}),
+    origin: 'ensure',
+  }) as Promise<T>;
 }
 
 /** Overrides lazy feature loaders/retry options in unit tests and resets cache. */

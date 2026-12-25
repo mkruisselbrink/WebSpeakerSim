@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Tier-3 `IndexedDB` persistence (`web-speaker-sim-db` v2) backed by `stagebus/state`.
+ * Tier-3 `IndexedDB` persistence (`wss-session-db` v1) backed by `stagebus/session`
+ * (`drafts`, `assets`, and custom `speakers` stores).
  */
 
 import {
@@ -12,13 +13,10 @@ import {
   type SessionIdbRepositoryOptions,
 } from 'stagebus/session';
 import {
-  IdbRepository,
   type IdbFactoryLike,
   type SnapshotRepository,
   type StoragePersistenceError,
 } from 'stagebus/state';
-import type { ColormapConfig } from '../domain/acoustics/colormap.js';
-import type { ProjectScene } from '../domain/scene/project-types.js';
 import {
   deserializeSpeakerFromJson,
   serializeSpeakerToJson,
@@ -36,43 +34,6 @@ export const WSS_ASSETS_STORE = DEFAULT_ASSETS_STORE;
 /** Object store name for persisted custom speaker definitions (`keyPath: 'id'`). */
 export const WSS_SPEAKERS_STORE = 'speakers' as const;
 
-/** IndexedDB database name used by legacy WebSpeakerSim storage (retired in M4). */
-export const IDB_DATABASE_NAME = 'web-speaker-sim-db';
-/** IndexedDB schema version for `web-speaker-sim-db`. */
-export const IDB_DATABASE_VERSION = 2;
-/** Object store name for saved project snapshots. */
-export const IDB_STORE_PROJECTS = 'projects';
-/** Object store name for imported custom speaker definitions. */
-export const IDB_STORE_SPEAKERS = 'speakers';
-/** Object store name for persisted `FileSystemFileHandle` references. */
-export const IDB_STORE_FILE_HANDLES = 'file-handles';
-
-const ACTIVE_FILE_HANDLE_RECORD_ID = 'active-project-handle';
-
-/** Minimal writable file stream interface returned by `ProjectFileHandleLike.createWritable`. */
-export interface ProjectFileWritableLike {
-  write(data: string): Promise<void>;
-  close(): Promise<void>;
-}
-
-/** Minimal `FileSystemFileHandle` interface used for opening and saving project files in place. */
-export interface ProjectFileHandleLike {
-  readonly name: string;
-  getFile(): Promise<File>;
-  createWritable(): Promise<ProjectFileWritableLike>;
-  queryPermission?: (descriptor: { mode: 'read' | 'readwrite' }) => Promise<string>;
-  requestPermission?: (descriptor: { mode: 'read' | 'readwrite' }) => Promise<string>;
-}
-
-/** Persisted project snapshot record stored in the `projects` IndexedDB object store. */
-export interface SavedProjectRecord {
-  readonly id: string;
-  readonly name: string;
-  readonly updatedAtIso: string;
-  readonly scene: ProjectScene;
-  readonly colormap: ColormapConfig;
-}
-
 /** Optional configuration for {@link SessionStorageRepository}. */
 export interface SessionStorageRepositoryOptions {
   /** Optional callback invoked when IndexedDB open/read/write/abort errors occur. */
@@ -87,7 +48,7 @@ export interface SessionStorageRepositoryOptions {
  */
 export function createWssSessionIdbRepository(
   options: Partial<Omit<SessionIdbRepositoryOptions, 'dbName' | 'dbVersion' | 'extraStores'>> = {},
-): IdbRepository {
+): ReturnType<typeof createSessionIdbRepository> {
   return createSessionIdbRepository({
     dbName: WSS_IDB_NAME,
     dbVersion: WSS_IDB_VERSION,
@@ -108,7 +69,7 @@ function isSnapshotRepository(
   );
 }
 
-/** IndexedDB repository managing saved projects, custom speaker definitions, and the active file handle. */
+/** IndexedDB repository managing custom speaker definitions in the `'speakers'` store. */
 export class SessionStorageRepository {
   private readonly repo: SnapshotRepository;
 
@@ -118,11 +79,7 @@ export class SessionStorageRepository {
       return;
     }
     const options = repoOrOptions ?? {};
-    this.repo = new IdbRepository({
-      dbName: IDB_DATABASE_NAME,
-      dbVersion: IDB_DATABASE_VERSION,
-      storeNames: [IDB_STORE_PROJECTS, IDB_STORE_SPEAKERS, IDB_STORE_FILE_HANDLES],
-      fallbackMode: 'memory',
+    this.repo = createWssSessionIdbRepository({
       onError: options.onError,
       ...(Object.prototype.hasOwnProperty.call(options, 'indexedDbFactory')
         ? { indexedDbFactory: options.indexedDbFactory }
@@ -130,17 +87,20 @@ export class SessionStorageRepository {
     });
   }
 
+  /** Persists a custom speaker definition into the `'speakers'` store. */
   public async saveSpeaker(speaker: SpeakerDefinition): Promise<void> {
     const json = serializeSpeakerToJson(speaker);
-    await this.repo.put(IDB_STORE_SPEAKERS, { id: speaker.id, json });
+    await this.repo.put(WSS_SPEAKERS_STORE, { id: speaker.id, json });
   }
 
+  /** Deletes a custom speaker definition from the `'speakers'` store. */
   public async deleteSpeaker(speakerId: string): Promise<void> {
-    await this.repo.delete(IDB_STORE_SPEAKERS, speakerId);
+    await this.repo.delete(WSS_SPEAKERS_STORE, speakerId);
   }
 
+  /** Lists all valid custom speaker definitions in the `'speakers'` store. */
   public async listSpeakers(): Promise<SpeakerDefinition[]> {
-    const rows = await this.repo.getAll<{ id: string; json: string }>(IDB_STORE_SPEAKERS);
+    const rows = await this.repo.getAll<{ id: string; json: string }>(WSS_SPEAKERS_STORE);
     const out: SpeakerDefinition[] = [];
     for (const row of rows) {
       try {
@@ -150,37 +110,5 @@ export class SessionStorageRepository {
       }
     }
     return out;
-  }
-
-  public async saveProject(record: SavedProjectRecord): Promise<void> {
-    await this.repo.put(IDB_STORE_PROJECTS, record);
-  }
-
-  public async deleteProject(projectId: string): Promise<void> {
-    await this.repo.delete(IDB_STORE_PROJECTS, projectId);
-  }
-
-  public async listProjects(): Promise<SavedProjectRecord[]> {
-    const rows = await this.repo.getAll<SavedProjectRecord>(IDB_STORE_PROJECTS);
-    return rows.sort((a, b) => b.updatedAtIso.localeCompare(a.updatedAtIso));
-  }
-
-  public async saveActiveFileHandle(handle: ProjectFileHandleLike): Promise<void> {
-    await this.repo.put(IDB_STORE_FILE_HANDLES, {
-      id: ACTIVE_FILE_HANDLE_RECORD_ID,
-      handle,
-    });
-  }
-
-  public async loadActiveFileHandle(): Promise<ProjectFileHandleLike | null> {
-    const found = await this.repo.get<{ id: string; handle?: ProjectFileHandleLike }>(
-      IDB_STORE_FILE_HANDLES,
-      ACTIVE_FILE_HANDLE_RECORD_ID,
-    );
-    return found?.handle && typeof found.handle.createWritable === 'function' ? found.handle : null;
-  }
-
-  public async clearActiveFileHandle(): Promise<void> {
-    await this.repo.delete(IDB_STORE_FILE_HANDLES, ACTIVE_FILE_HANDLE_RECORD_ID);
   }
 }

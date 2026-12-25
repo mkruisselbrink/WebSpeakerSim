@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Initial workspace boot resolver (URL query overrides, saved local session,
- * or deferred default preset) and idle scheduling helper for `<web-speaker-sim-app>`.
+ * Initial workspace boot resolver (bare `/` Start Picker, `?doc=<uuid>`, `?preset=<id>`,
+ * `?embed=1`, and `?embed=1&view=speaker-card`) and idle scheduling helper.
  */
 
 import { createEmptyProjectScene } from '../domain/scene/default-scene.js';
@@ -19,11 +19,16 @@ import {
 } from '../presets/preset-index.js';
 import { ProjectStore } from '../state/project-store.js';
 import { parseUrlState } from '../state/url-state.js';
-import { loadWorkspaceSession } from '../state/workspace-session.js';
 
-/** Resolved initial shell state constructed synchronously prior to lazy preset hydration. */
+/** High-level shell boot route determined synchronously from URL parameters. */
+export type ShellBootMode =
+  'embed-speaker-card' | 'embed-event' | 'doc' | 'preset' | 'start-picker';
+
+/** Resolved initial shell state constructed synchronously prior to lazy runtime/preset hydration. */
 export interface InitialShellBootState {
   readonly store: ProjectStore;
+  readonly bootMode: ShellBootMode;
+  readonly initialDocId: string | null;
   readonly activePresetId: string;
   readonly layoutMode: ViewportLayoutMode;
   readonly chartDrawerExpanded: boolean;
@@ -32,57 +37,48 @@ export interface InitialShellBootState {
   readonly pendingBandSelection: AnalysisBandSelection | null;
 }
 
-/** Resolves initial `ProjectStore` and layout configuration from URL params and saved session state. */
+/** Resolves initial `ProjectStore`, boot mode, and layout configuration from URL query params. */
 export function resolveInitialShellBootState(): InitialShellBootState {
   const urlState = typeof window !== 'undefined' ? parseUrlState(window.location.search) : {};
-  const savedSession = loadWorkspaceSession();
 
+  let bootMode: ShellBootMode = 'start-picker';
+  let initialDocId: string | null = null;
   let activePresetId: string = DEFAULT_PRESET_ID;
-  let layoutMode: ViewportLayoutMode = 'split';
-  let chartDrawerExpanded = true;
-  let isSceneModified = false;
+  const layoutMode: ViewportLayoutMode = urlState.layoutMode ?? 'split';
+  const chartDrawerExpanded = true;
+  const isSceneModified = false;
   let pendingInitialPresetId: string | null = null;
   let pendingBandSelection: AnalysisBandSelection | null = null;
-  let initialScene: ProjectScene;
+  let initialScene: ProjectScene = createEmptyProjectScene();
 
-  if (urlState.presetId && DEMO_VENUE_PRESETS.some((p) => p.id === urlState.presetId)) {
+  if (urlState.embed && urlState.view === 'speaker-card') {
+    bootMode = 'embed-speaker-card';
+  } else if (urlState.embed) {
+    bootMode = 'embed-event';
+  } else if (urlState.docId) {
+    bootMode = 'doc';
+    initialDocId = urlState.docId;
+  } else if (urlState.presetId && DEMO_VENUE_PRESETS.some((p) => p.id === urlState.presetId)) {
+    bootMode = 'preset';
     activePresetId = urlState.presetId;
     if (urlState.presetId === DEFAULT_PRESET_ID) {
       initialScene = createDefaultPresetScene();
     } else {
-      initialScene = createEmptyProjectScene();
       pendingInitialPresetId = urlState.presetId;
       pendingBandSelection = urlState.bandSelection ?? null;
     }
-  } else if (savedSession) {
-    initialScene = savedSession.scene;
-    isSceneModified = true;
-    if (savedSession.activePresetId) {
-      activePresetId = savedSession.activePresetId;
-    }
-    layoutMode = savedSession.layoutMode;
-    chartDrawerExpanded = savedSession.chartDrawerExpanded;
-  } else {
-    initialScene = createDefaultPresetScene();
   }
 
-  if (urlState.layoutMode) {
-    layoutMode = urlState.layoutMode;
-  }
-  if (!pendingInitialPresetId && urlState.bandSelection) {
+  if (bootMode === 'preset' && !pendingInitialPresetId && urlState.bandSelection) {
     initialScene = { ...initialScene, bandSelection: urlState.bandSelection };
   }
 
   const store = new ProjectStore(initialScene);
-  if (
-    savedSession?.colormap &&
-    (!urlState.presetId || savedSession.activePresetId === urlState.presetId)
-  ) {
-    store.view.setColormap(savedSession.colormap);
-  }
 
   return {
     store,
+    bootMode,
+    initialDocId,
     activePresetId,
     layoutMode,
     chartDrawerExpanded,

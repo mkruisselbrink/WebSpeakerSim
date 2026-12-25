@@ -47,6 +47,7 @@ export class WssVirtualMicInspector extends LitElement {
   @property({ attribute: false }) public store!: ProjectStore;
   @property({ attribute: false }) public snapshot: SimulationSnapshot | null = null;
   @property({ attribute: false }) public mic!: VirtualMicInstance;
+  @property({ type: Boolean }) public readOnly = false;
 
   protected readonly storeSub = new StoreSubscriptionController(this, null, {
     select: () =>
@@ -128,6 +129,7 @@ export class WssVirtualMicInspector extends LitElement {
   }
 
   private applyAutoAlignment(preview: GroupAlignmentPreview): void {
+    if (this.readOnly) return;
     const plan = planAlignmentPatch(preview, this.mic.name);
     if (!plan) return;
     this.store.entities.applyDspAlignment(plan);
@@ -168,7 +170,10 @@ export class WssVirtualMicInspector extends LitElement {
             type="button"
             class="sbus-btn sbus-btn-xs sbus-btn-danger"
             data-testid="btn-delete-entity"
-            @click=${() => this.store.entities.removeVirtualMic(mic.id)}
+            ?disabled=${this.readOnly}
+            @click=${() => {
+              if (!this.readOnly) this.store.entities.removeVirtualMic(mic.id);
+            }}
           >
             Delete
           </button>
@@ -182,6 +187,7 @@ export class WssVirtualMicInspector extends LitElement {
               type="text"
               id="mic-name-input"
               name="mic-name"
+              ?disabled=${this.readOnly}
               .value=${mic.name}
               @change=${(ev: Event) =>
                 this.store.entities.updateVirtualMic(mic.id, {
@@ -198,6 +204,7 @@ export class WssVirtualMicInspector extends LitElement {
                 name="mic-pos-x"
                 step="0.2"
                 data-testid="mic-pos-x"
+                ?disabled=${this.readOnly}
                 .value=${String(Number(mic.position.x.toFixed(2)))}
                 @input=${(ev: Event) =>
                   this.store.entities.updateVirtualMic(
@@ -214,6 +221,7 @@ export class WssVirtualMicInspector extends LitElement {
                 name="mic-pos-y"
                 step="0.2"
                 data-testid="mic-pos-y"
+                ?disabled=${this.readOnly}
                 .value=${String(Number(mic.position.y.toFixed(2)))}
                 @input=${(ev: Event) =>
                   this.store.entities.updateVirtualMic(
@@ -230,6 +238,7 @@ export class WssVirtualMicInspector extends LitElement {
                 name="mic-pos-z"
                 step="0.05"
                 data-testid="mic-pos-z"
+                ?disabled=${this.readOnly}
                 .value=${String(Number(mic.position.z.toFixed(2)))}
                 @input=${(ev: Event) =>
                   this.store.entities.updateVirtualMic(
@@ -288,6 +297,7 @@ export class WssVirtualMicInspector extends LitElement {
               id="align-ref-select"
               name="align-ref-group"
               data-testid="align-ref-select"
+              ?disabled=${this.readOnly}
               @change=${(ev: Event) => {
                 this.store.view.setAlignmentUi({
                   refGroupId: (ev.target as HTMLSelectElement).value,
@@ -307,6 +317,7 @@ export class WssVirtualMicInspector extends LitElement {
               id="align-target-select"
               name="align-target-group"
               data-testid="align-target-select"
+              ?disabled=${this.readOnly}
               @change=${(ev: Event) => {
                 this.store.view.setAlignmentUi({
                   targetGroupId: (ev.target as HTMLSelectElement).value,
@@ -331,6 +342,7 @@ export class WssVirtualMicInspector extends LitElement {
               min="30"
               max="4000"
               step="5"
+              ?disabled=${this.readOnly}
               .value=${String(alignFreqHz)}
               @input=${(ev: Event) => {
                 this.store.view.setAlignmentUi({
@@ -375,7 +387,7 @@ export class WssVirtualMicInspector extends LitElement {
                     type="button"
                     class="sbus-btn insp-btn-full ${plan.alreadyAligned ? '' : 'sbus-btn-primary'}"
                     data-testid="btn-apply-alignment"
-                    ?disabled=${plan.alreadyAligned}
+                    ?disabled=${this.readOnly || plan.alreadyAligned}
                     @click=${() => this.applyAutoAlignment(preview)}
                   >
                     ${plan.alreadyAligned ? 'Aligned (No Change Needed)' : 'Apply Delay & Polarity'}

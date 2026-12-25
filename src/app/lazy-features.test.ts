@@ -13,6 +13,7 @@ import {
   WSS_LAZY_LOADERS,
   WSS_LAZY_TAGS,
   getLazyFeatureRetryOptions,
+  loadLazyFeatureModule,
   setLazyFeatureLoadersForTests,
 } from './lazy-features.js';
 
@@ -24,13 +25,20 @@ describe('lazy-features (stagebus/ui/lazy-load)', () => {
 
   it('exposes stable delegating loaders and expected custom-element tags for all lazy chunks', () => {
     expect(WSS_LAZY_TAGS).toEqual({
+      'start-picker': 'wss-start-picker',
+      'conflict-dialog': 'sbus-session-conflict-dialog',
+      'event-speakers': 'wss-event-speakers-panel',
+      'speaker-card': 'wss-speaker-card-view',
       'speaker-library': 'wss-speaker-library-modal',
-      'projects-modal': 'wss-projects-modal',
       'help-modal': 'sbus-help-modal',
       'chart-panel': 'wss-chart-panel',
       'dsp-group': 'wss-dsp-group-inspector',
+      'virtual-mic': 'wss-virtual-mic-inspector',
+      'status-banner': 'sbus-status-banner',
     });
-    expect(Object.keys(WSS_LAZY_LOADERS).sort()).toEqual(Object.keys(WSS_LAZY_TAGS).sort());
+    expect(Object.keys(WSS_LAZY_LOADERS).sort()).toEqual(
+      ['session-runtime', 'embed-runtime', ...Object.keys(WSS_LAZY_TAGS)].sort(),
+    );
   });
 
   it('retries rejecting loaders with backoff, enters error state, and recovers on subsequent call', async () => {
@@ -69,17 +77,20 @@ describe('lazy-features (stagebus/ui/lazy-load)', () => {
     setLazyFeatureLoadersForTests(
       {
         'speaker-library': failingThenRecovering,
-        'projects-modal': failingThenRecovering,
+        'start-picker': failingThenRecovering,
         'chart-panel': failingThenRecovering,
         'help-modal': failingThenRecovering,
         'dsp-group': failingThenRecovering,
+        'virtual-mic': failingThenRecovering,
+        'status-banner': failingThenRecovering,
+        'session-runtime': failingThenRecovering,
       },
       { maxRetries: 0, baseDelayMs: 0 },
     );
     const retry = getLazyFeatureRetryOptions();
 
     prefetchOnHover('speaker-library', WSS_LAZY_LOADERS['speaker-library'], retry);
-    prefetchOnHover('projects-modal', WSS_LAZY_LOADERS['projects-modal'], retry);
+    prefetchOnHover('start-picker', WSS_LAZY_LOADERS['start-picker'], retry);
     const cancelIdle = prefetchIdle('chart-panel', WSS_LAZY_LOADERS['chart-panel'], { retry });
 
     await vi.waitFor(() => {
@@ -89,7 +100,7 @@ describe('lazy-features (stagebus/ui/lazy-load)', () => {
 
     // Prefetch failures must NOT poison keys into sticky 'error' state
     expect(getLazyLoadState('speaker-library').status).toBe('idle');
-    expect(getLazyLoadState('projects-modal').status).toBe('idle');
+    expect(getLazyLoadState('start-picker').status).toBe('idle');
     expect(getLazyLoadState('chart-panel').status).toBe('idle');
 
     // Subsequent user-initiated ensure loads succeed once network recovers
@@ -98,11 +109,12 @@ describe('lazy-features (stagebus/ui/lazy-load)', () => {
       loadOnce('speaker-library', WSS_LAZY_LOADERS['speaker-library'], retry),
     ).resolves.toEqual({ recovered: true });
     await expect(
-      loadOnce('projects-modal', WSS_LAZY_LOADERS['projects-modal'], retry),
+      loadOnce('start-picker', WSS_LAZY_LOADERS['start-picker'], retry),
     ).resolves.toEqual({ recovered: true });
     await expect(loadOnce('chart-panel', WSS_LAZY_LOADERS['chart-panel'], retry)).resolves.toEqual({
       recovered: true,
     });
+    await expect(loadLazyFeatureModule('session-runtime')).resolves.toEqual({ recovered: true });
 
     // Ensure failures on remaining keys reject cleanly
     failPrefetch = true;
@@ -112,5 +124,11 @@ describe('lazy-features (stagebus/ui/lazy-load)', () => {
     await expect(loadOnce('dsp-group', WSS_LAZY_LOADERS['dsp-group'], retry)).rejects.toThrow(
       'offline chunk',
     );
+    await expect(loadOnce('virtual-mic', WSS_LAZY_LOADERS['virtual-mic'], retry)).rejects.toThrow(
+      'offline chunk',
+    );
+    await expect(
+      loadOnce('status-banner', WSS_LAZY_LOADERS['status-banner'], retry),
+    ).rejects.toThrow('offline chunk');
   });
 });

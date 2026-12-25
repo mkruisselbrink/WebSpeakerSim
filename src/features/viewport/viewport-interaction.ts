@@ -153,14 +153,18 @@ export class ViewportGestureController {
     private store: ProjectStore,
     private readonly onCameraChange: (nextCam: ViewportCamera2D) => void,
     private readonly onOverlayDirty: () => void,
+    private readOnly: boolean = false,
   ) {}
 
-  /** Updates the bound store and viewport mode when host properties change. */
-  public updateContext(store: ProjectStore, mode: ViewportMode): void {
-    if (this.store === store && this.mode === mode) return;
-    this.gesture = null;
+  /** Updates the bound store, viewport mode, and read-only flag when host properties change. */
+  public updateContext(store: ProjectStore, mode: ViewportMode, readOnly: boolean = false): void {
+    if (this.store === store && this.mode === mode && this.readOnly === readOnly) return;
+    if (this.store !== store || this.mode !== mode || readOnly) {
+      this.gesture = null;
+    }
     this.store = store;
     this.mode = mode;
+    this.readOnly = readOnly;
   }
 
   public get isDragging(): boolean {
@@ -199,11 +203,14 @@ export class ViewportGestureController {
     switch (hit.kind) {
       case 'aim-handle': {
         this.store.view.setSelection({ kind: 'point-source', id: hit.sourceId });
-        this.gesture = { kind: 'aim-point-source', id: hit.sourceId };
+        if (!this.readOnly) {
+          this.gesture = { kind: 'aim-point-source', id: hit.sourceId };
+        }
         return;
       }
       case 'point-source': {
         this.store.view.setSelection({ kind: 'point-source', id: hit.id });
+        if (this.readOnly) return;
         const ps = this.store.scene.pointSources.find((p) => p.id === hit.id);
         if (!ps) return;
         const vCoord = this.mode === 'plan' ? ps.position.y : ps.position.z;
@@ -217,6 +224,7 @@ export class ViewportGestureController {
       }
       case 'sub-array': {
         this.store.view.setSelection({ kind: 'sub-array', id: hit.id });
+        if (this.readOnly) return;
         const sa = this.store.scene.subArrays.find((s) => s.id === hit.id);
         if (!sa) return;
         const vCoord = this.mode === 'plan' ? sa.origin.y : sa.origin.z;
@@ -230,6 +238,7 @@ export class ViewportGestureController {
       }
       case 'virtual-mic': {
         this.store.view.setSelection({ kind: 'virtual-mic', id: hit.id });
+        if (this.readOnly) return;
         const mic = this.store.scene.virtualMics.find((m) => m.id === hit.id);
         if (!mic) return;
         const vCoord = this.mode === 'plan' ? mic.position.y : mic.position.z;
@@ -242,7 +251,9 @@ export class ViewportGestureController {
         return;
       }
       case 'slice-line': {
-        this.gesture = { kind: 'drag-slice' };
+        if (!this.readOnly) {
+          this.gesture = { kind: 'drag-slice' };
+        }
         return;
       }
       case 'surface': {
@@ -274,12 +285,17 @@ export class ViewportGestureController {
 
     const worldPt = screenToWorld(camera, cssWidth, cssHeight, px, py);
 
+    if (g.kind === 'ruler') {
+      this.rulerOverlay = { start: g.start, end: worldPt };
+      this.onOverlayDirty();
+      return;
+    }
+
+    if (this.readOnly) {
+      return;
+    }
+
     switch (g.kind) {
-      case 'ruler': {
-        this.rulerOverlay = { start: g.start, end: worldPt };
-        this.onOverlayDirty();
-        return;
-      }
       case 'drag-slice': {
         const y = roundStep(worldPt.v, 0.1);
         this.store.venue.setSliceYM(y, 'drag-slice-y');
