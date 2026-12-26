@@ -107,6 +107,18 @@ test.describe('WebSpeakerSim ?embed=1 Event Sim & Speaker Card (Mock Host)', () 
     );
     await expect(frame.locator('[data-testid="coverage-metrics"]')).toContainText('Mean');
 
+    // Verify embedded topbar fits cleanly at 1136px iframe width without clipping Fullscreen or Help
+    await page.setViewportSize({ width: 1136, height: 720 });
+    const fullscreenBox = await frame
+      .locator('[data-testid="wss-embed-fullscreen-btn"]')
+      .boundingBox();
+    const helpBox = await frame.locator('[data-testid="btn-help"]').boundingBox();
+    expect(fullscreenBox).not.toBeNull();
+    expect(helpBox).not.toBeNull();
+    expect(fullscreenBox!.x + fullscreenBox!.width).toBeLessThanOrEqual(1136);
+    expect(helpBox!.x + helpBox!.width).toBeLessThanOrEqual(1136);
+    await page.setViewportSize({ width: 1280, height: 720 });
+
     // Stale summary refreshed automatically when storedSummaryMeta is null
     await expect
       .poll(async () =>
