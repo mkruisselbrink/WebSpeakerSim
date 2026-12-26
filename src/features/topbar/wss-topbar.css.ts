@@ -22,10 +22,23 @@ export const wssTopbarStyles = css`
     box-sizing: border-box;
   }
 
+  .sbus-topbar-zone {
+    gap: 4px;
+  }
+
+  .sbus-topbar-spacer {
+    flex: 1 1 6px;
+    min-inline-size: 6px;
+  }
+
+  .sbus-seg-btn {
+    padding: 2px 6px;
+  }
+
   .wss-scene-pill {
     flex: 0 1 auto;
-    min-inline-size: 76px;
-    max-inline-size: 192px;
+    min-inline-size: 72px;
+    max-inline-size: 164px;
     overflow: hidden;
   }
 
@@ -56,9 +69,15 @@ export const wssTopbarStyles = css`
   .wss-embed-doc-slot {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     min-width: 0;
-    max-inline-size: 240px;
+    flex: 0 1 auto;
+  }
+
+  .wss-embed-doc-slot .sbus-brand {
+    min-width: 0;
+    flex: 0 1 auto;
+    padding-inline-end: 0;
   }
 
   .wss-embed-doc-title {
@@ -68,25 +87,45 @@ export const wssTopbarStyles = css`
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-inline-size: 170px;
+    max-inline-size: 82px;
+  }
+
+  .sbus-topbar[data-embedded='true'] .sbus-tb-pill {
+    padding: 0 6px;
+  }
+
+  .sbus-topbar[data-embedded='true'] .wss-band-select {
+    inline-size: 118px;
+  }
+
+  .sbus-topbar[data-embedded='true'] .wss-bounce-btn {
+    inline-size: 28px;
+  }
+
+  .sbus-topbar[data-embedded='true'] .wss-bounce-btn span {
+    display: none;
+  }
+
+  .sbus-topbar[data-embedded='true'] .wss-heatmap-btn {
+    inline-size: 80px;
   }
 
   .wss-band-select {
     flex: 0 1 auto;
     min-inline-size: 84px;
-    inline-size: 156px;
+    inline-size: 140px;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    padding-inline-end: 24px;
+    padding-inline-end: 22px;
   }
 
   .wss-bounce-btn {
-    inline-size: 62px;
+    inline-size: 58px;
   }
 
   .wss-heatmap-btn {
-    inline-size: 102px;
+    inline-size: 90px;
   }
 
   .wss-popover-section-label {
@@ -101,17 +140,22 @@ export const wssTopbarStyles = css`
     text-transform: none;
   }
 
+  .sbus-lcd {
+    gap: 6px;
+    padding: 0 7px;
+  }
+
   .wss-lcd-mean {
-    inline-size: 8ch;
+    inline-size: 7.4ch;
     color: var(--_sbus-accent-bright, #38bdf8);
   }
 
   .wss-lcd-homog {
-    inline-size: 3.8ch;
+    inline-size: 3.6ch;
   }
 
   .wss-lcd-stagerej {
-    inline-size: 8.4ch;
+    inline-size: 7.4ch;
   }
 
   .sbus-lcd-v.warn {

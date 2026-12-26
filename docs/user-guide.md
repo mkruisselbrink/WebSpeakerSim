@@ -4,6 +4,36 @@
 
 > **Looking for step-by-step system design walkthroughs?** See the **[FOH Tutorial Series (`docs/tutorials/`)](./tutorials/README.md)** for club front-fill & cardioid sub design, custom raked/balcony venues, outdoor end-fire & delay-ring alignment, and Predict-to-Measure field verification.
 
+---
+
+## 1. Start Picker, Multi-Tab Sessions & Portable `.wss-project.json` Files
+
+When you open WebSpeakerSim at bare `/`, it presents the **Start & Recent Projects** landing picker (`<wss-start-picker>`) rather than immediately loading a factory scene.
+
+<!-- screenshot
+app: wss
+scene: wss-guide-10-start-picker-reopen
+description: Bare / Start and Recent Projects picker showing the pinned Reopen Last Project card, local IndexedDB drafts, New Blank Venue, Open .wss-project.json, and Demo Venue Presets.
+-->
+
+![Start and Recent Projects Picker with Pinned Reopen Last Project](./images/10-start-picker-reopen.png)
+
+- **Pinned "Reopen last project" Card:** Whenever local standalone drafts exist in `IndexedDB` (`wss-session-db`), the most recently edited project appears pinned at the top for single-click resume, while **Recent Projects** lists all saved drafts with cabinet/sub counts, `Local Draft` / `Unsaved to File` / `Saved` badges, and live `Open in another tab` indicators.
+- **Per-Tab `?doc=<uuid>` Binding & Crash Recovery:** Starting from a preset, creating a **`+ New Blank Venue`**, or opening a `.wss-project.json` file binds a unique `?doc=<uuid>` to the tab. Edits debounce-save to `wss-session-db` every **`400 ms`** (and flush on tab hide/close), so reloading restores your exact scene and custom speakers.
+- **Multi-Tab Conflict Guard:** Opening the same `?doc=<uuid>` in a second tab acquires a non-blocking Web Lock and displays the conflict resolution dialog (`Open as Copy`, `View Read-Only` with a non-blocking status banner, `Take Over Here` to autosave and transition the other tab to Read-Only, or `Back to Start`).
+
+<!-- screenshot
+app: wss
+scene: wss-guide-11-multitab-conflict-dialog
+description: Multi-tab session conflict dialog prompting Open as Copy, Take Over Here, View Read-Only, or Back to Start when the same ?doc=<uuid> is opened in two tabs.
+-->
+
+![Multi-Tab Session Conflict Resolution Dialog](./images/11-multitab-conflict-dialog.png)
+
+---
+
+## 2. Workspace Overview & 3D Venue Coordinate System
+
 <!-- screenshot
 app: wss
 scene: wss-guide-01-workspace-overview
@@ -11,10 +41,6 @@ description: Full WebSpeakerSim workspace showing synchronized 2D Plan View and 
 -->
 
 ![WebSpeakerSim Workspace Overview](./images/01-workspace-overview.png)
-
----
-
-## 1. 3D Venue Coordinate System & Built-In Presets
 
 All spatial coordinates use a right-handed metric coordinate system in **meters (`m`)**:
 
@@ -35,11 +61,12 @@ All spatial coordinates use a right-handed metric coordinate system in **meters 
 
 ---
 
-## 2. Top Control Bar & Coverage Readouts
+## 3. Top Control Bar & Coverage Readouts
 
-### Scene, Project & History Controls
+### Projects, Scene Popover & History Controls
 
-- **`Scene ▾` Popover:** Displays the active venue name (with a cyan indicator dot when modified from a preset) and opens a popover to load any of the `3` built-in demo venues, **`Save .json`** (`Cmd / Ctrl + S` direct in-place `.wss-project.json` file save on Chromium with automatic file-handle recall across reloads, or download fallback), **`Open .json`**, **`Export .json / Save As…`**, **`Save Snapshot`**, or open **`Saved Projects`** (`IndexedDB` manager + **`Reset Local Autosave`**).
+- **`Projects`:** Returns cleanly to `<wss-start-picker>` after flushing local autosave and releasing the active tab lock.
+- **`Scene ▾` Popover:** Displays the active venue title (with an `Edited` or `View-Only` pill) and opens a popover to load any of the `3` built-in demo venues, **`Save .json`** (`Cmd / Ctrl + S` direct in-place `.wss-project.json` file save on Chromium with automatic file-handle recall, or download fallback), **`Save As…` / `Export .json`**, **`Open .json`**, **`Save as Copy`**, or **`All Projects (Start)…`**.
 - **`Undo` / `Redo` (`↶` / `↷`):** Steps backward/forward through up to `60` scene mutations (continuous CAD drags and EQ handle scrubs coalesce via `txKey` into single undo steps).
 - **Window Controls Overlay (Installed PWA):** When installed as a desktop PWA, the locked `40 px` studio bar merges directly into the native OS titlebar (`window-controls-overlay`).
 
@@ -80,7 +107,7 @@ description: Balanced Broadband Pink (dBA) club coverage with stage-lip front fi
 
 ---
 
-## 3. Synchronized CAD Viewports (`Plan View` & `Side Section`)
+## 4. Synchronized CAD Viewports (`Plan View` & `Side Section`)
 
 Each viewport header contains its own **`Ruler`** toggle and **`Fit`** camera reset button, plus a bottom-right SPL colorbar legend.
 
@@ -98,7 +125,7 @@ Each viewport header contains its own **`Ruler`** toggle and **`Fit`** camera re
 
 ---
 
-## 4. Scene Tree & Property Inspectors
+## 5. Scene Tree & Property Inspectors
 
 ### Point Source Inspector (`+ Top` / `P`)
 
@@ -175,7 +202,7 @@ description: Side Section slice through raked orchestra and overhanging upper ba
 
 ---
 
-## 5. Loudspeaker Library, Spec Builder & Importers (`L`)
+## 6. Loudspeaker Library, Spec Builder & Importers (`L`)
 
 ### Datasheet Spec Builder Tab
 
@@ -212,9 +239,39 @@ description: Loudspeaker Library modal after importing a custom polar dispersion
 
 ---
 
-## 6. Persistence & Keyboard Shortcuts
+## 7. StageManifest Integration (`?embed=1` Event Sim & Speaker Card)
 
-- **Autosave & URL Sync:** Scene and colormap edits debounce-save to `localStorage` after **`220 ms`**. Unmodified built-in presets keep `?preset=<id>` in the URL for quick sharing; once you customize the scene, `?preset=` is cleared from the URL so browser reloads restore your exact `localStorage` design rather than resetting to the factory preset.
+When hosted inside **StageManifest** (`?embed=1`), WebSpeakerSim skips the standalone Start Picker and boots directly into the embedded Event Sim workspace:
+
+<!-- screenshot
+app: wss
+scene: wss-guide-12-embed-event-speakers
+description: Embedded StageManifest Event Sim (?embed=1) showing the Event Speakers tab with live placed / packed counters, companion Stage Plot dimension matching, and Save to StageManifest controls.
+-->
+
+![Embedded StageManifest Event Sim and Event Speakers Tab](./images/12-embed-event-speakers.png)
+
+- **`Event Speakers` Tab:** Lists models packed for the event alongside warehouse catalog speakers, showing live `placed / packed` counters (including muted cabinets). Clicking **Place** streams `.gll` or `.wss-speaker.json` attachments lazily via the host `request-asset` RPC, caches bytes by `(assetId, sha256)` in `wss-session-db`, and prompts a **BoxType** modal when a `.gll` container defines multiple box configurations.
+- **Companion Stage Dimensions & `Save to StageManifest`:** When a companion Stage Plot exists, click **`Match Stage Dimensions from Stage Plot`** to sync the Stage Deck surface width and depth. Clicking **`Save to StageManifest`** persists the scene alongside `pa_speakers` / `subwoofers` demand summaries, acoustic preflight highlights, and pure-vector `print_color` / `print_bw` SVGs, then immediately clears the local embedded recovery draft.
+- **View-Only & Theme Sync:** `?mode=view` disables all scene edits with a warning banner; host `theme-changed` and `catalog-updated` messages update dark/light theme and packed counters live without reloading.
+
+### Embedded Speaker Acoustics Card (`?embed=1&view=speaker-card`)
+
+<!-- screenshot
+app: wss
+scene: wss-guide-13-embed-speaker-card
+description: Standalone Speaker Acoustics Card (?embed=1&view=speaker-card) showing multi-box GLL BoxType selector, interactive on-axis FR plot, selectable-frequency H/V polar plot, and admin Apply Specs to Model button.
+-->
+
+![Embedded Speaker Acoustics Card with Multi-Box GLL Selector](./images/13-embed-speaker-card.png)
+
+Inspects any StageManifest equipment model's `.gll`, `.wss-speaker.json`, or mapped built-in loudspeaker directly inside the catalog detail modal—supporting multi-box `.gll` **BoxType** switching, interactive **On-Axis Frequency Response** cursor readouts, selectable-frequency **H/V Polar Directivity**, and admin **`Apply Specs to Model`** summary publishing.
+
+---
+
+## 8. Persistence & Keyboard Shortcuts
+
+- **Autosave & Deep Links:** Standalone edits debounce-save to `wss-session-db` (`IndexedDB`) every **`400 ms`** under `?doc=<uuid>`, while `?preset=<id>` remains supported for direct starter-venue links. In `?embed=1` Event Sim, unsaved edits maintain a 14-day-pruned local recovery draft until **`Save to StageManifest`** succeeds.
 
 | Shortcut                                        | Action                                                                            |
 | :---------------------------------------------- | :-------------------------------------------------------------------------------- |

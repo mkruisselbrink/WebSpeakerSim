@@ -41,7 +41,8 @@ export async function captureTutorialScenes({
   {
     const { context, page } = await createRetinaPage(browser);
     const wss = new WssPageDriver(page);
-    await wss.goto(wssUrl);
+    await wss.goto(`${wssUrl}/?preset=club-cardioid-pa`);
+    await wss.dismissToast();
 
     // t02-04: Open Scene & Project File Popover (Cmd/Ctrl+S direct .json save, Open .json, Saved Projects)
     await wss.byTestId('btn-scene-popover').click();
@@ -101,7 +102,8 @@ export async function captureTutorialScenes({
   {
     const { context, page } = await createRetinaPage(browser);
     const wss = new WssPageDriver(page);
-    await wss.goto(wssUrl);
+    await wss.goto(`${wssUrl}/?preset=club-cardioid-pa`);
+    await wss.dismissToast();
 
     await wss.selectVenuePreset('theater-raked-balcony');
     await wss.dismissToast();

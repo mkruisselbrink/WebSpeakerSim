@@ -12,6 +12,10 @@ import {
   runDspAndAlignmentJourneys,
 } from './cuj-dsp-and-alignment.ts';
 import {
+  CUJ_SUITE_DOC as EMBED_SUITE_DOC,
+  runEmbedAndSpeakerCardJourneys,
+} from './cuj-embed-and-speaker-card.ts';
+import {
   CUJ_SUITE_DOC as LIBRARY_SUITE_DOC,
   runLibraryAndPersistenceJourneys,
 } from './cuj-library-and-persistence.ts';
@@ -34,6 +38,7 @@ export const WSS_REGISTERED_CUJ_SUITES: readonly RegisteredCujSuite[] = [
   { doc: SUB_ARRAYS_SUITE_DOC, run: runSubwooferArrayJourneys },
   { doc: DSP_SUITE_DOC, run: runDspAndAlignmentJourneys },
   { doc: LIBRARY_SUITE_DOC, run: runLibraryAndPersistenceJourneys },
+  { doc: EMBED_SUITE_DOC, run: runEmbedAndSpeakerCardJourneys },
 ];
 
 export const WSS_CUJ_SUITES: readonly CujDomainSuiteDoc[] = WSS_REGISTERED_CUJ_SUITES.map(

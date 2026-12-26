@@ -76,7 +76,7 @@ test.describe('Production Vite Preview Lazy Chunk Failure & Recovery', () => {
       }
     });
 
-    await page.goto(`${previewServer.url}/`);
+    await page.goto(`${previewServer.url}/?preset=club-cardioid-pa`);
     const metrics = page.getByTestId('coverage-metrics');
     await expect(metrics).toBeVisible({ timeout: 10000 });
     await expect(metrics).toContainText('Mean');

@@ -9,7 +9,7 @@ test.describe('Venue Boot, Help Modal, Viewports, Heatmaps & Charts', () => {
     page,
   }) => {
     const wss = new WssPageDriver(page);
-    await wss.goto('/');
+    await wss.goto('/?preset=club-cardioid-pa');
 
     await expect(page.getByTestId('app-topbar')).toBeVisible();
     const topbarBox = await page.getByTestId('app-topbar').boundingBox();

@@ -48,9 +48,48 @@ const CHART_TAB_LABELS: Record<SimPlotType, string> = {
 };
 
 export class WssPageDriver extends SbusPageDriverBase<WssTestId> {
-  async goto(urlOrPath: string = '/'): Promise<void> {
+  get startPicker(): Locator {
+    return this.byTestId(WSS_TEST_IDS.startPicker);
+  }
+
+  get conflictDialog(): Locator {
+    return this.page.locator('sbus-session-conflict-dialog');
+  }
+
+  get readonlyBanner(): Locator {
+    return this.byTestId(WSS_TEST_IDS.readonlyBanner);
+  }
+
+  getUrlDocId(): string | null {
+    return new URL(this.page.url()).searchParams.get('doc');
+  }
+
+  async goto(urlOrPath: string = '/?preset=club-cardioid-pa'): Promise<void> {
     await this.page.goto(urlOrPath);
     await this.waitForSimulationReady();
+  }
+
+  async gotoHome(urlOrPath: string = '/'): Promise<void> {
+    await this.page.goto(urlOrPath);
+    await expect(this.startPicker).toBeVisible({ timeout: 8000 });
+    await this.waitForUiSettled();
+  }
+
+  async gotoDoc(docId: string, baseUrl: string = ''): Promise<void> {
+    const prefix = baseUrl.replace(/\/$/, '');
+    await this.page.goto(`${prefix}/?doc=${encodeURIComponent(docId)}`);
+  }
+
+  async openPresetFromStart(presetId: VenuePresetId): Promise<void> {
+    await this.byTestId(`btn-start-preset-${presetId}` as WssTestId).click();
+    await this.waitForSimulationReady();
+    await this.page.waitForFunction(() => Boolean(new URL(location.href).searchParams.get('doc')));
+  }
+
+  async openStartPicker(): Promise<void> {
+    await this.byTestId(WSS_TEST_IDS.openStartBtn).click();
+    await expect(this.startPicker).toBeVisible({ timeout: 8000 });
+    await this.waitForUiSettled();
   }
 
   async waitForSimulationReady(): Promise<void> {

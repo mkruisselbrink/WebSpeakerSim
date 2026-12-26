@@ -129,6 +129,7 @@ export class WssTopbar extends LitElement {
         aria-label="WebSpeakerSim Workspace Toolbar"
         data-testid="app-topbar"
         data-doc-region="topbar"
+        data-embedded=${String(this.embedded)}
         data-wco-visible=${String(this.wcoVisible)}
       >
         <div class="sbus-topbar-track">

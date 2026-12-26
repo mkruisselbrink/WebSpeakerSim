@@ -3,8 +3,9 @@
 
 /**
  * Domain CUJ runner: Loudspeaker Library, Spec Builder, File Importers,
- * 3-Tier Persistence (Undo/Redo, IndexedDB Projects, `.wss-project.json` Round-Trip),
- * Help Modal & Offline PWA Resilience.
+ * Multi-Tab Session Persistence (`wss-session-db`, `<wss-start-picker>`,
+ * `<sbus-session-conflict-dialog>`, `.wss-project.json` Round-Trip), Help Modal
+ * & Offline PWA Resilience.
  * Covers CUJ-7, CUJ-8, and CUJ-9.
  */
 
@@ -56,21 +57,21 @@ function buildSampleGllBuffer(): Buffer {
 
 export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
   slug: 'library-and-persistence',
-  title: 'Loudspeaker Library, 3-Tier Persistence & Offline PWA',
+  title: 'Loudspeaker Library, Multi-Tab Session Persistence & Offline PWA',
   summary:
-    'Verifies the Loudspeaker Catalog acoustics preview, Datasheet Spec Builder, multi-format (.clf/.gll/.frd) importer and error handling, IndexedDB projects, .wss-project.json round-trip, Help modal, and full offline Web Worker simulation.',
+    'Verifies the Loudspeaker Catalog acoustics preview, Datasheet Spec Builder, multi-format (.clf/.gll/.frd) importer and error handling, <wss-start-picker> with pinned Reopen Last Project, multi-tab <sbus-session-conflict-dialog>, .wss-project.json round-trip, Help modal, and full offline Web Worker simulation.',
   scriptPath: 'docs/scripts/cuj-library-and-persistence.ts',
   journeys: [
     {
       id: 'CUJ-7',
       title:
         'Loudspeaker Library: Acoustics Preview, Datasheet Spec Builder, Multi-Format Importer & Error Handling',
-      routes: '/?preset=club-cardioid-pa (speaker-library-modal)',
+      routes: '/?preset=club-cardioid-pa -> ?doc=<uuid> (speaker-library-modal)',
       steps: [
         'Open Loudspeaker Library Catalog tab and expand the inline <sbus-speaker-acoustics-card> FR & H/V polar preview on a built-in speaker.',
         'Switch to Datasheet Spec Builder, synthesize a custom 80° × 50° / 134 dB coax top and an intrinsic cardioid subwoofer.',
         'Switch to Import File tab, import .clf, binary EGLL .gll, and .frd fixtures, then verify inline error handling on a malformed file.',
-        'Assign the synthesized speaker to a Point Source, reload verifying IndexedDB hydration, export .wss-speaker.json, and delete the custom entry.',
+        'Assign the synthesized speaker to a Point Source, reload ?doc=<uuid> verifying wss-session-db hydration of both the active draft and custom speakers, export .wss-speaker.json, and delete the custom entry.',
       ],
       shots: [
         {
@@ -96,35 +97,41 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         {
           shot: 'cuj07-custom-speaker-assigned-reloaded',
           caption:
-            'Custom speaker assigned to Point Source and hydrated from IndexedDB after reload',
+            'Custom speaker assigned to Point Source and hydrated from wss-session-db after ?doc=<uuid> reload',
         },
       ],
     },
     {
       id: 'CUJ-8',
       title:
-        '3-Tier Persistence: Undo/Redo, Scene Popover, IndexedDB Projects, .wss-project.json Round-Trip & Help Modal',
-      routes: '/?preset=club-cardioid-pa (scene-popover, projects-modal, help-modal)',
+        'Multi-Tab Session Persistence: Start Picker, Reopen Last Project, Conflict Dialog, .wss-project.json Round-Trip & Help Modal',
+      routes: '/, /?doc=<uuid> (wss-start-picker, sbus-session-conflict-dialog, help-modal)',
       steps: [
-        'Add a Point Source (P), exercise Undo/Redo, open #wss-scene-popover, and save an IndexedDB snapshot.',
-        'Open Saved Projects modal, switch presets and restore the saved Club scene, export .wss-project.json, reset local autosave, and re-import .wss-project.json.',
-        'Upload corrupt JSON verifying the Project import failed toast without losing the active scene; open Help modal (?) and dismiss via Escape.',
+        'Add a Point Source (P), exercise Undo/Redo, open #wss-scene-popover, and export a portable .wss-project.json bundle.',
+        'Return to bare / <wss-start-picker> verifying the pinned "Reopen last project" card and recent IndexedDB drafts, then reopen the project.',
+        'Open the same ?doc=<uuid> in a second tab triggering <sbus-session-conflict-dialog entity-label="speaker project"> and inspect View Read-Only with <sbus-status-banner>.',
+        'Switch to another preset, re-import the exported .wss-project.json bundle, verify corrupt JSON error handling, and open/dismiss Help modal (?).',
       ],
       shots: [
         {
           shot: 'cuj08-scene-popover-open',
           caption:
-            'Topbar Scene popover with presets, Save Snapshot, Export/Import, and Projects actions',
+            'Topbar Scene popover with presets, Save .json, Export/Open, Save as Copy, and Start Picker actions',
         },
         {
-          shot: 'cuj08-projects-modal-snapshots',
+          shot: 'cuj08-start-picker-reopen',
           caption:
-            'Saved Browser Projects (IndexedDB) modal with snapshots and Reset Local Autosave',
+            'Bare / <wss-start-picker> with pinned Reopen Last Project card, recent drafts, and demo presets',
         },
         {
-          shot: 'cuj08-projects-confirm-reset',
+          shot: 'cuj08-multitab-conflict-dialog',
           caption:
-            'Saved Browser Projects modal showing inline two-step Confirm Reset / Cancel guard',
+            'Second-tab <sbus-session-conflict-dialog entity-label="speaker project"> offering Open as Copy, Take Over Here, and View Read-Only',
+        },
+        {
+          shot: 'cuj08-readonly-banner',
+          caption:
+            'Read-only session banner (<sbus-status-banner>) with disabled workspace mutations and Take Over / Copy actions',
         },
         {
           shot: 'cuj08-project-roundtrip-restored',
@@ -143,10 +150,10 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
     {
       id: 'CUJ-9',
       title: 'Offline PWA Simulation & Local Persistence Resilience',
-      routes: '/ (context.setOffline(true))',
+      routes: '/?preset=club-cardioid-pa (context.setOffline(true))',
       steps: [
         'Load online once to populate browser caches, then switch Playwright context to offline mode (context.setOffline(true)).',
-        'Switch preset to theater-raked-balcony, add a Point Source, change frequency band to 1 kHz, run Auto Time-Alignment via the local Web Worker, and save an IndexedDB snapshot offline.',
+        'Switch preset to theater-raked-balcony, add a Point Source, change frequency band to 1 kHz, run Auto Time-Alignment via the local Web Worker, and verify offline wss-session-db autosave.',
       ],
       shots: [
         {
@@ -155,7 +162,8 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         },
         {
           shot: 'cuj09-offline-alignment-and-save',
-          caption: 'Virtual Mic Auto Time-Alignment and IndexedDB snapshot save completed offline',
+          caption:
+            'Virtual Mic Auto Time-Alignment and Scene popover showing Offline badge with local wss-session-db persistence',
         },
       ],
     },
@@ -168,6 +176,9 @@ export async function runLibraryAndPersistenceJourneys(session: CujSession): Pro
 
   // ── CUJ-7: Loudspeaker Library, Spec Builder, Multi-Format Importer & Error Handling ──
   await wss.goto(`${baseUrl}/?preset=club-cardioid-pa`);
+  await page.waitForFunction(() => Boolean(new URL(location.href).searchParams.get('doc')));
+  const cuj7DocId = wss.getUrlDocId();
+  expect(cuj7DocId).toBeTruthy();
   await wss.dismissToast();
 
   await wss.openSpeakerLibraryModal();
@@ -246,7 +257,7 @@ export async function runLibraryAndPersistenceJourneys(session: CujSession): Pro
   await wss.waitForUiSettled();
   await session.snap('cuj07-library-import-error');
 
-  // Close modal, assign custom speaker to Main L, reload verifying IndexedDB persistence
+  // Close modal, assign custom speaker to Main L, wait for 400ms debounced autosave, reload ?doc=<uuid>
   await wss.closeSpeakerLibraryModal();
   await wss.selectPointSource('ps-main-l');
   const speakerSelect = wss.byTestId('ps-speaker-select');
@@ -255,10 +266,11 @@ export async function runLibraryAndPersistenceJourneys(session: CujSession): Pro
     .getAttribute('value');
   expect(coaxValue).toBeTruthy();
   await speakerSelect.selectOption(coaxValue!);
-  await page.waitForTimeout(350);
+  await page.waitForTimeout(700);
 
   await page.reload();
   await wss.waitForSimulationReady();
+  expect(wss.getUrlDocId()).toBe(cuj7DocId);
   await wss.selectPointSource('ps-main-l');
   await expect(wss.byTestId('ps-speaker-select')).toHaveValue(coaxValue!);
   await wss.waitForUiSettled();
@@ -279,8 +291,11 @@ export async function runLibraryAndPersistenceJourneys(session: CujSession): Pro
   await expect(wss.byTestId('catalog-speaker-list')).not.toContainText('Touring 10-inch Coax');
   await wss.closeSpeakerLibraryModal();
 
-  // ── CUJ-8: 3-Tier Persistence, Scene Popover, IndexedDB Projects, .wss-project.json & Help ──
+  // ── CUJ-8: Start Picker, Reopen Last Project, Multi-Tab Conflict Dialog, .wss-project.json & Help ──
   await wss.goto(`${baseUrl}/?preset=club-cardioid-pa`);
+  await page.waitForFunction(() => Boolean(new URL(location.href).searchParams.get('doc')));
+  const cuj8DocId = wss.getUrlDocId();
+  expect(cuj8DocId).toBeTruthy();
   await wss.dismissToast();
 
   // Add Point Source via 'P' shortcut, rename, test Undo/Redo
@@ -295,6 +310,7 @@ export async function runLibraryAndPersistenceJourneys(session: CujSession): Pro
   await expect(wss.byTestId('scene-sidebar')).not.toContainText('CUJ Outfill Top');
   await wss.byTestId('btn-redo').click();
   await expect(wss.byTestId('scene-sidebar')).toContainText('CUJ Outfill Top');
+  await page.waitForTimeout(700);
 
   // Open #wss-scene-popover and capture
   await wss.byTestId('btn-scene-popover').click();
@@ -302,45 +318,16 @@ export async function runLibraryAndPersistenceJourneys(session: CujSession): Pro
   await wss.waitForUiSettled();
   await session.snap('cuj08-scene-popover-open');
 
-  // Save Snapshot to IndexedDB
-  await wss.byTestId('btn-save-snapshot').click();
-  await expect(wss.byTestId('toast-banner')).toBeVisible();
-
-  // Open Saved Projects modal and capture
-  await wss.byTestId('btn-scene-popover').click();
-  await wss.byTestId('btn-projects').click();
-  await expect(page.getByTestId('projects-modal')).toBeVisible();
-  await wss.waitForUiSettled();
-  await session.snap('cuj08-projects-modal-snapshots');
-
-  // Verify inline two-step destructive confirmation (Confirm Reset / Cancel) without resetting
-  const projectsModal = page.locator('wss-projects-modal');
-  await projectsModal.getByRole('button', { name: 'Reset to Default Scene' }).click();
-  await expect(projectsModal.getByRole('button', { name: 'Confirm Reset' })).toBeVisible();
-  await wss.waitForUiSettled();
-  await session.snap('cuj08-projects-confirm-reset');
-  await projectsModal.getByRole('button', { name: 'Cancel' }).click();
-  await expect(projectsModal.getByRole('button', { name: 'Reset to Default Scene' })).toBeVisible();
-
-  // Close modal, switch preset, then restore saved Club snapshot from IndexedDB
-  await page.keyboard.press('Escape');
-  await wss.selectVenuePreset('theater-raked-balcony');
-  await expect(wss.byTestId('scene-sidebar')).not.toContainText('CUJ Outfill Top');
-
-  await wss.byTestId('btn-scene-popover').click();
-  await wss.byTestId('btn-projects').click();
-  await expect(page.getByTestId('projects-modal')).toBeVisible();
-  await page.locator('[data-testid^="btn-load-proj-"]').first().click();
-  await expect(wss.byTestId('scene-sidebar')).toContainText('CUJ Outfill Top');
-
-  // Export .wss-project.json, reset local autosave, then re-import .wss-project.json
+  // Export .wss-project.json before returning to Start Picker
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wss-cuj-proj-'));
   try {
     const projPath = path.join(tmpDir, 'club-cuj.wss-project.json');
+    const corruptPath = path.join(tmpDir, 'corrupt.wss-project.json');
+    fs.writeFileSync(corruptPath, '{ broken-json', 'utf8');
+
     await page.evaluate(() => {
       delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
     });
-    await wss.byTestId('btn-scene-popover').click();
     const [projDownload] = await Promise.all([
       page.waitForEvent('download'),
       wss.byTestId('btn-export-project').click(),
@@ -348,22 +335,71 @@ export async function runLibraryAndPersistenceJourneys(session: CujSession): Pro
     expect(projDownload.suggestedFilename()).toContain('.wss-project.json');
     await projDownload.saveAs(projPath);
 
-    // Switch to another preset & re-import saved .wss-project.json
+    // Return to <wss-start-picker> -> verify pinned "Reopen last project" card -> snap
+    await wss.openStartPicker();
+    await expect(wss.byTestId('reopen-last-project-card')).toBeVisible();
+    await wss.waitForUiSettled();
+    await session.snap('cuj08-start-picker-reopen');
+
+    // Click Reopen Last Project
+    await wss.byTestId('btn-reopen-last-project').click();
+    await wss.waitForSimulationReady();
+    expect(wss.getUrlDocId()).toBe(cuj8DocId);
+    await expect(wss.byTestId('scene-sidebar')).toContainText('CUJ Outfill Top');
+
+    // Release lock on primary tab, open ?doc=<uuid> in background tab, then revisit in primary tab -> conflict dialog!
+    const bgPage = await session.newPage();
+    try {
+      await wss.openStartPicker();
+      const bgWss = new WssPageDriver(bgPage);
+      await bgWss.gotoDoc(cuj8DocId!, baseUrl);
+      await bgWss.waitForSimulationReady();
+
+      await wss.gotoDoc(cuj8DocId!, baseUrl);
+      const conflictModal = wss.conflictDialog.locator('dialog[data-testid="wss-conflict-dialog"]');
+      await expect(conflictModal).toBeVisible({ timeout: 8000 });
+      await wss.waitForUiSettled();
+      await session.snap('cuj08-multitab-conflict-dialog');
+
+      // Resolve via View Read-Only -> capture <sbus-status-banner> read-only state
+      await wss.conflictDialog.getByRole('button', { name: 'View Read-Only' }).click();
+      await expect(conflictModal).toBeHidden();
+      await wss.waitForSimulationReady();
+      await expect(wss.readonlyBanner).toBeVisible();
+      await wss.waitForUiSettled();
+      await session.snap('cuj08-readonly-banner');
+    } finally {
+      await bgPage.close();
+    }
+
+    // Reclaim editing lock via Take Over Here before continuing
+    await wss.byTestId('btn-readonly-takeover').click();
+    await expect(wss.readonlyBanner).toBeHidden();
+
+    // Switch to another preset & re-import saved .wss-project.json via filechooser fallback
     await wss.selectVenuePreset('festival-endfire-delays');
     await expect(wss.byTestId('scene-sidebar')).not.toContainText('CUJ Outfill Top');
 
-    await wss.byTestId('project-file-input').setInputFiles(projPath);
+    await page.evaluate(() => {
+      delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
+    });
+    await wss.byTestId('btn-scene-popover').click();
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      wss.byTestId('btn-import-project').click(),
+    ]);
+    await chooser.setFiles(projPath);
     await expect(wss.byTestId('scene-sidebar')).toContainText('CUJ Outfill Top');
-    await expect(wss.byTestId('toast-banner')).toBeVisible();
     await wss.waitForUiSettled();
     await session.snap('cuj08-project-roundtrip-restored');
 
-    // Upload corrupt JSON verifying Project import failed toast without losing active scene
-    await wss.byTestId('project-file-input').setInputFiles({
-      name: 'corrupt.wss-project.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from('{ broken-json', 'utf8'),
-    });
+    // Upload corrupt JSON verifying error toast without losing active scene
+    await wss.byTestId('btn-scene-popover').click();
+    const [corruptChooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      wss.byTestId('btn-import-project').click(),
+    ]);
+    await corruptChooser.setFiles(corruptPath);
     await expect(wss.byTestId('toast-banner')).toContainText('File is not valid JSON.');
     await expect(wss.byTestId('scene-sidebar')).toContainText('CUJ Outfill Top');
     await wss.waitForUiSettled();
@@ -385,6 +421,7 @@ export async function runLibraryAndPersistenceJourneys(session: CujSession): Pro
 
   // ── CUJ-9: Offline PWA Simulation & Local Persistence Resilience ──
   await wss.goto(`${baseUrl}/?preset=club-cardioid-pa`);
+  await page.waitForFunction(() => Boolean(new URL(location.href).searchParams.get('doc')));
   await wss.dismissToast();
 
   await context.setOffline(true);
@@ -402,10 +439,9 @@ export async function runLibraryAndPersistenceJourneys(session: CujSession): Pro
       referenceGroupId: 'grp-proscenium',
       targetGroupId: 'grp-balcony-fills',
     });
+    await page.waitForTimeout(700);
     await wss.byTestId('btn-scene-popover').click();
     await expect(wss.byTestId('scene-offline-pill')).toBeVisible();
-    await wss.byTestId('btn-save-snapshot').click();
-    await expect(wss.byTestId('toast-banner')).toBeVisible();
     await wss.waitForUiSettled();
     await session.snap('cuj09-offline-alignment-and-save');
   } finally {

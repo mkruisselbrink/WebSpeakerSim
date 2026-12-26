@@ -9,7 +9,8 @@ test.describe('Speaker Library, Importers & IndexedDB Persistence', () => {
     page,
   }) => {
     const wss = new WssPageDriver(page);
-    await wss.goto('/');
+    await wss.goto('/?preset=club-cardioid-pa');
+    await page.waitForFunction(() => Boolean(new URL(location.href).searchParams.get('doc')));
     await wss.openSpeakerLibraryModal();
 
     // 1. Create speaker from Datasheet Spec Builder
@@ -64,6 +65,7 @@ test.describe('Speaker Library, Importers & IndexedDB Persistence', () => {
     // Reload browser and confirm IndexedDB re-hydrates all custom & imported speakers
     await wss.closeSpeakerLibraryModal();
     await page.reload();
+    await wss.waitForSimulationReady();
     await wss.openSpeakerLibraryModal();
     await expect(page.getByTestId('catalog-speaker-list')).toContainText('Touring 10-inch Coax');
     await expect(page.getByTestId('catalog-speaker-list')).toContainText('Imported 90x40 Horn');

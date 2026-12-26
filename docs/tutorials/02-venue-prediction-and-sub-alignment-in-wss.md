@@ -6,14 +6,14 @@ Before rolling cases out of the truck, acoustic prediction lets you verify horn 
 
 ## 1. Venue Coordinates, Presets & Direct Project Saving (`Cmd/Ctrl + S`)
 
-Click the **`Scene`** pill at the top left and load **`Live Club — 12" Mains + Cardioid Subs + Front Fills`** from **`Load Demo Venue Preset`**. At any point during your design, press **`Cmd / Ctrl + S`** (or click **`Save .json`** inside **`Scene ▾`**) to save your venue, colormap settings, and custom loudspeakers directly to a portable `.wss-project.json` file on disk—subsequent `Cmd / Ctrl + S` presses overwrite that file in place without re-prompting.
+From the bare `/` Start Picker, click **`Start from Preset`** on **`Live Club — 12" Mains + Cardioid Subs + Front Fills`** (or switch anytime via **`Load Demo Venue Preset`** inside the **`Scene ▾`** pill at the top left). At any point during your design, press **`Cmd / Ctrl + S`** (or click **`Save .json`** inside **`Scene ▾`**) to save your venue, colormap settings, and custom loudspeakers directly to a portable `.wss-project.json` file on disk—subsequent `Cmd / Ctrl + S` presses overwrite that file in place without re-prompting.
 
 <!-- screenshot
 app: wss
 scene: t02-04-scene-file-save-popover
 regions: [topbar, scene-popover]
 padding: { top: 0, right: 24, bottom: 20, left: 16 }
-description: Open Scene & Project File popover showing the 3 built-in demo venue presets, Save .json (Cmd/Ctrl+S), Open .json, and IndexedDB Saved Projects controls.
+description: Open Scene & Project File popover showing the 3 built-in demo venue presets, Save .json (Cmd/Ctrl+S), Export/Open .json, Save as Copy, and Start Picker controls.
 annotations:
   - badge: 1
     target: "[data-testid='preset-select']"
@@ -22,11 +22,11 @@ annotations:
   - badge: 2
     target: "[data-testid='btn-save-project-file']"
     label: "Direct Save (Cmd/Ctrl+S)"
-    placement: bottom
+    placement: left
   - badge: 3
-    target: "[data-testid='btn-projects']"
-    label: "Browser Snapshots"
-    placement: bottom
+    target: "[data-testid='btn-popover-open-start']"
+    label: "All Projects (Start)"
+    placement: right
 -->
 
 ![Venue Scene & Direct .wss-project.json File Save Popover](./images/t02-04-scene-file-save-popover.png)

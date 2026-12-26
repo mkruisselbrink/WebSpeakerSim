@@ -125,7 +125,7 @@ export function renderTopbarZone1(props: TopbarZone1Props): TemplateResult {
                 title="Export portable .wss-project.json bundle"
                 @click=${() => props.onEmit('export-project-json')}
               >
-                Export .json
+                Export
               </button>
 
               <button
@@ -138,7 +138,7 @@ export function renderTopbarZone1(props: TopbarZone1Props): TemplateResult {
                   if (!readOnly) props.onEmit('import-project-json');
                 }}
               >
-                Import .json
+                Import
               </button>
             `
           : html`
@@ -166,7 +166,7 @@ export function renderTopbarZone1(props: TopbarZone1Props): TemplateResult {
                 aria-expanded="false"
                 title="Switch Demo Venue Preset, Save, or Import/Export .wss-project.json"
               >
-                <span class="sbus-pill-k sbus-hide-below-medium">Scene</span>
+                <span class="sbus-pill-k sbus-hide-below-xlarge">Scene</span>
                 <span class="sbus-pill-val">${title}</span>
                 ${
                   readOnly

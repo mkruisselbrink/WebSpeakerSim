@@ -9,7 +9,8 @@ test.describe('Subwoofer Arrays, Preset Switching & Undo/Redo', () => {
     page,
   }) => {
     const wss = new WssPageDriver(page);
-    await wss.goto('/');
+    await wss.gotoHome('/');
+    await wss.openPresetFromStart('club-cardioid-pa');
 
     // Switch to Raked Auditorium & Balcony preset
     await wss.selectVenuePreset('theater-raked-balcony');
@@ -40,9 +41,10 @@ test.describe('Subwoofer Arrays, Preset Switching & Undo/Redo', () => {
     await expect(page.getByTestId('inspector-sub-array')).toBeVisible();
     await wss.applyQuarterWaveSpacing();
 
-    // Wait >250ms for debounced localStorage autosave, reload, and verify state persisted
-    await page.waitForTimeout(350);
+    // Wait >400ms for debounced wss-session-db IDB autosave, reload ?doc=<uuid>, and verify state persisted
+    await page.waitForTimeout(700);
     await page.reload();
+    await wss.waitForSimulationReady();
     await expect(page.getByTestId('scene-sidebar')).toContainText('Delay Outfill Top');
   });
 });
