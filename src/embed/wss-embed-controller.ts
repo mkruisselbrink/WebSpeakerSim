@@ -13,6 +13,8 @@ import {
   type CompanionDocumentDescriptor,
   type EmbedApplyModelSpecsParams,
   type EmbedApplyModelSpecsResult,
+  type EmbedDocumentActionType,
+  type EmbedDocumentsUpdatedMessage,
   type EmbedGuestWindowTarget,
   type EmbedInitMessage,
   type EmbedMode,
@@ -21,6 +23,7 @@ import {
   type EmbedTheme,
   type HostAssetDescriptor,
   type HostCatalogContext,
+  type HostDocumentDescriptor,
   type HostEventContext,
   type StoredSummaryMeta,
 } from 'stagebus/embed';
@@ -34,7 +37,6 @@ import { DebouncedAutosave } from 'stagebus/state';
 import type { ColormapConfig } from '../domain/acoustics/colormap.js';
 import type { CoverageStatistics } from '../domain/acoustics/coverage-stats.js';
 import type { ProjectScene } from '../domain/scene/project-types.js';
-import { getBuiltinSpeakerMap } from '../domain/speaker/builtin-speakers.js';
 import {
   wssProjectCodec,
   type WssDraftExtras,
@@ -45,22 +47,22 @@ import { WssCatalogAssetCache, hydrateSceneCatalogSpeakers } from './wss-catalog
 import {
   applyEmbeddedThemeToDocument,
   buildEmbeddedRecoveryKey,
+  buildEmbeddedSummaryPayload,
   computeSummarySha256,
   createEmbeddedRecoveryDraftRecord,
   extractStageDimensionsFromCompanion,
   getInitialEmbedModeParam,
   isEmbeddedMode,
   isSpeakerCardView,
+  isStoredSummaryFresh,
+  loadValidEmbeddedRecoveryDraft,
   parseEmbeddedInitDocument,
   resolveEmbedAllowedOrigins,
   serializeEmbeddedDocument,
+  syncEventContextFromDocument,
   type CompanionStageDimensions,
 } from './wss-embed-environment.js';
-import {
-  buildWssEventDemandSummary,
-  type MissingCatalogAssetDiagnostic,
-} from './wss-embed-summary.js';
-import { buildWssSummarySvgs } from './wss-summary-svg.js';
+import type { MissingCatalogAssetDiagnostic } from './wss-embed-summary.js';
 
 export { buildEmbeddedRecoveryKey, computeSummarySha256 };
 
@@ -126,6 +128,8 @@ export class WssEmbedController implements ReactiveController {
   public modelContext: EmbedModelContext | null = null;
   public eventAssets: readonly HostAssetDescriptor[] = [];
   public companionDocuments: readonly CompanionDocumentDescriptor[] = [];
+  public siblingDocuments: readonly HostDocumentDescriptor[] | null = null;
+  public canManageDocuments = false;
   public missingAssets: readonly MissingCatalogAssetDiagnostic[] = [];
 
   private readonly host: ReactiveControllerHost;
@@ -198,11 +202,13 @@ export class WssEmbedController implements ReactiveController {
     if (!this.embedded || this.guest) return;
     this.guest = new EmbedGuest({
       appKind: 'speakersim',
+      supportsDocumentSwitching: true,
       allowedHostOrigins: this.allowedHostOrigins,
       allowLocalhost: this.allowLocalhost,
       ...(this.options.guestWindow ? { window: this.options.guestWindow } : {}),
       onInit: (init, origin) => void this.handleInitAsync(init, origin),
       onCatalogUpdated: (catalog) => void this.handleCatalogUpdatedAsync(catalog),
+      onDocumentsUpdated: (payload) => this.handleDocumentsUpdated(payload),
       onThemeChanged: (theme) => this.applyTheme(theme),
       onImportDocument: ({ filename, text }) => void this.importDocumentText(filename, text),
       onRequestSave: () => void this.save(),
@@ -357,6 +363,11 @@ export class WssEmbedController implements ReactiveController {
     return this.guest?.toggleFullscreen() ?? false;
   }
 
+  /** Requests StageManifest to select, create, rename, or delete a sibling embedded document. */
+  public requestDocumentAction(action: EmbedDocumentActionType, documentId?: string): boolean {
+    return this.guest?.requestDocumentAction(action, documentId) ?? false;
+  }
+
   private applyTheme(theme: EmbedTheme): void {
     this.theme = theme;
     applyEmbeddedThemeToDocument(theme);
@@ -390,21 +401,12 @@ export class WssEmbedController implements ReactiveController {
   }
 
   private buildSummaryPayload(doc: WssSessionDocument) {
-    const catalog = this.options.getSpeakerCatalog?.();
-    const speakerMap = catalog ? catalog.getMap() : new Map(getBuiltinSpeakerMap());
-    if (!catalog) for (const spk of doc.customSpeakers) speakerMap.set(spk.id, spk);
-    const coverageStats = this.options.getCoverageStats?.() ?? null;
-    const summary = buildWssEventDemandSummary({
-      scene: doc.scene,
-      speakerMap,
-      coverageStats,
+    return buildEmbeddedSummaryPayload({
+      doc,
+      speakerCatalog: this.options.getSpeakerCatalog?.(),
+      coverageStats: this.options.getCoverageStats?.() ?? null,
       missingAssets: this.missingAssets,
     });
-    const derivedExports = {
-      schemaVersion: 1 as const,
-      plotSvgs: buildWssSummarySvgs({ scene: doc.scene, speakerMap, coverageStats }),
-    };
-    return { speakerMap, summary, derivedExports };
   }
 
   private async hydrateDocumentWithCatalog(
@@ -448,6 +450,19 @@ export class WssEmbedController implements ReactiveController {
     this.host.requestUpdate();
   }
 
+  private handleDocumentsUpdated(payload: EmbedDocumentsUpdatedMessage): void {
+    this.siblingDocuments = [...payload.documents];
+    this.canManageDocuments = payload.canManageDocuments;
+    if (payload.activeDocumentId === this.documentId) {
+      const activeDesc = payload.documents.find((d) => d.id === payload.activeDocumentId);
+      if (activeDesc) {
+        this.revision = activeDesc.revision;
+        this.eventContext = syncEventContextFromDocument(this.eventContext, activeDesc);
+      }
+    }
+    this.host.requestUpdate();
+  }
+
   private async handleInitAsync(init: EmbedInitMessage, hostOrigin: string): Promise<void> {
     const seq = ++this.initSeq;
     this.autosave.cancel();
@@ -462,6 +477,8 @@ export class WssEmbedController implements ReactiveController {
     this.catalogContext = init.catalogContext;
     this.eventAssets = init.eventAssets;
     this.companionDocuments = init.companionDocuments ?? [];
+    this.siblingDocuments = init.siblingDocuments ? [...init.siblingDocuments] : null;
+    this.canManageDocuments = Boolean(init.canManageDocuments);
     this.storedSummaryMeta = init.storedSummaryMeta;
     this.applyTheme(init.theme);
 
@@ -507,18 +524,12 @@ export class WssEmbedController implements ReactiveController {
 
     this.isLoadedFromBlank = parsed.isBlankInit;
     this.lastHostSavedDoc = parsed.doc;
-    const existingDraft = await this.options.draftStore.getDraft(recoveryKey);
+    const dirtyRecovery = await loadValidEmbeddedRecoveryDraft(
+      this.options.draftStore,
+      recoveryKey,
+      init.mode,
+    );
     if (seq !== this.initSeq) return;
-
-    let dirtyRecovery: DraftRecord<WssSessionDocument, WssDraftExtras> | null = null;
-    if (existingDraft && init.mode === 'edit' && existingDraft.dirty) {
-      try {
-        wssProjectCodec.validateDocument?.(existingDraft.document);
-        dirtyRecovery = existingDraft;
-      } catch {
-        // Ignore corrupted recovery draft
-      }
-    }
     await this.hydrateDocumentWithCatalog(parsed.doc);
     if (seq !== this.initSeq) return;
     this.recoveryDraft = dirtyRecovery;
@@ -538,11 +549,7 @@ export class WssEmbedController implements ReactiveController {
     const { summary, derivedExports } = this.buildSummaryPayload(doc);
     const sha = await computeSummarySha256(summary);
     if (seq !== this.initSeq || !this.guest || this.mode !== 'edit') return;
-    if (
-      storedMeta?.generatorVersion === summary.generatorVersion &&
-      storedMeta.summarySha256 === sha
-    )
-      return;
+    if (isStoredSummaryFresh(storedMeta, summary.generatorVersion, sha)) return;
     try {
       const res = await this.guest.updateSummary({
         baseRevision: revision,

@@ -66,50 +66,6 @@ export const wssTopbarStyles = css`
     flex-shrink: 0;
   }
 
-  .wss-embed-doc-slot {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    min-width: 0;
-    flex: 0 1 auto;
-  }
-
-  .wss-embed-doc-slot .sbus-brand {
-    min-width: 0;
-    flex: 0 1 auto;
-    padding-inline-end: 0;
-  }
-
-  .wss-embed-doc-title {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--_sbus-text-primary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-inline-size: 82px;
-  }
-
-  .sbus-topbar[data-embedded='true'] .sbus-tb-pill {
-    padding: 0 6px;
-  }
-
-  .sbus-topbar[data-embedded='true'] .wss-band-select {
-    inline-size: 118px;
-  }
-
-  .sbus-topbar[data-embedded='true'] .wss-bounce-btn {
-    inline-size: 28px;
-  }
-
-  .sbus-topbar[data-embedded='true'] .wss-bounce-btn span {
-    display: none;
-  }
-
-  .sbus-topbar[data-embedded='true'] .wss-heatmap-btn {
-    inline-size: 80px;
-  }
-
   .wss-band-select {
     flex: 0 1 auto;
     min-inline-size: 84px;
@@ -240,42 +196,12 @@ export const wssTopbarStyles = css`
     }
   }
 
-  @container topbar (max-width: 1279px) {
-    .sbus-topbar[data-embedded='true'] .sbus-topbar-zone {
-      gap: 3px;
-    }
-    .sbus-topbar[data-embedded='true'] .sbus-seg-btn {
-      padding: 2px 5px;
-    }
-    .sbus-topbar[data-embedded='true'] .wss-embed-doc-title {
-      max-inline-size: 68px;
-    }
-    .sbus-topbar[data-embedded='true'] .wss-band-select {
-      inline-size: 102px;
-    }
-    .sbus-topbar[data-embedded='true'] .sbus-hide-below-narrow {
-      display: none;
-    }
-    .sbus-topbar[data-embedded='true'] [data-testid='btn-speaker-library'] span {
-      display: none;
-    }
-  }
-
   @container topbar (max-width: 1219px) {
     .wss-scene-pill {
       max-inline-size: 136px;
     }
     .wss-band-select {
       inline-size: 128px;
-    }
-  }
-
-  @container topbar (max-width: 1079px) {
-    .sbus-topbar[data-embedded='true'] .wss-heatmap-btn {
-      inline-size: 40px;
-    }
-    .sbus-topbar[data-embedded='true'] .wss-heatmap-btn .sbus-hide-below-medium {
-      display: none;
     }
   }
 

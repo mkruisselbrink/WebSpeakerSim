@@ -7,6 +7,7 @@
  * `#wss-heatmap-popover` native popovers within a dedicated Shadow Root.
  */
 
+import type { HostDocumentDescriptor } from 'stagebus/embed/contracts';
 import { StoreSubscriptionController, type WcoSafeInsets } from 'stagebus/ui/controllers';
 import { toggleAnchoredPopover } from 'stagebus/ui/popover';
 import { sbusControlsCss, sbusPanelsCss, sbusTokensCss, sbusTopbarCss } from 'stagebus/ui/styles';
@@ -16,7 +17,7 @@ import type { ViewportLayoutMode } from '../../domain/scene/project-types.js';
 import { DEFAULT_PRESET_ID } from '../../presets/preset-index.js';
 import type { SimulationSnapshot } from '../../sim/sim-controller.js';
 import type { ProjectStore } from '../../state/project-store.js';
-import type { WssTopbarEventMap } from './topbar-events.js';
+import type { EmbedDocSwitcherModule, WssTopbarEventMap } from './topbar-events.js';
 import { renderTopbarZone1, renderTopbarZone2, renderTopbarZone3 } from './topbar-view.js';
 import { wssTopbarStyles } from './wss-topbar.css.js';
 
@@ -30,6 +31,7 @@ import { wssTopbarStyles } from './wss-topbar.css.js';
  * @fires export-project-json - Fired when the user exports / saves a project JSON file copy.
  * @fires import-project-json - Fired when the user opens/imports a project JSON file.
  * @fires embed-save - Fired when saving an embedded Event Sim document to StageManifest.
+ * @fires embed-document-action - Fired when selecting, creating, renaming, or deleting a sibling embedded document.
  * @fires toggle-fullscreen - Fired when toggling fullscreen in embedded mode.
  * @fires open-speaker-library - Fired when the user opens the Speaker Library modal.
  * @fires prefetch-speaker-library - Fired on pointer/focus intent over the Speaker Library button.
@@ -50,6 +52,12 @@ export class WssTopbar extends LitElement {
   @property({ type: Boolean }) public readOnly = false;
   @property({ type: Boolean }) public embedded = false;
   @property({ type: Boolean }) public embeddedCanFullscreen = false;
+  @property({ attribute: false }) public embedDocSwitcher: EmbedDocSwitcherModule | null = null;
+  @property({ attribute: false }) public siblingDocuments:
+    readonly HostDocumentDescriptor[] | null = null;
+  @property({ type: String }) public activeDocumentId = '';
+  @property({ attribute: false }) public activeDocumentRevision: number | null = null;
+  @property({ type: Boolean }) public canManageDocuments = false;
   @property({ type: Boolean }) public saving = false;
   @property({ type: String }) public layoutMode: ViewportLayoutMode = 'split';
   @property({ type: Boolean }) public chartDrawerExpanded = true;
@@ -95,6 +103,7 @@ export class WssTopbar extends LitElement {
   }
 
   protected updated(): void {
+    this.embedDocSwitcher?.adoptEmbedTopbarStyles(this.shadowRoot);
     if (this.wcoVisible && this.wcoInsets) {
       this.style.setProperty('--sbus-wco-left', `${this.wcoInsets.left}px`);
       this.style.setProperty('--sbus-wco-right', `${this.wcoInsets.right}px`);
@@ -140,6 +149,11 @@ export class WssTopbar extends LitElement {
             dirty: this.dirty,
             readOnly: this.readOnly,
             embedded: this.embedded,
+            embedDocSwitcher: this.embedDocSwitcher,
+            siblingDocuments: this.siblingDocuments,
+            activeDocumentId: this.activeDocumentId,
+            activeDocumentRevision: this.activeDocumentRevision,
+            canManageDocuments: this.canManageDocuments,
             saving: this.saving,
             isSceneModified: this.isSceneModified,
             activeFileName: this.activeFileName || undefined,

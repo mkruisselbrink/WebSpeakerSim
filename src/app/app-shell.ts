@@ -9,6 +9,7 @@
  */
 
 import 'stagebus/define/sbus-toast';
+import type { EmbedDocumentActionType } from 'stagebus/embed/contracts';
 import { observeServiceWorkerUpdate, observeWindowControlsOverlay } from 'stagebus/pwa/client';
 import {
   LazyElementController,
@@ -321,6 +322,7 @@ export class WebSpeakerSimApp extends LitElement {
     const showEmbeddedPending = sc.isEmbedded && !sc.hasActiveDocument;
     const showStartPicker = sc.showStartPicker;
     const showWorkspace = !showStartPicker && !showEmbeddedPending;
+    const embedCtrl = sc.isEmbedded ? sc.embedCtrl : null;
 
     return html`
       ${
@@ -335,6 +337,11 @@ export class WebSpeakerSimApp extends LitElement {
                 .readOnly=${sc.isReadOnly}
                 .embedded=${sc.isEmbedded}
                 .embeddedCanFullscreen=${sc.isEmbedded}
+                .embedDocSwitcher=${sc.embedDocSwitcher}
+                .siblingDocuments=${embedCtrl?.siblingDocuments ?? null}
+                .activeDocumentId=${embedCtrl?.documentId ?? ''}
+                .activeDocumentRevision=${embedCtrl?.revision ?? null}
+                .canManageDocuments=${Boolean(embedCtrl?.canManageDocuments)}
                 .saving=${sc.saving}
                 .layoutMode=${sync.layoutMode}
                 .chartDrawerExpanded=${sync.chartDrawerExpanded}
@@ -353,6 +360,12 @@ export class WebSpeakerSimApp extends LitElement {
                 @export-project-json=${() => void sc.saveAsToDisk()}
                 @import-project-json=${() => void sc.openFile()}
                 @embed-save=${() => void sc.saveToDisk()}
+                @embed-document-action=${(
+                  ev: CustomEvent<{
+                    readonly action: EmbedDocumentActionType;
+                    readonly documentId?: string;
+                  }>,
+                ) => sc.embedCtrl?.requestDocumentAction(ev.detail.action, ev.detail.documentId)}
                 @toggle-fullscreen=${() => sc.embedCtrl?.toggleFullscreen()}
                 @open-speaker-library=${() => this.openSpeakerLibrary()}
                 @prefetch-speaker-library=${() => this.lazy.prefetchHover('speaker-library')}

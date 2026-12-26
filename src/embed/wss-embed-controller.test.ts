@@ -7,9 +7,11 @@ import {
   type EmbedApplyModelSpecsParams,
   type EmbedHostPortMessage,
   type EmbedInitMessage,
+  type EmbedReadyMessage,
   type EmbedSaveParams,
   type EmbedUpdateSummaryParams,
   type HostCatalogContext,
+  type HostDocumentDescriptor,
 } from 'stagebus/embed';
 import { IdbAssetStore, IdbDraftStore } from 'stagebus/session';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -677,5 +679,141 @@ describe('WssEmbedController', () => {
     expect(ctrl.dirty).toBe(false);
     expect(hostMessages.some((m) => m.type === 'dirty-changed' && m.dirty === true)).toBe(false);
     expect(await draftStore.getDraft(recKey)).toBeUndefined();
+  });
+
+  it('advertises supportsDocumentSwitching, handles siblingDocuments & documents-updated, and emits document-action', async () => {
+    const repo = createWssSessionIdbRepository({ fallbackMode: 'memory', indexedDbFactory: null });
+    const draftStore = new IdbDraftStore<WssSessionDocument, WssDraftExtras>(repo);
+    const assetStore = new IdbAssetStore(repo);
+    const store = new ProjectStore();
+    const host = new MockReactiveHost();
+    const guestWin = new MockGuestWindow();
+    const hostOrigin = 'https://manifest.mkrsound.com';
+
+    const doc = makeDoc('Main Hall');
+    const summary = buildWssEventDemandSummary({
+      scene: doc.scene,
+      speakerMap: store.speakers.getMap(),
+    });
+    const rawHex = await computeSummarySha256(summary);
+
+    const ctrl = new WssEmbedController(host, {
+      draftStore,
+      assetStore,
+      getCurrentScene: () => store.scene,
+      getCurrentColormap: () => store.view.colormap,
+      getSpeakerCatalog: () => store.speakers,
+      onHydrateDocument: (d) => store.replaceProject(d.scene, false),
+      embedded: true,
+      speakerCardView: false,
+      allowedHostOrigins: [hostOrigin],
+      allowLocalhost: false,
+      guestWindow: guestWin as unknown as Window,
+    });
+    cleanups.push(() => ctrl.hostDisconnected());
+
+    expect(ctrl.requestDocumentAction('create')).toBe(false);
+
+    ctrl.hostConnected();
+    const readyMsg = guestWin.postedToParent[0] as EmbedReadyMessage;
+    expect(readyMsg.supportsDocumentSwitching).toBe(true);
+
+    // 1. Legacy host omitting siblingDocuments -> siblingDocuments === null
+    const chLegacy = new MessageChannel();
+    cleanups.push(() => {
+      chLegacy.port1.close();
+      chLegacy.port2.close();
+    });
+    guestWin.dispatchInit(
+      makeInitPayload(doc, {
+        storedSummaryMeta: { generatorVersion: summary.generatorVersion, summarySha256: rawHex },
+      }),
+      hostOrigin,
+      chLegacy.port2,
+    );
+    await flushAsync();
+    expect(ctrl.siblingDocuments).toBeNull();
+    expect(ctrl.canManageDocuments).toBe(false);
+
+    // 2. Host providing siblingDocuments & canManageDocuments
+    const initialSiblings: readonly HostDocumentDescriptor[] = [
+      { id: 'doc-embed-1', label: 'Main Hall', revision: 2 },
+      { id: 'doc-embed-2', label: 'Balcony Array', revision: 1 },
+    ];
+    const chMulti = new MessageChannel();
+    cleanups.push(() => {
+      chMulti.port1.close();
+      chMulti.port2.close();
+    });
+    const actions: unknown[] = [];
+    chMulti.port1.onmessage = (ev) => {
+      const msg = ev.data as { type?: string };
+      if (msg.type === 'document-action') actions.push(msg);
+    };
+    chMulti.port1.start();
+
+    guestWin.dispatchInit(
+      makeInitPayload(doc, {
+        storedSummaryMeta: { generatorVersion: summary.generatorVersion, summarySha256: rawHex },
+        siblingDocuments: initialSiblings,
+        canManageDocuments: true,
+      }),
+      hostOrigin,
+      chMulti.port2,
+    );
+    await flushAsync();
+    expect(ctrl.siblingDocuments).toEqual(initialSiblings);
+    expect(ctrl.canManageDocuments).toBe(true);
+
+    // 3. documents-updated updates siblingDocuments, canManageDocuments, revision & documentLabel
+    const updatedSiblings: readonly HostDocumentDescriptor[] = [
+      { id: 'doc-embed-1', label: 'Main Hall Tuned', revision: 6 },
+      { id: 'doc-embed-2', label: 'Balcony Array', revision: 1 },
+    ];
+    chMulti.port1.postMessage({
+      type: 'documents-updated',
+      activeDocumentId: 'doc-embed-1',
+      documents: updatedSiblings,
+      canManageDocuments: false,
+    } satisfies EmbedHostPortMessage);
+
+    await vi.waitFor(() => {
+      expect(ctrl.siblingDocuments).toEqual(updatedSiblings);
+    });
+    expect(ctrl.canManageDocuments).toBe(false);
+    expect(ctrl.revision).toBe(6);
+    expect(ctrl.eventContext?.documentLabel).toBe('Main Hall Tuned');
+
+    // Non-active activeDocumentId does not overwrite current doc revision/label
+    chMulti.port1.postMessage({
+      type: 'documents-updated',
+      activeDocumentId: 'doc-embed-2',
+      documents: [
+        { id: 'doc-embed-1', label: 'Main Hall Tuned', revision: 6 },
+        { id: 'doc-embed-2', label: 'Balcony v2', revision: 9 },
+      ],
+      canManageDocuments: true,
+    } satisfies EmbedHostPortMessage);
+    await vi.waitFor(() => {
+      expect(ctrl.canManageDocuments).toBe(true);
+    });
+    expect(ctrl.revision).toBe(6);
+    expect(ctrl.eventContext?.documentLabel).toBe('Main Hall Tuned');
+
+    // 4. requestDocumentAction
+    expect(ctrl.requestDocumentAction('select')).toBe(false);
+    expect(ctrl.requestDocumentAction('select', 'doc-embed-2')).toBe(true);
+    expect(ctrl.requestDocumentAction('create')).toBe(true);
+    expect(ctrl.requestDocumentAction('rename', 'doc-embed-1')).toBe(true);
+    expect(ctrl.requestDocumentAction('delete', 'doc-embed-2')).toBe(true);
+
+    await vi.waitFor(() => {
+      expect(actions).toEqual([
+        { type: 'document-action', action: 'select', documentId: 'doc-embed-2' },
+        { type: 'document-action', action: 'create' },
+        { type: 'document-action', action: 'rename', documentId: 'doc-embed-1' },
+        { type: 'document-action', action: 'delete', documentId: 'doc-embed-2' },
+      ]);
+    });
   });
 });

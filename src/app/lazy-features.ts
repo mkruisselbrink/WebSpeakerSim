@@ -7,6 +7,7 @@
  */
 
 import { clearLazyLoadEntry, loadOnce, type LazyLoadRetryOptions } from 'stagebus/ui/lazy-load';
+import type { EmbedDocSwitcherModule } from '../features/topbar/topbar-events.js';
 
 /** Lazy chunk keys managed by `<web-speaker-sim-app>`. */
 export type WssLazyFeatureKey =
@@ -106,9 +107,18 @@ export function setLazyFeatureLoadersForTests(
   overrides?: Partial<WssLazyLoaderMap>,
   retry?: LazyLoadRetryOptions,
 ): void {
+  clearLazyLoadEntry('embed-doc-switcher');
   for (const key of Object.keys(DEFAULT_LOADERS)) {
     clearLazyLoadEntry(key);
   }
   activeLoaders = { ...DEFAULT_LOADERS, ...overrides };
   retryOverride = retry;
+}
+
+/** Lazily loads `stagebus/ui/embed-doc-switcher`, embedded view template, and embedded topbar CSS in `?embed=1` mode. */
+export function loadEmbedDocSwitcherModule(): Promise<EmbedDocSwitcherModule> {
+  return loadOnce('embed-doc-switcher', () => import('../features/topbar/embed-topbar-view.js'), {
+    ...retryOverride,
+    origin: 'ensure',
+  });
 }

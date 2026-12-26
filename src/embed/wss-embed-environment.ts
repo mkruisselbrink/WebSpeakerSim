@@ -14,14 +14,19 @@ import {
   type EmbedInitPayload,
   type EmbedMode,
   type EmbedTheme,
+  type EmbeddedDerivedExports,
   type EventDemandSummary,
+  type HostDocumentDescriptor,
+  type HostEventContext,
+  type StoredSummaryMeta,
 } from 'stagebus/embed/contracts';
-import { computePayloadHash, type DraftRecord } from 'stagebus/session';
+import { computePayloadHash, type DraftRecord, type IdbDraftStoreLike } from 'stagebus/session';
 import { createId, feetToMeters } from 'stagebus/utils';
+import type { CoverageStatistics } from '../domain/acoustics/coverage-stats.js';
 import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from '../domain/acoustics/colormap.js';
 import { createEmptyProjectScene } from '../domain/scene/default-scene.js';
 import type { AudienceSurface, ProjectScene } from '../domain/scene/project-types.js';
-import { getBuiltinSpeakerById } from '../domain/speaker/builtin-speakers.js';
+import { getBuiltinSpeakerById, getBuiltinSpeakerMap } from '../domain/speaker/builtin-speakers.js';
 import {
   deserializeSpeakerFromJson,
   toWssSpeakerJson,
@@ -32,6 +37,12 @@ import {
   type WssDraftExtras,
   type WssSessionDocument,
 } from '../persistence/wss-project-codec.js';
+import type { SpeakerCatalog } from '../state/speaker-catalog.js';
+import {
+  buildWssEventDemandSummary,
+  type MissingCatalogAssetDiagnostic,
+} from './wss-embed-summary.js';
+import { buildWssSummarySvgs } from './wss-summary-svg.js';
 
 /** Result of parsing `init.documentJson` on embedded StageManifest handshake. */
 export type EmbeddedInitParseResult =
@@ -347,4 +358,78 @@ export function applyEmbeddedThemeToDocument(theme: EmbedTheme): void {
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
   document.documentElement.style.setProperty('--sbus-color-scheme', theme);
+}
+
+/** Result of building the StageManifest demand summary and pure-vector SVG exports. */
+export interface BuiltEmbeddedSummaryPayload {
+  readonly speakerMap: Map<string, SpeakerDefinition>;
+  readonly summary: EventDemandSummary;
+  readonly derivedExports: EmbeddedDerivedExports;
+}
+
+/** Builds demand summary, speaker map, and vector SVG exports for an embedded save or refresh. */
+export function buildEmbeddedSummaryPayload(params: {
+  readonly doc: WssSessionDocument;
+  readonly speakerCatalog?: SpeakerCatalog;
+  readonly coverageStats: CoverageStatistics | null;
+  readonly missingAssets: readonly MissingCatalogAssetDiagnostic[];
+}): BuiltEmbeddedSummaryPayload {
+  const speakerMap = params.speakerCatalog
+    ? params.speakerCatalog.getMap()
+    : new Map(getBuiltinSpeakerMap());
+  if (!params.speakerCatalog) {
+    for (const spk of params.doc.customSpeakers) speakerMap.set(spk.id, spk);
+  }
+  const summary = buildWssEventDemandSummary({
+    scene: params.doc.scene,
+    speakerMap,
+    coverageStats: params.coverageStats,
+    missingAssets: params.missingAssets,
+  });
+  const derivedExports: EmbeddedDerivedExports = {
+    schemaVersion: 1,
+    plotSvgs: buildWssSummarySvgs({
+      scene: params.doc.scene,
+      speakerMap,
+      coverageStats: params.coverageStats,
+    }),
+  };
+  return { speakerMap, summary, derivedExports };
+}
+
+/** Returns `true` when the host's stored summary metadata already matches the computed summary. */
+export function isStoredSummaryFresh(
+  storedMeta: StoredSummaryMeta | null,
+  generatorVersion: number,
+  summarySha256: string,
+): boolean {
+  return (
+    storedMeta?.generatorVersion === generatorVersion && storedMeta.summarySha256 === summarySha256
+  );
+}
+
+/** Loads and validates a dirty local recovery draft from IDB when in `'edit'` mode. */
+export async function loadValidEmbeddedRecoveryDraft(
+  draftStore: IdbDraftStoreLike<WssSessionDocument, WssDraftExtras>,
+  recoveryKey: string,
+  mode: EmbedMode,
+): Promise<DraftRecord<WssSessionDocument, WssDraftExtras> | null> {
+  if (mode !== 'edit') return null;
+  const existingDraft = await draftStore.getDraft(recoveryKey);
+  if (!existingDraft || !existingDraft.dirty) return null;
+  try {
+    wssProjectCodec.validateDocument?.(existingDraft.document);
+    return existingDraft;
+  } catch {
+    return null;
+  }
+}
+
+/** Updates `eventContext.documentLabel` when the active sibling document's descriptor changes. */
+export function syncEventContextFromDocument(
+  eventContext: HostEventContext | null,
+  activeDescriptor: HostDocumentDescriptor | undefined,
+): HostEventContext | null {
+  if (!eventContext || !activeDescriptor) return eventContext;
+  return { ...eventContext, documentLabel: activeDescriptor.label };
 }

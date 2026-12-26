@@ -26,7 +26,8 @@ import type {
 } from '../persistence/wss-project-codec.js';
 import type { ProjectStore } from '../state/project-store.js';
 import type { InitialShellBootState, ShellBootMode } from './app-boot.js';
-import { loadLazyFeatureModule } from './lazy-features.js';
+import { loadEmbedDocSwitcherModule, loadLazyFeatureModule } from './lazy-features.js';
+import type { EmbedDocSwitcherModule } from '../features/topbar/topbar-events.js';
 import type {
   WssEmbedPersistence,
   WssSessionRuntime,
@@ -123,6 +124,7 @@ export class WssSessionController implements ReactiveController {
 
   public snapshot: WssSessionSnapshot = INITIAL_SNAPSHOT;
   public embedCtrl: WssEmbedController | null = null;
+  public embedDocSwitcher: EmbedDocSwitcherModule | null = null;
   public busy = false;
   public runtimeError: string | null = null;
   public syncingFromSession = false;
@@ -224,6 +226,7 @@ export class WssSessionController implements ReactiveController {
     this.unsubSession = null;
     this.embedCtrl?.hostDisconnected();
     this.embedCtrl = null;
+    this.embedDocSwitcher = null;
     const rt = this.runtime;
     this.runtime = null;
     if (rt && !this.isEmbedded) void rt.session.dispose();
@@ -236,14 +239,16 @@ export class WssSessionController implements ReactiveController {
 
   private async initializeEmbedRuntime(): Promise<void> {
     try {
-      const [rtMod, embedMod] = await Promise.all([
+      const [rtMod, embedMod, , switcherMod] = await Promise.all([
         loadLazyFeatureModule<WssSessionRuntimeModule>('session-runtime'),
         loadLazyFeatureModule<WssEmbedModule>('embed-runtime'),
         this.isSpeakerCardView
           ? loadLazyFeatureModule('speaker-card')
           : loadLazyFeatureModule('event-speakers').catch(() => undefined),
+        this.isSpeakerCardView ? Promise.resolve(null) : loadEmbedDocSwitcherModule(),
       ]);
       if (!this.connected) return;
+      this.embedDocSwitcher = switcherMod;
       this.runtimeMod = rtMod;
       const persistence = rtMod.createWssEmbedPersistence({
         preferFallback: () => true,

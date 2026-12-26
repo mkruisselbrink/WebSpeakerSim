@@ -7,6 +7,7 @@
  * and an isolated `renderEmbeddedDocSlot` container for future multi-doc switcher swaps.
  */
 
+import type { HostDocumentDescriptor } from 'stagebus/embed/contracts';
 import {
   renderChevronDownSvg,
   renderHelpQuestionSvg,
@@ -22,19 +23,12 @@ import type { ProjectStore } from '../../state/project-store.js';
 import { ANALYSIS_BAND_OPTIONS, matchBandOptionKey } from './analysis-band-options.js';
 import { SHORT_RANGE_LABELS, renderHeatmapPopover } from './heatmap-popover.js';
 import { renderScenePopover } from './scene-popover.js';
-import type { TopbarEmitFn } from './topbar-events.js';
+import type { EmbedDocSwitcherModule, TopbarEmitFn } from './topbar-events.js';
 import {
   renderGroundBounceIconSvg,
   renderSpeakerCabinetIconSvg,
   renderWssAppMarkSvg,
 } from './wss-icons.js';
-
-/** Props consumed by `renderEmbeddedDocSlot`. */
-export interface EmbeddedDocSlotProps {
-  readonly docTitle: string;
-  readonly dirty: boolean;
-  readonly readOnly: boolean;
-}
 
 /** Props consumed by `renderTopbarZone1`. */
 export interface TopbarZone1Props {
@@ -44,6 +38,11 @@ export interface TopbarZone1Props {
   readonly dirty?: boolean;
   readonly readOnly?: boolean;
   readonly embedded?: boolean;
+  readonly embedDocSwitcher?: EmbedDocSwitcherModule | null;
+  readonly siblingDocuments?: readonly HostDocumentDescriptor[] | null;
+  readonly activeDocumentId?: string;
+  readonly activeDocumentRevision?: number | null;
+  readonly canManageDocuments?: boolean;
   readonly saving?: boolean;
   readonly isSceneModified?: boolean;
   readonly activeFileName?: string;
@@ -63,28 +62,6 @@ export interface TopbarZone3Props {
   readonly onEmit: TopbarEmitFn;
 }
 
-/**
- * Isolated left-hand document title/brand slot rendered in `?embed=1` mode so a follow-up
- * StageManifest pass can replace it with a shared `[Document ▾] [+] [⋯]` switcher cleanly.
- */
-export function renderEmbeddedDocSlot(props: EmbeddedDocSlotProps): TemplateResult {
-  return html`
-    <div class="wss-embed-doc-slot" data-embed-doc-slot="true">
-      <div class="sbus-brand">
-        <span class="sbus-brand-mark">${renderWssAppMarkSvg()}</span>
-        <span class="wss-embed-doc-title" title=${props.docTitle}>${props.docTitle}</span>
-      </div>
-      ${
-        props.readOnly
-          ? html`<span class="wss-readonly-badge">View-Only</span>`
-          : props.dirty
-            ? html`<span class="wss-edited-badge" title="Unsaved edits">Unsaved</span>`
-            : nothing
-      }
-    </div>
-  `;
-}
-
 /** Renders Zone 1 of the toolbar: Brand/Start/Scene Menu (or Embedded Doc Slot + Save) and Undo/Redo. */
 export function renderTopbarZone1(props: TopbarZone1Props): TemplateResult {
   const { store, activePresetId } = props;
@@ -99,23 +76,51 @@ export function renderTopbarZone1(props: TopbarZone1Props): TemplateResult {
       ${
         embedded
           ? html`
-              ${renderEmbeddedDocSlot({
-                docTitle: title,
-                dirty,
-                readOnly,
-              })}
+              ${
+                props.embedDocSwitcher
+                  ? props.embedDocSwitcher.renderEmbeddedDocSlot({
+                      docTitle: title,
+                      dirty,
+                      readOnly,
+                      siblingDocuments: props.siblingDocuments,
+                      activeDocumentId: props.activeDocumentId,
+                      activeDocumentRevision: props.activeDocumentRevision,
+                      canManageDocuments: props.canManageDocuments,
+                      popoverRoot: props.popoverRoot,
+                      onDocumentAction: (action, documentId) =>
+                        props.onEmit(
+                          'embed-document-action',
+                          documentId ? { action, documentId } : { action },
+                        ),
+                    })
+                  : html`<div class="wss-embed-doc-slot" data-embed-doc-slot="true">
+                      <span class="wss-embed-doc-title" title=${title}>${title}</span>${
+                        readOnly
+                          ? html`<span class="wss-readonly-badge">View-Only</span>`
+                          : dirty
+                            ? html`<span class="wss-edited-badge">Unsaved</span>`
+                            : nothing
+                      }
+                    </div>`
+              }
 
               <button
                 type="button"
-                class="sbus-tb-pill sbus-tb-primary"
+                class="sbus-tb-pill sbus-tb-primary wss-embed-save-btn"
                 data-testid="wss-embed-save-btn"
+                data-short-label=${props.saving ? nothing : 'Save'}
+                aria-label="Save to StageManifest"
                 ?disabled=${readOnly || Boolean(props.saving)}
                 title="Save acoustic simulation to StageManifest (Cmd/Ctrl+S)"
                 @click=${() => {
                   if (!readOnly && !props.saving) props.onEmit('embed-save');
                 }}
               >
-                ${props.saving ? 'Saving…' : 'Save to StageManifest'}
+                ${
+                  props.saving
+                    ? 'Saving…'
+                    : html`<span class="wss-lbl-full">Save to StageManifest</span>`
+                }
               </button>
 
               <button

@@ -54,6 +54,7 @@ export default defineConfig({
       'stagebus/session/browser',
       'stagebus/state',
       'stagebus/ui/controllers',
+      'stagebus/ui/embed-doc-switcher',
       'stagebus/ui/entity-tree',
       'stagebus/ui/help-modal',
       'stagebus/ui/icons',
