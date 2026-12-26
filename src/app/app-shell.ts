@@ -27,12 +27,12 @@ import type * as HelpContentModule from '../shared/help-content.js';
 import type { SimulationController } from '../sim/sim-controller.js';
 import type { ProjectStore } from '../state/project-store.js';
 import { resolveInitialShellBootState, scheduleIdleTask } from './app-boot.js';
+import type * as StatusBannersViewModule from './status-banners-view.js';
 import {
   renderAppOverlaysAndModals,
   renderEmbeddedPendingView,
   renderSpeakerCardView,
   renderStartPickerView,
-  renderStatusBanners,
   type AppOverlaysRenderContext,
 } from './app-overlays.js';
 import { appShellStyles } from './app-shell.css.js';
@@ -69,6 +69,7 @@ export class WebSpeakerSimApp extends LitElement {
   @state() private speakerLibraryOpen = false;
   @state() private helpModalOpen = false;
   @state() private helpContent: typeof HelpContentModule | null = null;
+  @state() private statusBannersView: typeof StatusBannersViewModule | null = null;
   @state() private rightDockTab: RightDockTab = 'scene';
 
   private cancelChartPrefetch: (() => void) | null = null;
@@ -205,7 +206,17 @@ export class WebSpeakerSimApp extends LitElement {
         (Boolean(sc.embedCtrl?.hasRecoveryDraft) ||
           Boolean(this.shellWindow.updateOrOfflineMessage)));
     if (needsBanner) {
-      void this.lazy.ensure('status-banner');
+      void this.lazy.ensure('status-banner').then(() => {
+        if (this.lazy.isReady('status-banner') && !this.statusBannersView) {
+          void loadLazyFeatureModule<typeof StatusBannersViewModule>('status-banner')
+            .then((mod) => {
+              if (mod && 'renderStatusBanners' in mod) {
+                this.statusBannersView = mod;
+              }
+            })
+            .catch(() => undefined);
+        }
+      });
     }
   }
 
@@ -380,7 +391,11 @@ export class WebSpeakerSimApp extends LitElement {
             `
           : nothing
       }
-      ${renderStatusBanners(sc, this.shellWindow, this.lazy)}
+      ${
+        this.statusBannersView
+          ? this.statusBannersView.renderStatusBanners(sc, this.shellWindow, this.lazy)
+          : nothing
+      }
       ${
         showStartPicker
           ? renderStartPickerView(overlaysCtx)

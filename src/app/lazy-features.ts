@@ -59,7 +59,13 @@ const DEFAULT_LOADERS: WssLazyLoaderMap = {
   'chart-panel': () => import('../features/charts/chart-panel.js'),
   'dsp-group': () => import('../features/inspectors/dsp-group/dsp-group-inspector.js'),
   'virtual-mic': () => import('../features/inspectors/virtual-mic/virtual-mic-inspector.js'),
-  'status-banner': () => import('stagebus/define/sbus-status-banner'),
+  'status-banner': async () => {
+    const [, view] = await Promise.all([
+      import('stagebus/define/sbus-status-banner'),
+      import('./status-banners-view.js'),
+    ]);
+    return view;
+  },
 };
 
 let activeLoaders: WssLazyLoaderMap = { ...DEFAULT_LOADERS };
