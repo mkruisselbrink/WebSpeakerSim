@@ -140,7 +140,9 @@ function chooseStepM(spanM: number): number {
   for (const c of candidates) {
     if (c >= target) return c;
   }
-  return 50;
+  let step = 50;
+  while (Number.isFinite(spanM) && spanM / step > 40) step *= 2;
+  return step;
 }
 
 function createPlotViewport(scene: ProjectScene): PlotViewport {

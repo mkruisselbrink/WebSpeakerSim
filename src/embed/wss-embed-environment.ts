@@ -13,9 +13,10 @@ import {
   type CompanionDocumentDescriptor,
   type EmbedInitPayload,
   type EmbedMode,
+  type EmbedTheme,
   type EventDemandSummary,
 } from 'stagebus/embed/contracts';
-import { computePayloadHash } from 'stagebus/session';
+import { computePayloadHash, type DraftRecord } from 'stagebus/session';
 import { createId, feetToMeters } from 'stagebus/utils';
 import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from '../domain/acoustics/colormap.js';
 import { createEmptyProjectScene } from '../domain/scene/default-scene.js';
@@ -26,7 +27,11 @@ import {
   toWssSpeakerJson,
 } from '../domain/speaker/speaker-json-codec.js';
 import type { SpeakerDefinition } from '../domain/speaker/speaker-schema.js';
-import type { WssSessionDocument } from '../persistence/wss-project-codec.js';
+import {
+  wssProjectCodec,
+  type WssDraftExtras,
+  type WssSessionDocument,
+} from '../persistence/wss-project-codec.js';
 
 /** Result of parsing `init.documentJson` on embedded StageManifest handshake. */
 export type EmbeddedInitParseResult =
@@ -315,4 +320,31 @@ export async function computeSummarySha256(summary: EventDemandSummary): Promise
     return `fnv-${hash.slice('fnv1a:'.length)}`;
   }
   return hash;
+}
+
+/** Creates an `'embedded'`-scoped IDB recovery draft record for a dirty Event Sim session. */
+export function createEmbeddedRecoveryDraftRecord(
+  docId: string,
+  document: WssSessionDocument,
+): DraftRecord<WssSessionDocument, WssDraftExtras> {
+  return {
+    docId,
+    title: wssProjectCodec.getTitle(document),
+    document,
+    dirty: true,
+    fileName: null,
+    fileHandle: null,
+    lastSavedDiskHash: null,
+    updatedAt: new Date().toISOString(),
+    source: 'local',
+    scope: 'embedded',
+  };
+}
+
+/** Applies the host `light` / `dark` theme attributes to the iframe document root when present. */
+export function applyEmbeddedThemeToDocument(theme: EmbedTheme): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.style.colorScheme = theme;
+  document.documentElement.style.setProperty('--sbus-color-scheme', theme);
 }

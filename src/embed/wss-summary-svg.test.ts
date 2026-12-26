@@ -90,4 +90,29 @@ describe('wss-summary-svg', () => {
     });
     expect(validation.valid).toBe(true);
   });
+
+  it('scales grid step above 50 m for extreme synthetic planBounds without exceeding export byte limits', () => {
+    const baseScene = createClubCardioidPaScene();
+    const scene = {
+      ...baseScene,
+      planBounds: {
+        xMin: -100_000,
+        xMax: 100_000,
+        yMin: -100_000,
+        yMax: 100_000,
+      },
+    };
+
+    const plotSvgs = buildWssSummarySvgs({
+      scene,
+      speakerMap: getBuiltinSpeakerMap(),
+    });
+
+    expect(plotSvgs).toHaveLength(2);
+    const validation = validateEmbeddedDerivedExports({
+      schemaVersion: 1,
+      plotSvgs,
+    });
+    expect(validation.valid).toBe(true);
+  });
 });

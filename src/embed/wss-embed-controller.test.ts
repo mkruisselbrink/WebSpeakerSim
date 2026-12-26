@@ -559,4 +559,123 @@ describe('WssEmbedController', () => {
     expect(receivedSpecs).toHaveLength(1);
     expect(receivedSpecs[0]?.modelId).toBe('mod-k12');
   });
+
+  it('preserves dirty === false, sends no dirty-changed: true RPC, and writes no recovery draft when catalog-updated triggers SpeakerCatalog updates', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.setSystemTime(new Date('2026-12-26T07:00:00.000Z'));
+
+    const repo = createWssSessionIdbRepository({ fallbackMode: 'memory', indexedDbFactory: null });
+    const draftStore = new IdbDraftStore<WssSessionDocument, WssDraftExtras>(repo);
+    const assetStore = new IdbAssetStore(repo);
+    const store = new ProjectStore();
+    const host = new MockReactiveHost();
+    const guestWin = new MockGuestWindow();
+    const hostOrigin = 'https://manifest.mkrsound.com';
+    const recKey = buildEmbeddedRecoveryKey(hostOrigin, 'evt-1', 'doc-embed-1');
+
+    const doc = makeDoc('Clean Catalog Venue');
+    const summary = buildWssEventDemandSummary({
+      scene: doc.scene,
+      speakerMap: store.speakers.getMap(),
+    });
+    const rawHex = await computeSummarySha256(summary);
+
+    let syncingFromSession = false;
+    let speakerChangeEvents = 0;
+
+    const ctrl = new WssEmbedController(host, {
+      draftStore,
+      assetStore,
+      getCurrentScene: () => store.scene,
+      getCurrentColormap: () => store.view.colormap,
+      getSpeakerCatalog: () => store.speakers,
+      onHydrateDocument: (d) => {
+        syncingFromSession = true;
+        try {
+          store.view.setColormap(d.colormap);
+          store.replaceProject(d.scene, false);
+        } finally {
+          syncingFromSession = false;
+        }
+      },
+      embedded: true,
+      speakerCardView: false,
+      allowedHostOrigins: [hostOrigin],
+      allowLocalhost: false,
+      guestWindow: guestWin as unknown as Window,
+      autosaveDelayMs: 50,
+    });
+    cleanups.push(() => ctrl.hostDisconnected());
+
+    const unsubStore = store.subscribe((changeKind) => {
+      if (changeKind === 'speakers') speakerChangeEvents += 1;
+      if (syncingFromSession) return;
+      if (changeKind === 'scene' || changeKind === 'colormap' || changeKind === 'speakers') {
+        ctrl.notifyDocumentEdited();
+      }
+    });
+    cleanups.push(unsubStore);
+
+    ctrl.hostConnected();
+
+    const ch = new MessageChannel();
+    cleanups.push(() => {
+      ch.port1.close();
+      ch.port2.close();
+    });
+
+    const hostMessages: Array<{ type?: string; dirty?: boolean }> = [];
+    ch.port1.onmessage = (ev) => {
+      hostMessages.push(ev.data as { type?: string; dirty?: boolean });
+    };
+    ch.port1.start();
+
+    guestWin.dispatchInit(
+      makeInitPayload(doc, {
+        storedSummaryMeta: {
+          generatorVersion: summary.generatorVersion,
+          summarySha256: rawHex,
+        },
+      }),
+      hostOrigin,
+      ch.port2,
+    );
+
+    await vi.waitFor(() => {
+      expect(ctrl.hasLoadedDocument).toBe(true);
+    });
+    expect(ctrl.dirty).toBe(false);
+
+    const eventsAfterInit = speakerChangeEvents;
+    expect(eventsAfterInit).toBeGreaterThan(0);
+
+    // Host sends catalog-updated on a clean document
+    ch.port1.postMessage({
+      type: 'catalog-updated',
+      catalogContext: {
+        packedItems: [
+          ...makeCatalog().packedItems,
+          {
+            modelId: 'mod-ks118',
+            modelName: 'QSC KS118',
+            categoryName: 'Subwoofers',
+            packedQuantity: 4,
+            availableQuantity: 4,
+            wssBuiltinSpeakerId: 'builtin-sub-18',
+          },
+        ],
+        catalogModels: [],
+      },
+    } satisfies EmbedHostPortMessage);
+
+    await flushAsync(20);
+    await vi.advanceTimersByTimeAsync(150);
+    await flushAsync(10);
+
+    expect(speakerChangeEvents).toBeGreaterThan(eventsAfterInit);
+    expect(ctrl.catalogContext?.packedItems).toHaveLength(2);
+    expect(ctrl.dirty).toBe(false);
+    expect(hostMessages.some((m) => m.type === 'dirty-changed' && m.dirty === true)).toBe(false);
+    expect(await draftStore.getDraft(recKey)).toBeUndefined();
+  });
 });

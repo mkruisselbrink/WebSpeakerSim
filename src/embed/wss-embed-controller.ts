@@ -43,8 +43,10 @@ import {
 import type { SpeakerCatalog } from '../state/speaker-catalog.js';
 import { WssCatalogAssetCache, hydrateSceneCatalogSpeakers } from './wss-catalog-assets.js';
 import {
+  applyEmbeddedThemeToDocument,
   buildEmbeddedRecoveryKey,
   computeSummarySha256,
+  createEmbeddedRecoveryDraftRecord,
   extractStageDimensionsFromCompanion,
   getInitialEmbedModeParam,
   isEmbeddedMode,
@@ -137,6 +139,7 @@ export class WssEmbedController implements ReactiveController {
   private lastHostSavedDoc: WssSessionDocument | null = null;
   private storedSummaryMeta: StoredSummaryMeta | null = null;
   private initSeq = 0;
+  private hydratingCatalog = false;
 
   constructor(host: ReactiveControllerHost, options: WssEmbedControllerOptions) {
     this.host = host;
@@ -227,7 +230,7 @@ export class WssEmbedController implements ReactiveController {
 
   /** Marks the embedded Event Sim session dirty and schedules local IDB recovery autosave. */
   public notifyDocumentEdited(): void {
-    if (!this.embedded || !this.canEditEventSim) return;
+    if (!this.embedded || !this.canEditEventSim || this.hydratingCatalog) return;
     this.setDirtyState(true);
     this.autosave.schedule();
   }
@@ -356,11 +359,7 @@ export class WssEmbedController implements ReactiveController {
 
   private applyTheme(theme: EmbedTheme): void {
     this.theme = theme;
-    if (typeof document !== 'undefined') {
-      document.documentElement.dataset.theme = theme;
-      document.documentElement.style.colorScheme = theme;
-      document.documentElement.style.setProperty('--sbus-color-scheme', theme);
-    }
+    applyEmbeddedThemeToDocument(theme);
     this.options.onThemeChanged?.(theme);
     this.host.requestUpdate();
   }
@@ -414,14 +413,19 @@ export class WssEmbedController implements ReactiveController {
   ): Promise<void> {
     const catalog = this.options.getSpeakerCatalog?.();
     if (catalog && this.guest) {
-      const res = await hydrateSceneCatalogSpeakers({
-        doc,
-        catalogContext: this.catalogContext,
-        assetCache: this.assetCache,
-        requestAsset: (assetId) => this.requestAsset(assetId),
-        speakers: catalog,
-      });
-      this.missingAssets = res.missingAssets;
+      this.hydratingCatalog = true;
+      try {
+        const res = await hydrateSceneCatalogSpeakers({
+          doc,
+          catalogContext: this.catalogContext,
+          assetCache: this.assetCache,
+          requestAsset: (assetId) => this.requestAsset(assetId),
+          speakers: catalog,
+        });
+        this.missingAssets = res.missingAssets;
+      } finally {
+        this.hydratingCatalog = false;
+      }
     } else {
       this.missingAssets = [];
     }
@@ -432,19 +436,7 @@ export class WssEmbedController implements ReactiveController {
     const key = this.currentRecoveryKey();
     if (!key || !this.dirty || this.mode !== 'edit' || this.speakerCardView) return;
     const doc = this.captureCurrentDoc();
-    if (!doc) return;
-    await this.options.draftStore.putDraft({
-      docId: key,
-      title: wssProjectCodec.getTitle(doc),
-      document: doc,
-      dirty: true,
-      fileName: null,
-      fileHandle: null,
-      lastSavedDiskHash: null,
-      updatedAt: new Date().toISOString(),
-      source: 'local',
-      scope: 'embedded',
-    });
+    if (doc) await this.options.draftStore.putDraft(createEmbeddedRecoveryDraftRecord(key, doc));
   }
 
   private async handleCatalogUpdatedAsync(catalog: HostCatalogContext): Promise<void> {
