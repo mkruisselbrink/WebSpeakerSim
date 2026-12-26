@@ -188,6 +188,11 @@ export async function captureWssGuideScenes({
       revision: 1,
       documentJson: '{}',
       storedSummaryMeta: null,
+      siblingDocuments: [
+        { id: 'doc-guide-embed-1', label: 'Main PA', revision: 1 },
+        { id: 'doc-guide-embed-2', label: 'Delay Tower Sim', revision: 2 },
+      ],
+      canManageDocuments: true,
       companionDocuments: [SAMPLE_COMPANION_STAGEPLOT],
       assets: {
         'ast-gll-1': {

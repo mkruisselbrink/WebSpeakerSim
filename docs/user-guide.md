@@ -246,14 +246,15 @@ When hosted inside **StageManifest** (`?embed=1`), WebSpeakerSim skips the stand
 <!-- screenshot
 app: wss
 scene: wss-guide-12-embed-event-speakers
-description: Embedded StageManifest Event Sim (?embed=1) showing the Event Speakers tab with live placed / packed counters, companion Stage Plot dimension matching, and Save to StageManifest controls.
+description: Embedded StageManifest Event Sim (?embed=1) showing the [Main PA ▾] [+] [⋯] in-embed document switcher, Event Speakers tab with live placed / packed counters, companion Stage Plot dimension matching, and Save to StageManifest controls.
 -->
 
 ![Embedded StageManifest Event Sim and Event Speakers Tab](./images/12-embed-event-speakers.png)
 
+- **In-Embed Document Switcher (`[Main PA ▾] [+] [⋯]`):** When StageManifest provides `siblingDocuments` (and live `documents-updated` updates), the left-hand topbar slot renders a compact document switcher showing the active acoustic simulation and unsaved dot. Open **`[Main PA ▾]`** to switch sibling simulations (`document-action` `select`, each showing its `Rev N`). When `canManageDocuments` is `true`, **`[+]`** requests a new acoustic simulation (`create`) and **`[⋯]`** provides **`Rename…`** and **`Delete…`** (`rename` / `delete`) while StageManifest handles unsaved-change guards and confirmation modals.
 - **`Event Speakers` Tab:** Lists models packed for the event alongside warehouse catalog speakers, showing live `placed / packed` counters (including muted cabinets). Clicking **Place** streams `.gll` or `.wss-speaker.json` attachments lazily via the host `request-asset` RPC, caches bytes by `(assetId, sha256)` in `wss-session-db`, and prompts a **BoxType** modal when a `.gll` container defines multiple box configurations.
-- **Companion Stage Dimensions & `Save to StageManifest`:** When a companion Stage Plot exists, click **`Match Stage Dimensions from Stage Plot`** to sync the Stage Deck surface width and depth. Clicking **`Save to StageManifest`** persists the scene alongside `pa_speakers` / `subwoofers` demand summaries, acoustic preflight highlights, and pure-vector `print_color` / `print_bw` SVGs, then immediately clears the local embedded recovery draft.
-- **View-Only & Theme Sync:** `?mode=view` disables all scene edits with a warning banner; host `theme-changed` and `catalog-updated` messages update dark/light theme and packed counters live without reloading.
+- **Companion Stage Dimensions, `Save to StageManifest` & Fullscreen:** When a companion Stage Plot exists, click **`Match Stage Dimensions from Stage Plot`** to sync the Stage Deck surface width and depth. Clicking **`Save to StageManifest`** persists the scene alongside `pa_speakers` / `subwoofers` demand summaries, acoustic preflight highlights, and pure-vector `print_color` / `print_bw` SVGs, then immediately clears the local embedded recovery draft. Click **`Fullscreen`** (`toggle-fullscreen`) to expand or restore the embedded overlay—the **`[Main PA ▾] [+] [⋯]`** switcher remains active inside Fullscreen mode.
+- **View-Only & Theme Sync:** `?mode=view` disables all scene edits with a **`View-Only`** badge and warning banner (and hides `+` / `⋯` when `canManageDocuments` is `false`); host `theme-changed`, `documents-updated`, and `catalog-updated` messages update theme, document list, and packed counters live without reloading.
 
 ### Embedded Speaker Acoustics Card (`?embed=1&view=speaker-card`)
 

@@ -20,18 +20,20 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
   slug: 'embed-and-speaker-card',
   title: 'StageManifest Event Sim & Speaker Acoustics Card',
   summary:
-    'Verifies embedded StageManifest Event Sim (?embed=1) with Event Speakers packed/catalog placement, lazy .gll/.wss-speaker.json streaming, multi-box GLL BoxType selection, companion stage dimension matching, Save to StageManifest summary/SVG exports, view-only light theme, and the standalone Speaker Acoustics Card (?embed=1&view=speaker-card).',
+    'Verifies embedded StageManifest Event Sim (?embed=1) with the unified [Main PA ▾] [+] [⋯] in-embed document switcher (siblingDocuments, canManageDocuments, documents-updated, document-action) in normal and Fullscreen modes, Event Speakers packed/catalog placement, lazy .gll/.wss-speaker.json streaming, multi-box GLL BoxType selection, companion stage dimension matching, Save to StageManifest summary/SVG exports, view-only light theme, and the standalone Speaker Acoustics Card (?embed=1&view=speaker-card).',
   scriptPath: 'docs/scripts/cuj-embed-and-speaker-card.ts',
   journeys: [
     {
       id: 'CUJ-10',
       title:
-        'Embedded Event Sim (?embed=1): Event Speakers Tab, Lazy .gll Streaming, BoxType Selection & Save to StageManifest',
+        'Embedded Event Sim (?embed=1): In-Embed Switcher, Event Speakers Tab, Lazy .gll Streaming & Save to StageManifest',
       routes: '/?embed=1 & /?embed=1&mode=view',
       steps: [
-        'Boot ?embed=1 inside a StageManifest mock host iframe with "{}" blank init, packed speakers, and a companion Stage Plot document.',
+        'Boot ?embed=1 inside a StageManifest mock host iframe with "{}" blank init, siblingDocuments, canManageDocuments, packed speakers, and a companion Stage Plot document.',
         'Open the Event Speakers tab, match stage dimensions from the companion Stage Plot, place packed speakers, and stream a multi-box .gll asset to select a BoxType in the modal.',
-        'Verify mixed placed / packed counters, click Save to StageManifest verifying pa_speakers / subwoofers summary and plotSvgs, then verify mode=view in light theme.',
+        'Verify mixed placed / packed counters, click Save to StageManifest verifying pa_speakers / subwoofers summary and plotSvgs.',
+        'Push live documents-updated from the host, open the in-embed [Main PA ▾] switcher popover, switch to Delay Tower Sim (document-action: select), trigger [+] (create) and [⋯] Rename… (rename), and verify the switcher inside Fullscreen overlay mode.',
+        'Verify mode=view in light theme with canManageDocuments: false renders View-Only without [+] / [⋯] buttons alongside <sbus-status-banner>.',
       ],
       shots: [
         {
@@ -42,17 +44,27 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         {
           shot: 'cuj10-embed-event-speakers-placed',
           caption:
-            'Event Sim Event Speakers tab showing live placed / packed counters and companion Stage Plot dimension match',
+            'Event Sim Event Speakers tab showing Main PA switcher (+ / ⋯), live placed / packed counters, and companion Stage Plot dimension match',
         },
         {
           shot: 'cuj10-embed-save-synced',
           caption:
-            'Confirmed Save to StageManifest with updated host revision pill and separable left-hand doc slot',
+            'Confirmed Save to StageManifest with updated host revision pill and in-embed switcher',
+        },
+        {
+          shot: 'cuj10-embed-doc-switcher',
+          caption:
+            'In-embed Main PA ▾ document switcher popover showing sibling acoustic simulations with Rev badges alongside + and ⋯ management controls',
+        },
+        {
+          shot: 'cuj10-embed-fullscreen-switcher',
+          caption:
+            'Embedded WebSpeakerSim expanded to Fullscreen mode after switching to Delay Tower Sim with Delay Tower Sim ▾ / + / ⋯ active inside the overlay',
         },
         {
           shot: 'cuj10-embed-view-only-light',
           caption:
-            'Embedded Event Sim in mode=view and light theme showing <sbus-status-banner> and View-Only badge',
+            'Embedded Event Sim in mode=view and light theme showing <sbus-status-banner> and View-Only badge with management actions hidden',
         },
       ],
     },
@@ -112,6 +124,23 @@ export async function runEmbedAndSpeakerCardJourneys(session: CujSession): Promi
     revision: 1,
     documentJson: '{}',
     storedSummaryMeta: null,
+    siblingDocuments: [
+      { id: 'doc-cuj10-embed', label: 'Main PA', revision: 1 },
+      { id: 'doc-cuj10-delay', label: 'Delay Tower Sim', revision: 2 },
+    ],
+    canManageDocuments: true,
+    siblingDocsById: {
+      'doc-cuj10-embed': {
+        label: 'Main PA',
+        revision: 1,
+        documentJson: '{}',
+      },
+      'doc-cuj10-delay': {
+        label: 'Delay Tower Sim',
+        revision: 2,
+        documentJson: '{}',
+      },
+    },
     companionDocuments: [SAMPLE_COMPANION_STAGEPLOT],
     assets: {
       'ast-gll-1': {
@@ -222,6 +251,77 @@ export async function runEmbedAndSpeakerCardJourneys(session: CujSession): Promi
   await page.waitForTimeout(250);
   await session.snap('cuj10-embed-save-synced');
 
+  // Verify supportsDocumentSwitching, documents-updated, document-action, and Fullscreen mode
+  const readySupportsSwitching = await page.evaluate(() => {
+    const log = (
+      window as unknown as {
+        __HOST_LOG__: { ready: Array<{ supportsDocumentSwitching?: boolean }> };
+      }
+    ).__HOST_LOG__;
+    return log.ready[0]?.supportsDocumentSwitching === true;
+  });
+  expect(readySupportsSwitching).toBe(true);
+
+  await page.evaluate(() => {
+    const port = (window as unknown as { __HOST_PORT__: MessagePort }).__HOST_PORT__;
+    port.postMessage({
+      type: 'documents-updated',
+      activeDocumentId: 'doc-cuj10-embed',
+      canManageDocuments: true,
+      documents: [
+        { id: 'doc-cuj10-embed', label: 'Main PA', revision: 2 },
+        { id: 'doc-cuj10-delay', label: 'Delay Tower Sim', revision: 2 },
+        { id: 'doc-cuj10-lobby', label: 'Lobby Fill Sim', revision: 1 },
+      ],
+    });
+  });
+
+  const switcher = frame.locator('[data-testid="wss-embed-doc-switcher"]');
+  await expect(switcher).toContainText('Main PA');
+  await switcher.click();
+  await expect(frame.locator('[data-testid="wss-embed-doc-option-doc-cuj10-delay"]')).toContainText(
+    'Delay Tower Sim',
+  );
+  await expect(frame.locator('[data-testid="wss-embed-doc-option-doc-cuj10-lobby"]')).toContainText(
+    'Lobby Fill Sim',
+  );
+  await page.waitForTimeout(200);
+  await session.snap('cuj10-embed-doc-switcher');
+
+  await frame.locator('[data-testid="wss-embed-doc-option-doc-cuj10-delay"]').click();
+  await expect(switcher).toContainText('Delay Tower Sim');
+
+  await frame.locator('[data-testid="wss-embed-doc-add"]').click();
+  await frame.locator('[data-testid="wss-embed-doc-more"]').click();
+  await expect(frame.locator('[data-testid="wss-embed-doc-rename"]')).toBeVisible();
+  await expect(frame.locator('[data-testid="wss-embed-doc-delete"]')).toBeVisible();
+  await frame.locator('[data-testid="wss-embed-doc-rename"]').click();
+  await page.waitForFunction(
+    () =>
+      (window as unknown as { __HOST_LOG__: { documentActions: unknown[] } }).__HOST_LOG__
+        .documentActions.length >= 3,
+  );
+  const recordedActions = await page.evaluate(() => {
+    const log = (
+      window as unknown as {
+        __HOST_LOG__: { documentActions: Array<{ action: string; documentId?: string }> };
+      }
+    ).__HOST_LOG__;
+    return log.documentActions;
+  });
+  expect(recordedActions.map((a) => a.action)).toEqual(['select', 'create', 'rename']);
+  expect(recordedActions[0]?.documentId).toBe('doc-cuj10-delay');
+  expect(recordedActions[2]?.documentId).toBe('doc-cuj10-delay');
+
+  await frame.locator('[data-testid="wss-embed-fullscreen-btn"]').click();
+  await expect(page.locator('#sm-embed-shell')).toHaveClass(/is-fullscreen/);
+  await switcher.click();
+  await expect(frame.locator('[data-testid="wss-embed-doc-option-doc-cuj10-embed"]')).toContainText(
+    'Main PA',
+  );
+  await page.waitForTimeout(200);
+  await session.snap('cuj10-embed-fullscreen-switcher');
+
   // View-only Light theme
   const savedDocJson = await page.evaluate(
     () =>
@@ -236,6 +336,11 @@ export async function runEmbedAndSpeakerCardJourneys(session: CujSession): Promi
     documentId: 'doc-cuj10-embed-view',
     revision: 2,
     documentJson: savedDocJson,
+    siblingDocuments: [
+      { id: 'doc-cuj10-embed-view', label: 'Main PA', revision: 2 },
+      { id: 'doc-cuj10-delay', label: 'Delay Tower Sim', revision: 2 },
+    ],
+    canManageDocuments: false,
     assets: {
       'ast-gll-1': {
         filename: 'soundtools-linearray.gll',
@@ -251,6 +356,10 @@ export async function runEmbedAndSpeakerCardJourneys(session: CujSession): Promi
       },
     },
   });
+  await expect(frame.locator('[data-testid="wss-embed-doc-switcher"]')).toContainText('Main PA');
+  await expect(frame.locator('[data-testid="wss-embed-doc-readonly"]')).toContainText('View-Only');
+  await expect(frame.locator('[data-testid="wss-embed-doc-add"]')).toHaveCount(0);
+  await expect(frame.locator('[data-testid="wss-embed-doc-more"]')).toHaveCount(0);
   await expect(frame.locator('[data-testid="wss-readonly-banner"]')).toBeVisible();
   await page.waitForTimeout(350);
   await session.snap('cuj10-embed-view-only-light');

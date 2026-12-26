@@ -11,6 +11,7 @@ import type {
   CompanionDocumentDescriptor,
   EmbedModelContext,
   HostCatalogContext,
+  HostDocumentDescriptor,
 } from 'stagebus/embed/contracts';
 
 /** Binary attachment payload served by the mock host `request-asset` RPC handler. */
@@ -39,6 +40,14 @@ export interface MockWssHostConfig {
   readonly companionDocuments?: readonly CompanionDocumentDescriptor[];
   readonly modelContext?: EmbedModelContext;
   readonly assets?: Readonly<Record<string, MockHostAssetPayload>>;
+  readonly siblingDocuments?: readonly HostDocumentDescriptor[];
+  readonly canManageDocuments?: boolean;
+  readonly siblingDocsById?: Readonly<
+    Record<
+      string,
+      { readonly label: string; readonly revision: number; readonly documentJson: string }
+    >
+  >;
 }
 
 /** Canonical StageManifest mock host URL matching `DEFAULT_EMBED_PRODUCTION_ORIGINS`. */
@@ -445,23 +454,47 @@ export async function mountWssMockHost(page: Page, config: MockWssHostConfig): P
       color: ${isLight ? '#116329' : '#3fb950'};
       font-weight: 600;
     }
-    iframe { display: block; width: 100%; height: calc(100% - 36px); border: 0; }
+    .sm-embed-shell {
+      display: block;
+      width: 100%;
+      height: calc(100% - 36px);
+    }
+    .sm-embed-shell.is-fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 950;
+      width: 100%;
+      height: 100dvh;
+      background: ${isLight ? '#f6f8fa' : '#0f1218'};
+    }
+    .sm-embed-shell iframe { display: block; width: 100%; height: 100%; border: 0; }
   </style>
 </head>
 <body>
   <div class="sm-host-bar">
-    <span class="sm-host-title">StageManifest · Event: Neon Festival 2026 · Acoustic Sim</span>
+    <span class="sm-host-title" id="sm-host-title">StageManifest · Event: Neon Festival 2026 · Acoustic Sim</span>
     <span class="sm-host-pill" id="sm-host-status">${initialHostStatus}</span>
   </div>
-  <iframe
-    id="wss-frame"
-    sandbox="allow-scripts allow-same-origin allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox"
-  ></iframe>
+  <div class="sm-embed-shell" id="sm-embed-shell">
+    <iframe
+      id="wss-frame"
+      sandbox="allow-scripts allow-same-origin allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox"
+    ></iframe>
+  </div>
   <script>
     window.__HOST_CONFIG__ = ${JSON.stringify({ ...config, iframeSrc, targetOrigin })};
-    window.__HOST_LOG__ = { ready: [], dirty: [], fullscreen: 0, rpcs: [], assetRequests: [] };
+    window.__HOST_LOG__ = { ready: [], dirty: [], fullscreen: 0, rpcs: [], assetRequests: [], documentActions: [] };
     window.__HOST_PORT__ = null;
     let justSaved = false;
+
+    window.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        const shell = document.getElementById('sm-embed-shell');
+        if (shell && shell.classList.contains('is-fullscreen')) {
+          shell.classList.remove('is-fullscreen');
+        }
+      }
+    });
 
     function base64ToArrayBuffer(b64) {
       const bin = atob(b64);
@@ -486,12 +519,9 @@ export async function mountWssMockHost(page: Page, config: MockWssHostConfig): P
       el.textContent = text;
     }
 
-    window.addEventListener('message', (event) => {
+    function sendInitForCurrentConfig() {
       const iframe = document.getElementById('wsp-frame') || document.getElementById('wss-frame');
-      if (!iframe || event.source !== iframe.contentWindow) return;
-      if (!event.data || event.data.type !== 'ready') return;
-      window.__HOST_LOG__.ready.push(event.data);
-
+      if (!iframe || !iframe.contentWindow) return;
       const channel = new MessageChannel();
       window.__HOST_PORT__ = channel.port1;
       channel.port1.onmessage = async (portEv) => {
@@ -508,6 +538,29 @@ export async function mountWssMockHost(page: Page, config: MockWssHostConfig): P
           }
         } else if (msg.type === 'toggle-fullscreen') {
           window.__HOST_LOG__.fullscreen += 1;
+          const shell = document.getElementById('sm-embed-shell');
+          if (shell) shell.classList.toggle('is-fullscreen');
+        } else if (msg.type === 'document-action') {
+          window.__HOST_LOG__.documentActions.push(msg);
+          const cfg = window.__HOST_CONFIG__;
+          if (
+            msg.action === 'select' &&
+            msg.documentId &&
+            cfg.siblingDocsById &&
+            cfg.siblingDocsById[msg.documentId]
+          ) {
+            const target = cfg.siblingDocsById[msg.documentId];
+            cfg.documentId = msg.documentId;
+            cfg.revision = target.revision;
+            cfg.documentJson = target.documentJson;
+            cfg.documentLabel = target.label;
+            const titleEl = document.getElementById('sm-host-title');
+            if (titleEl) {
+              titleEl.textContent = 'StageManifest · Event: Neon Festival 2026 · Acoustic Sim (' + target.label + ')';
+            }
+            justSaved = false;
+            sendInitForCurrentConfig();
+          }
         } else if (msg.type === 'rpc-request') {
           window.__HOST_LOG__.rpcs.push({ method: msg.method, payload: msg.payload });
           if (msg.method === 'request-asset') {
@@ -557,6 +610,12 @@ export async function mountWssMockHost(page: Page, config: MockWssHostConfig): P
             const sha = await computeRawSha256Hex(msg.payload.summary);
             window.__HOST_CONFIG__.revision = nextRev;
             window.__HOST_CONFIG__.documentJson = msg.payload.documentJson;
+            if (Array.isArray(window.__HOST_CONFIG__.siblingDocuments)) {
+              const activeId = window.__HOST_CONFIG__.documentId || 'doc-wss-embed-1';
+              window.__HOST_CONFIG__.siblingDocuments = window.__HOST_CONFIG__.siblingDocuments.map((d) =>
+                d.id === activeId ? { ...d, revision: nextRev } : d,
+              );
+            }
             justSaved = true;
             setHostStatus('StageManifest · Saved Rev ' + nextRev, 'ok');
             channel.port1.postMessage({
@@ -586,31 +645,48 @@ export async function mountWssMockHost(page: Page, config: MockWssHostConfig): P
       channel.port1.start();
 
       const cfg = window.__HOST_CONFIG__;
-      iframe.contentWindow.postMessage(
-        {
-          type: 'init',
-          protocolVersion: 1,
-          scope: cfg.scope || 'event',
-          documentId: cfg.documentId || 'doc-wss-embed-1',
-          revision: cfg.revision || 1,
-          mode: cfg.mode,
-          theme: cfg.theme || 'dark',
-          documentJson: cfg.documentJson,
-          storedSummaryMeta: cfg.storedSummaryMeta === undefined ? null : cfg.storedSummaryMeta,
-          eventContext: {
-            id: 'evt-wss-1',
-            name: 'Neon Festival 2026',
-            venue: 'Main Arena',
-            documentLabel: 'Main Hall Sim',
-          },
-          catalogContext: cfg.catalogContext || { packedItems: [], catalogModels: [] },
-          eventAssets: [],
-          companionDocuments: cfg.companionDocuments || [],
-          ...(cfg.modelContext ? { modelContext: cfg.modelContext } : {}),
+      const activeDocId = cfg.documentId || 'doc-wss-embed-1';
+      const activeSibling = Array.isArray(cfg.siblingDocuments)
+        ? cfg.siblingDocuments.find((d) => d.id === activeDocId)
+        : null;
+      const docLabel = cfg.documentLabel || (activeSibling && activeSibling.label) || 'Main Hall Sim';
+      const initPayload = {
+        type: 'init',
+        protocolVersion: 1,
+        scope: cfg.scope || 'event',
+        documentId: activeDocId,
+        revision: cfg.revision || 1,
+        mode: cfg.mode,
+        theme: cfg.theme || 'dark',
+        documentJson: cfg.documentJson,
+        storedSummaryMeta: cfg.storedSummaryMeta === undefined ? null : cfg.storedSummaryMeta,
+        eventContext: {
+          id: 'evt-wss-1',
+          name: 'Neon Festival 2026',
+          venue: 'Main Arena',
+          documentLabel: docLabel,
         },
-        cfg.targetOrigin,
-        [channel.port2],
-      );
+        catalogContext: cfg.catalogContext || { packedItems: [], catalogModels: [] },
+        eventAssets: [],
+        companionDocuments: cfg.companionDocuments || [],
+        capabilities: { canFullscreen: true },
+        ...(cfg.modelContext ? { modelContext: cfg.modelContext } : {}),
+      };
+      if (cfg.siblingDocuments !== undefined) {
+        initPayload.siblingDocuments = cfg.siblingDocuments;
+      }
+      if (cfg.canManageDocuments !== undefined) {
+        initPayload.canManageDocuments = cfg.canManageDocuments;
+      }
+      iframe.contentWindow.postMessage(initPayload, cfg.targetOrigin, [channel.port2]);
+    }
+
+    window.addEventListener('message', (event) => {
+      const iframe = document.getElementById('wsp-frame') || document.getElementById('wss-frame');
+      if (!iframe || event.source !== iframe.contentWindow) return;
+      if (!event.data || event.data.type !== 'ready') return;
+      window.__HOST_LOG__.ready.push(event.data);
+      sendInitForCurrentConfig();
     });
 
     document.getElementById('wss-frame').src = window.__HOST_CONFIG__.iframeSrc;

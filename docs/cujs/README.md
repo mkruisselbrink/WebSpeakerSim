@@ -2,7 +2,7 @@
 
 # WebSpeakerSim Critical User Journeys (CUJ-1 – CUJ-11)
 
-Reproducible end-to-end **mutating** verification and visual walkthrough of all **11** Critical User Journeys (**48** Retina screenshots). Each domain guide below is generated directly from its co-located Playwright runner in `docs/scripts/` so descriptions, shot lists, and assertions stay 1:1 synchronized.
+Reproducible end-to-end **mutating** verification and visual walkthrough of all **11** Critical User Journeys (**50** Retina screenshots). Each domain guide below is generated directly from its co-located Playwright runner in `docs/scripts/` so descriptions, shot lists, and assertions stay 1:1 synchronized.
 
 Regenerate all Retina screenshots and Markdown guides locally at any time (`docs/cujs/images/` is gitignored):
 
@@ -24,7 +24,7 @@ npm run docs:cujs:render
 | [Subwoofer Array Synthesis & Acoustic Ruler](subwoofer-arrays.md) | CUJ-3 – CUJ-4 | 7 | [`docs/scripts/cuj-subwoofer-arrays.ts`](../../docs/scripts/cuj-subwoofer-arrays.ts) |
 | [DSP Processor Groups, Virtual Microphones & Auto Time-Alignment](dsp-and-alignment.md) | CUJ-5 – CUJ-6 | 8 | [`docs/scripts/cuj-dsp-and-alignment.ts`](../../docs/scripts/cuj-dsp-and-alignment.ts) |
 | [Loudspeaker Library, Multi-Tab Session Persistence & Offline PWA](library-and-persistence.md) | CUJ-7 – CUJ-9 | 15 | [`docs/scripts/cuj-library-and-persistence.ts`](../../docs/scripts/cuj-library-and-persistence.ts) |
-| [StageManifest Event Sim & Speaker Acoustics Card](embed-and-speaker-card.md) | CUJ-10 – CUJ-11 | 7 | [`docs/scripts/cuj-embed-and-speaker-card.ts`](../../docs/scripts/cuj-embed-and-speaker-card.ts) |
+| [StageManifest Event Sim & Speaker Acoustics Card](embed-and-speaker-card.md) | CUJ-10 – CUJ-11 | 9 | [`docs/scripts/cuj-embed-and-speaker-card.ts`](../../docs/scripts/cuj-embed-and-speaker-card.ts) |
 
 ## Journey Directory
 
@@ -51,7 +51,7 @@ npm run docs:cujs:render
 
 ### [StageManifest Event Sim & Speaker Acoustics Card](embed-and-speaker-card.md)
 
-- **CUJ-10** — Embedded Event Sim (?embed=1): Event Speakers Tab, Lazy .gll Streaming, BoxType Selection & Save to StageManifest (/?embed=1 & /?embed=1&mode=view) · 4 shots
+- **CUJ-10** — Embedded Event Sim (?embed=1): In-Embed Switcher, Event Speakers Tab, Lazy .gll Streaming & Save to StageManifest (/?embed=1 & /?embed=1&mode=view) · 6 shots
 - **CUJ-11** — Embedded Speaker Card (?embed=1&view=speaker-card): Multi-Box .gll, Selectable Polar Plot & Apply Specs to Model (/?embed=1&view=speaker-card) · 3 shots
 
 > **Non-Visual Automated Coverage:** Non-visual acoustic solver math, 3D balloon interpolation, GLL/CLF/FRD parsers, subwoofer array synthesis, and project serialization are verified by `npm test` (Vitest unit & integration suites) and `npm run test:e2e`.
